@@ -149,7 +149,7 @@
   "VULKAN/dlss": {
    "bridge": {
     "failed": 6,
-    "worked": 1
+    "worked": 2
    },
    "feeder": {
     "failed": 4,
@@ -487,6 +487,10 @@
    }
   },
   "621.40": {
+   "bridge": {
+    "failed": 0,
+    "worked": 1
+   },
    "optiscaler": {
     "failed": 0,
     "worked": 2
@@ -4963,6 +4967,21 @@
     }
    }
   },
+  "primerecomp.exe": {
+   "drivers": {
+    "621.40": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "primerecomp",
+   "routes": {
+    "bridge": {
+     "failed": 0,
+     "worked": 1
+    }
+   }
+  },
   "projectzomboid64.exe": {
    "drivers": {
     "617.42": {
@@ -7046,6 +7065,6 @@
    }
   }
  },
- "generated": "2026-11-28T19:30:31Z",
- "reports": 721
+ "generated": "2026-11-29T00:40:18Z",
+ "reports": 722
 }
