@@ -152,7 +152,7 @@
     "worked": 2
    },
    "feeder": {
-    "failed": 4,
+    "failed": 5,
     "worked": 2
    },
    "uplift": {
@@ -492,7 +492,7 @@
     "worked": 1
    },
    "feeder": {
-    "failed": 0,
+    "failed": 1,
     "worked": 1
    },
    "optiscaler": {
@@ -2221,12 +2221,16 @@
     "621.24": {
      "failed": 1,
      "worked": 0
+    },
+    "621.40": {
+     "failed": 1,
+     "worked": 0
     }
    },
    "name": "DOOM.The.Dark.Ages.Premium.Edition-InsaneRamZes",
    "routes": {
     "feeder": {
-     "failed": 1,
+     "failed": 2,
      "worked": 0
     }
    }
@@ -7084,6 +7088,6 @@
    }
   }
  },
- "generated": "2026-11-29T13:22:57Z",
- "reports": 723
+ "generated": "2026-11-29T17:24:25Z",
+ "reports": 724
 }
