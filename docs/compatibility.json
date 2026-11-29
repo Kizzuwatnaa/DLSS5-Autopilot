@@ -153,7 +153,7 @@
    },
    "feeder": {
     "failed": 4,
-    "worked": 1
+    "worked": 2
    },
    "uplift": {
     "failed": 0,
@@ -488,6 +488,10 @@
   },
   "621.40": {
    "bridge": {
+    "failed": 0,
+    "worked": 1
+   },
+   "feeder": {
     "failed": 0,
     "worked": 1
    },
@@ -6158,6 +6162,21 @@
     }
    }
   },
+  "superodysseyrecomp.exe": {
+   "drivers": {
+    "621.40": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "super-odyssey-pc-recomp",
+   "routes": {
+    "feeder": {
+     "failed": 0,
+     "worked": 1
+    }
+   }
+  },
   "supremecommander2.exe": {
    "drivers": {
     "616.64": {
@@ -7065,6 +7084,6 @@
    }
   }
  },
- "generated": "2026-11-29T00:40:18Z",
- "reports": 722
+ "generated": "2026-11-29T01:10:48Z",
+ "reports": 723
 }
