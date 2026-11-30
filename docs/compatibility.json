@@ -20,7 +20,7 @@
     "worked": 1
    },
    "feeder": {
-    "failed": 6,
+    "failed": 7,
     "worked": 16
    },
    "renodx": {
@@ -470,7 +470,7 @@
     "worked": 1
    },
    "feeder": {
-    "failed": 1,
+    "failed": 2,
     "worked": 2
    },
    "optiscaler": {
@@ -5668,6 +5668,21 @@
     }
    }
   },
+  "sheep.exe": {
+   "drivers": {
+    "621.24": {
+     "failed": 1,
+     "worked": 0
+    }
+   },
+   "name": "Wallpaper Engine",
+   "routes": {
+    "feeder": {
+     "failed": 1,
+     "worked": 0
+    }
+   }
+  },
   "shenmue.exe": {
    "drivers": {
     "616.56": {
@@ -7096,6 +7111,6 @@
    }
   }
  },
- "generated": "2026-11-30T00:32:12Z",
- "reports": 725
+ "generated": "2026-11-30T02:59:38Z",
+ "reports": 726
 }
