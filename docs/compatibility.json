@@ -29,7 +29,7 @@
    },
    "standalone": {
     "failed": 5,
-    "worked": 18
+    "worked": 19
    },
    "uplift": {
     "failed": 0,
@@ -501,7 +501,7 @@
    },
    "standalone": {
     "failed": 0,
-    "worked": 1
+    "worked": 2
    }
   },
   "630.20": {
@@ -3488,6 +3488,10 @@
     "610.88": {
      "failed": 1,
      "worked": 0
+    },
+    "621.40": {
+     "failed": 0,
+     "worked": 1
     }
    },
    "name": "Grand Theft Auto V",
@@ -3495,6 +3499,10 @@
     "feeder": {
      "failed": 1,
      "worked": 0
+    },
+    "standalone": {
+     "failed": 0,
+     "worked": 1
     }
    }
   },
@@ -7088,6 +7096,6 @@
    }
   }
  },
- "generated": "2026-11-29T17:24:25Z",
- "reports": 724
+ "generated": "2026-11-30T00:32:12Z",
+ "reports": 725
 }
