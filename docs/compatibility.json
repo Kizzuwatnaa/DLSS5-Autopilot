@@ -94,7 +94,7 @@
     "worked": 8
    },
    "standalone": {
-    "failed": 6,
+    "failed": 7,
     "worked": 5
    },
    "uplift": {
@@ -482,7 +482,7 @@
     "worked": 1
    },
    "standalone": {
-    "failed": 1,
+    "failed": 2,
     "worked": 0
    }
   },
@@ -997,6 +997,21 @@
     "uplift": {
      "failed": 0,
      "worked": 1
+    }
+   }
+  },
+  "aurora-viewer.exe": {
+   "drivers": {
+    "621.24": {
+     "failed": 1,
+     "worked": 0
+    }
+   },
+   "name": "Aurora-Viewer-v0.9.14-windows-x64",
+   "routes": {
+    "standalone": {
+     "failed": 1,
+     "worked": 0
     }
    }
   },
@@ -7111,6 +7126,6 @@
    }
   }
  },
- "generated": "2026-12-01T06:35:00Z",
- "reports": 726
+ "generated": "2026-12-01T08:02:07Z",
+ "reports": 727
 }
