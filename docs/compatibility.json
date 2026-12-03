@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 38,
-    "worked": 181
+    "worked": 182
    },
    "renodx": {
     "failed": 1,
@@ -507,7 +507,7 @@
   "621.47": {
    "optiscaler": {
     "failed": 0,
-    "worked": 1
+    "worked": 2
    }
   },
   "630.20": {
@@ -3643,6 +3643,21 @@
    "name": "Heavy Rain",
    "routes": {
     "standalone": {
+     "failed": 0,
+     "worked": 1
+    }
+   }
+  },
+  "hela-wingdk-shipping.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "Hela of Mice and Magic",
+   "routes": {
+    "optiscaler": {
      "failed": 0,
      "worked": 1
     }
@@ -7140,6 +7155,6 @@
    }
   }
  },
- "generated": "2026-12-03T03:48:26Z",
- "reports": 729
+ "generated": "2026-12-03T04:26:01Z",
+ "reports": 730
 }
