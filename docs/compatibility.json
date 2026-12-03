@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 38,
-    "worked": 179
+    "worked": 181
    },
    "renodx": {
     "failed": 1,
@@ -287,7 +287,7 @@
    },
    "optiscaler": {
     "failed": 0,
-    "worked": 3
+    "worked": 4
    },
    "renodx": {
     "failed": 0,
@@ -502,6 +502,12 @@
    "standalone": {
     "failed": 0,
     "worked": 2
+   }
+  },
+  "621.47": {
+   "optiscaler": {
+    "failed": 0,
+    "worked": 1
    }
   },
   "630.20": {
@@ -1685,6 +1691,10 @@
      "failed": 1,
      "worked": 1
     },
+    "616.64": {
+     "failed": 0,
+     "worked": 1
+    },
     "616.92": {
      "failed": 0,
      "worked": 1
@@ -1705,11 +1715,11 @@
      "res": 75
     }
    },
-   "name": "Crimson Desert Enhanced",
+   "name": "Crimson Desert",
    "routes": {
     "optiscaler": {
      "failed": 1,
-     "worked": 4
+     "worked": 5
     },
     "renodx": {
      "failed": 0,
@@ -4811,12 +4821,16 @@
     "617.14": {
      "failed": 0,
      "worked": 1
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
     }
    },
    "measured": {
     "optiscaler": {
-     "ms": 3.5,
-     "n": 1,
+     "ms": 3.74,
+     "n": 2,
      "res": 75
     }
    },
@@ -4824,7 +4838,7 @@
    "routes": {
     "optiscaler": {
      "failed": 0,
-     "worked": 1
+     "worked": 2
     },
     "standalone": {
      "failed": 1,
@@ -7126,6 +7140,6 @@
    }
   }
  },
- "generated": "2026-12-01T22:37:58Z",
- "reports": 727
+ "generated": "2026-12-03T03:08:56Z",
+ "reports": 729
 }
