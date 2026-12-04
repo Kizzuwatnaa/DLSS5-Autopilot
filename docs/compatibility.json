@@ -28,7 +28,7 @@
     "worked": 8
    },
    "standalone": {
-    "failed": 6,
+    "failed": 7,
     "worked": 19
    },
    "uplift": {
@@ -334,7 +334,7 @@
     "worked": 3
    },
    "standalone": {
-    "failed": 6,
+    "failed": 7,
     "worked": 10
    },
    "upstream": {
@@ -6131,14 +6131,14 @@
   "stalzone.exe": {
    "drivers": {
     "616.92": {
-     "failed": 1,
+     "failed": 2,
      "worked": 0
     }
    },
    "name": "STALZONE",
    "routes": {
     "standalone": {
-     "failed": 1,
+     "failed": 2,
      "worked": 0
     }
    }
@@ -7170,6 +7170,6 @@
    }
   }
  },
- "generated": "2026-12-04T08:58:48Z",
- "reports": 731
+ "generated": "2026-12-04T09:02:08Z",
+ "reports": 732
 }
