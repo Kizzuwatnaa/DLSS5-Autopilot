@@ -3,7 +3,7 @@
   "DX11/dlss": {
    "bridge": {
     "failed": 3,
-    "worked": 15
+    "worked": 16
    },
    "optiscaler": {
     "failed": 0,
@@ -441,7 +441,7 @@
   "621.14": {
    "bridge": {
     "failed": 0,
-    "worked": 2
+    "worked": 3
    },
    "feeder": {
     "failed": 1,
@@ -1873,6 +1873,21 @@
    "name": "DARK SOULS\u2122: REMASTERED",
    "routes": {
     "standalone": {
+     "failed": 0,
+     "worked": 1
+    }
+   }
+  },
+  "dawnofwar4.exe": {
+   "drivers": {
+    "621.14": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "Warhammer 40,000: Dawn of War IV",
+   "routes": {
+    "bridge": {
      "failed": 0,
      "worked": 1
     }
@@ -7190,6 +7205,6 @@
    }
   }
  },
- "generated": "2026-12-05T07:20:29Z",
- "reports": 734
+ "generated": "2026-12-05T11:17:08Z",
+ "reports": 735
 }
