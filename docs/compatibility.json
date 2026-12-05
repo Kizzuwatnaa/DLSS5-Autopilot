@@ -11,7 +11,7 @@
    },
    "renodx": {
     "failed": 0,
-    "worked": 1
+    "worked": 2
    }
   },
   "DX11/none": {
@@ -511,7 +511,7 @@
    },
    "renodx": {
     "failed": 0,
-    "worked": 1
+    "worked": 2
    }
   },
   "630.20": {
@@ -4312,13 +4312,21 @@
     "617.14": {
      "failed": 1,
      "worked": 0
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
     }
    },
-   "name": "Mass Effect - LE",
+   "name": "Mass Effect\u2122 Legendary Edition",
    "routes": {
     "bridge": {
      "failed": 1,
      "worked": 0
+    },
+    "renodx": {
+     "failed": 0,
+     "worked": 1
     }
    }
   },
@@ -7182,6 +7190,6 @@
    }
   }
  },
- "generated": "2026-12-05T02:16:02Z",
- "reports": 733
+ "generated": "2026-12-05T07:20:29Z",
+ "reports": 734
 }
