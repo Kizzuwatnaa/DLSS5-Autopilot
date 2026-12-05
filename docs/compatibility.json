@@ -55,7 +55,7 @@
    },
    "renodx": {
     "failed": 1,
-    "worked": 16
+    "worked": 17
    },
    "standalone": {
     "failed": 0,
@@ -508,6 +508,10 @@
    "optiscaler": {
     "failed": 0,
     "worked": 2
+   },
+   "renodx": {
+    "failed": 0,
+    "worked": 1
    }
   },
   "630.20": {
@@ -5119,6 +5123,10 @@
     "621.01": {
      "failed": 0,
      "worked": 1
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
     }
    },
    "name": "Red Dead Redemption",
@@ -5130,6 +5138,10 @@
     "optiscaler": {
      "failed": 0,
      "worked": 2
+    },
+    "renodx": {
+     "failed": 0,
+     "worked": 1
     }
    }
   },
@@ -7170,6 +7182,6 @@
    }
   }
  },
- "generated": "2026-12-05T01:48:36Z",
- "reports": 732
+ "generated": "2026-12-05T02:16:02Z",
+ "reports": 733
 }
