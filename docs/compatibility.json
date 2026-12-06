@@ -95,7 +95,7 @@
    },
    "standalone": {
     "failed": 7,
-    "worked": 5
+    "worked": 6
    },
    "uplift": {
     "failed": 0,
@@ -512,6 +512,10 @@
    "renodx": {
     "failed": 0,
     "worked": 2
+   },
+   "standalone": {
+    "failed": 0,
+    "worked": 1
    }
   },
   "630.20": {
@@ -5974,6 +5978,21 @@
     }
    }
   },
+  "spacemarine.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "Warhammer 40,000: Space Marine - Master Crafted Edition",
+   "routes": {
+    "standalone": {
+     "failed": 0,
+     "worked": 1
+    }
+   }
+  },
   "sparkingzero-win64-shipping.exe": {
    "drivers": {
     "616.56": {
@@ -7205,6 +7224,6 @@
    }
   }
  },
- "generated": "2026-12-05T14:31:06Z",
- "reports": 735
+ "generated": "2026-12-06T00:17:56Z",
+ "reports": 736
 }
