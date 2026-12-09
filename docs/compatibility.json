@@ -3,7 +3,7 @@
   "DX11/dlss": {
    "bridge": {
     "failed": 3,
-    "worked": 16
+    "worked": 17
    },
    "optiscaler": {
     "failed": 0,
@@ -505,6 +505,10 @@
    }
   },
   "621.47": {
+   "bridge": {
+    "failed": 0,
+    "worked": 1
+   },
    "optiscaler": {
     "failed": 0,
     "worked": 2
@@ -3028,13 +3032,17 @@
     "621.01": {
      "failed": 0,
      "worked": 1
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
     }
    },
    "name": "SquareEnix",
    "routes": {
     "bridge": {
      "failed": 1,
-     "worked": 7
+     "worked": 8
     },
     "feeder": {
      "failed": 0,
@@ -7224,6 +7232,6 @@
    }
   }
  },
- "generated": "2026-12-08T15:29:37Z",
- "reports": 736
+ "generated": "2026-12-09T00:28:31Z",
+ "reports": 737
 }
