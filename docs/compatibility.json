@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 38,
-    "worked": 183
+    "worked": 184
    },
    "renodx": {
     "failed": 1,
@@ -511,7 +511,7 @@
    },
    "optiscaler": {
     "failed": 0,
-    "worked": 3
+    "worked": 4
    },
    "renodx": {
     "failed": 0,
@@ -1824,12 +1824,16 @@
     "621.01": {
      "failed": 1,
      "worked": 5
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
     }
    },
    "measured": {
     "optiscaler": {
-     "ms": 5.67,
-     "n": 9,
+     "ms": 5.74,
+     "n": 10,
      "res": 75
     }
    },
@@ -1837,7 +1841,7 @@
    "routes": {
     "optiscaler": {
      "failed": 4,
-     "worked": 21
+     "worked": 22
     },
     "upstream": {
      "failed": 0,
@@ -7251,6 +7255,6 @@
    }
   }
  },
- "generated": "2026-12-11T11:53:55Z",
- "reports": 739
+ "generated": "2026-12-11T18:00:30Z",
+ "reports": 740
 }
