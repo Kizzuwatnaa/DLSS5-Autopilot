@@ -21,7 +21,7 @@
    },
    "feeder": {
     "failed": 7,
-    "worked": 16
+    "worked": 17
    },
    "renodx": {
     "failed": 0,
@@ -415,7 +415,7 @@
    },
    "feeder": {
     "failed": 11,
-    "worked": 4
+    "worked": 5
    },
    "optiscaler": {
     "failed": 6,
@@ -2192,6 +2192,21 @@
      "worked": 2
     },
     "upstream": {
+     "failed": 0,
+     "worked": 1
+    }
+   }
+  },
+  "dirtrally2.exe": {
+   "drivers": {
+    "621.01": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "DiRT Rally 2.0",
+   "routes": {
+    "feeder": {
      "failed": 0,
      "worked": 1
     }
@@ -7270,6 +7285,6 @@
    }
   }
  },
- "generated": "2026-12-12T03:33:03Z",
- "reports": 741
+ "generated": "2026-12-12T18:45:46Z",
+ "reports": 742
 }
