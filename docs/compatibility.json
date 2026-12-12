@@ -28,7 +28,7 @@
     "worked": 8
    },
    "standalone": {
-    "failed": 8,
+    "failed": 9,
     "worked": 19
    },
    "uplift": {
@@ -390,7 +390,7 @@
     "worked": 14
    },
    "standalone": {
-    "failed": 6,
+    "failed": 7,
     "worked": 7
    },
    "uplift": {
@@ -5842,6 +5842,21 @@
     }
    }
   },
+  "shootergame.exe": {
+   "drivers": {
+    "617.42": {
+     "failed": 1,
+     "worked": 0
+    }
+   },
+   "name": "ARK: Survival Evolved",
+   "routes": {
+    "standalone": {
+     "failed": 1,
+     "worked": 0
+    }
+   }
+  },
   "shproto-win64-shipping.exe": {
    "drivers": {
     "616.92": {
@@ -7255,6 +7270,6 @@
    }
   }
  },
- "generated": "2026-12-11T20:51:34Z",
- "reports": 740
+ "generated": "2026-12-12T03:33:03Z",
+ "reports": 741
 }
