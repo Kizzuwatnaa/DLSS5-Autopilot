@@ -87,6 +87,9 @@ jobs:
 
   pages:
     needs: build
+    # the github-pages environment only takes main; a tag push was rejected
+    # there and showed a red check on the release commit
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
     # Pages is switched on by the repository owner (Settings > Pages >
     # Source: GitHub Actions); until then this fails without turning the

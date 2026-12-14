@@ -178,7 +178,7 @@ def _probe_text(text: str, addons: list, scanned: dict) -> str:
 # one, so the 2.x build paragraph (Python, PyInstaller) is replaced here, and
 # page() refuses to write a 3.x page that still says PyInstaller.
 RUST_BUILD = (
-    "The program is written in Rust (dependencies pinned in Cargo.lock), built with cargo on GitHub Actions, "
+    "The program is written in Rust, built with cargo on GitHub Actions, "
     "not packed or obfuscated; it carries the project's own probe add-ons and window-mirror helper. It "
     "downloads DLSS components from their publishers over HTTPS; URLs and pins: rust/crates/net/src/sources.rs.\n"
     "No injection, persistence or listener. Writes: game folders the user picks, %LOCALAPPDATA%\\dlss5-autopilot, "
