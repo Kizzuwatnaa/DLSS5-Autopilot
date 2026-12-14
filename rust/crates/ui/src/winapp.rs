@@ -802,7 +802,25 @@ fn do_update(st: &mut St, sh: &Arc<Shared>) {
     update_banner(st, sh, &t!("busy.downloading_update"), "", false);
     let sh2 = sh.clone();
     let _ = std::thread::spawn(move || {
-        let r = sh2.core.call("selfupdate.fetch", vec![]);
+        // the banner counts the download in percent, one step at a time
+        let mut said: i64 = -1;
+        let shp = sh2.clone();
+        let mut cb = |what: &str, args: Vec<Value>| -> dlss5_ctl_game::PyResult<Value> {
+            if what == "prog" {
+                let d = args.first().and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let t = args.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let pct = if t > 0.0 { (d * 100.0 / t).floor() as i64 } else { -1 };
+                if pct >= 0 && pct != said {
+                    said = pct;
+                    let sh4 = shp.clone();
+                    shp.post(rt::Work::Run(Box::new(move |st, _| {
+                        update_banner(st, &sh4, &format!("{}  {pct}%", t!("busy.downloading_update")), "", false);
+                    })));
+                }
+            }
+            Ok(Value::Null)
+        };
+        let r = sh2.core.call_with("selfupdate.fetch", vec![], &mut cb);
         let sh3 = sh2.clone();
         sh2.post(rt::Work::Run(Box::new(move |st, _| match r {
             Ok(Value::String(exe)) => {
@@ -851,6 +869,19 @@ fn settle_update(rt: &Rt) {
 /// forward and do not open a second. Any failure opens the window.
 pub fn already_open() -> bool {
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    // started by an update (selfupdate::swap_in_place): the old build is
+    // still on its way out and holds the window; wait for it, at most 20 s
+    if let Some(pid) = std::env::var("DLSS5_WAIT_PID").ok().and_then(|v| v.parse::<u32>().ok()) {
+        std::env::remove_var("DLSS5_WAIT_PID");
+        unsafe {
+            use windows_sys::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+            let h = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            if !h.is_null() {
+                WaitForSingleObject(h, 20_000);
+                windows_sys::Win32::Foundation::CloseHandle(h);
+            }
+        }
+    }
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         FindWindowW, IsIconic, IsWindowVisible, PostMessageW, SetForegroundWindow, ShowWindow, SW_RESTORE,
     };

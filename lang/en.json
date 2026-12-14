@@ -366,7 +366,7 @@
   "ask.uninstall.title": "uninstall",
   "ask.uninstall.body": "Remove everything this tool put in {game}? The game's own files are restored.",
   "ask.update_restart.title": "update and restart?",
-  "ask.update_restart.body": "The new version is downloaded and the tool restarts into it. The current build is kept beside it as .old.exe for the new one's first run, so you can go back; it is removed when the new version starts a second time.",
+  "ask.update_restart.body": "The new version is downloaded and the tool restarts into it.",
   "ask.update_games.title": {"one": "update {n} game?", "other": "update {n} games?"},
   "ask.update_games.body": "Each is installed again with the same route and settings. Backups and your own files are kept.",
   "ask.update_dlss.title": {"one": "update dlss in {n} game?", "other": "update dlss in {n} games?"},

@@ -343,6 +343,9 @@ pub fn swap_script(current: &str, new_exe: &str) -> PyResult<String> {
     let cur_int = pypath::pjoin(&pypath::parent(&pypath::pathlib_str(&current)), INTERNAL);
     let mut lines: Vec<String> = vec![
         "@echo off".into(),
+        // the script is UTF-8 and cmd reads it in the OEM code page: a path
+        // with a non-ASCII letter never matched ("Yeni klasor", 2.1.1 -> 3.0.0)
+        "chcp 65001 >nul".into(),
         "setlocal".into(),
         format!("set \"TARGET={current}\""),
         format!("set \"SOURCE={new_exe}\""),
@@ -458,6 +461,42 @@ pub fn settle(version: &str) -> PyResult<Vec<String>> {
     Ok(removed)
 }
 
+/// apply_and_restart's first way: rename, copy, start. None = not possible
+/// here (running from source, a folder build, a rename Windows refused);
+/// Some(Err) = the new build could not be put in or started, the old one
+/// is back under its own name.
+fn swap_in_place(new_exe: &str) -> Option<PyResult<()>> {
+    let current = running_exe()?;
+    let new = PathBuf::from(pypath::pathlib_str(new_exe));
+    if !new.is_file() || new.parent().map(|p| p.join(INTERNAL).is_dir()).unwrap_or(false) {
+        return None;
+    }
+    let cur_s = current.to_string_lossy().to_string();
+    let old = PathBuf::from(old_build(&cur_s).ok()?.0);
+    let _ = fs::remove_file(&old);
+    if fs::rename(&current, &old).is_err() {
+        return None;
+    }
+    if let Err(e) = fs::copy(&new, &current) {
+        let _ = fs::remove_file(&current);
+        let _ = fs::rename(&old, &current);
+        return Some(Err(PyErr::io(&e, Some(&current))));
+    }
+    let mut cmd = std::process::Command::new(&current);
+    cmd.env_clear().envs(clean_env()).env("DLSS5_WAIT_PID", std::process::id().to_string());
+    if let Some(dir) = current.parent() {
+        cmd.current_dir(dir);
+    }
+    cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    if let Err(e) = cmd.spawn() {
+        let _ = fs::remove_file(&current);
+        let _ = fs::rename(&old, &current);
+        return Some(Err(PyErr::io(&e, Some(&current))));
+    }
+    let _ = fs::remove_file(&new);
+    std::process::exit(0);
+}
+
 /// What apply_and_restart hands to CreateProcess.
 #[derive(Debug, Clone)]
 pub struct Restart {
@@ -492,7 +531,9 @@ pub fn prepare_restart(new_exe: &str) -> PyResult<Restart> {
     Ok(Restart {
         args: vec!["cmd".into(), "/c".into(), s(&bat)],
         bat,
-        creationflags: DETACHED_PROCESS | CREATE_NO_WINDOW,
+        // CREATE_NO_WINDOW alone: next to DETACHED_PROCESS Windows ignores it
+        // and every ping in the wait loop opened a window (2.1.1 -> 3.0.0)
+        creationflags: CREATE_NO_WINDOW,
         cwd: pypath::pathlib_str(&tmp),
         env: clean_env(),
     })
@@ -500,6 +541,15 @@ pub fn prepare_restart(new_exe: &str) -> PyResult<Restart> {
 
 /// Hand the swap to a helper batch file and quit so it can run.
 pub fn apply_and_restart(new_exe: &str) -> PyResult<()> {
+    // The swap in this process, no script and no window: Windows lets a
+    // running .exe be renamed (not deleted), so the old build moves aside
+    // to .old.exe, the new one is copied in, started, and this one exits.
+    // The new build waits for this process to end (DLSS5_WAIT_PID) before
+    // its one-window check. Any failure puts the old name back and falls
+    // through to the hidden batch file below.
+    if let Some(done) = swap_in_place(new_exe) {
+        return done;
+    }
     let r = prepare_restart(new_exe)?;
     let mut cmd = std::process::Command::new(&r.args[0]);
     #[cfg(windows)]

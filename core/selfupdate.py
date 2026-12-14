@@ -217,6 +217,10 @@ def swap_script(current: Path, new_exe: Path) -> str:
     cur_int = current.parent / INTERNAL
     lines = [
         "@echo off",
+        # the script is UTF-8 and cmd reads it in the OEM code page (857 on a
+        # Turkish Windows): a path with a non-ASCII letter never matched and
+        # the update gave up after 30 tries ("Yeni klasor", 2.1.1 -> 3.0.0)
+        "chcp 65001 >nul",
         "setlocal",
         f'set "TARGET={current}"',
         f'set "SOURCE={new_exe}"',
@@ -344,6 +348,43 @@ def settle(version: str = "") -> list[Path]:
     return removed
 
 
+def _swap_in_place(current: Path, new_exe: Path) -> None:
+    """apply_and_restart's first way (the Rust twin's swap_in_place). Returns
+    when it is not possible here; exits the process when it worked."""
+    # The swap in this process, no script and no window (the Rust twin's
+    # swap_in_place): a running .exe can be renamed, so the old build moves
+    # aside to .old.exe, the new one is copied in and started, and this one
+    # exits; the new one waits for this process (DLSS5_WAIT_PID). A folder
+    # build, or a rename Windows refuses, goes to the hidden batch file.
+    if (new_exe.parent / INTERNAL).is_dir():
+        return
+    old, _old_int = old_build(current)
+    try:
+        old.unlink(missing_ok=True)
+        os.replace(current, old)
+    except OSError:
+        return
+    try:
+        shutil.copyfile(new_exe, current)
+        env = clean_env()
+        env["DLSS5_WAIT_PID"] = str(os.getpid())
+        subprocess.Popen([str(current)], close_fds=True, cwd=str(current.parent), env=env,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        try:
+            current.unlink(missing_ok=True)
+            os.replace(old, current)
+        except OSError:
+            pass
+        raise UpdateError(f"Could not put the new build in place ({e}).") from e
+    try:
+        new_exe.unlink()
+    except OSError:
+        pass
+    os._exit(0)
+
+
+
 def apply_and_restart(new_exe: Path) -> None:
     """Hand the swap to a helper batch file and quit so it can run."""
     current = running_exe()
@@ -357,10 +398,15 @@ def apply_and_restart(new_exe: Path) -> None:
         raise UpdateError("The downloaded update is no longer there - press "
                           "update again to fetch it.")
 
+    _swap_in_place(current, Path(new_exe))
+
     bat = Path(tempfile.gettempdir()) / "dlss5-autopilot-update.bat"
     bat.write_text(swap_script(current, new_exe), encoding="utf8")
 
-    creation = 0x00000008 | 0x08000000        # DETACHED_PROCESS | NO_WINDOW
+    # CREATE_NO_WINDOW alone: with DETACHED_PROCESS beside it Windows ignores
+    # it, cmd runs with no console, and every ping in the wait loop opened a
+    # visible window of its own (seen updating 2.1.1 -> 3.0.0)
+    creation = 0x08000000                     # CREATE_NO_WINDOW
     subprocess.Popen(["cmd", "/c", str(bat)], creationflags=creation,
                      close_fds=True, cwd=str(Path(tempfile.gettempdir())),
                      env=clean_env())

@@ -366,7 +366,7 @@
   "ask.uninstall.title": "卸载",
   "ask.uninstall.body": "移除本工具放入 {game} 的所有内容？游戏自己的文件会被恢复。",
   "ask.update_restart.title": "更新并重启？",
-  "ask.update_restart.body": "新版本已下载，工具将重启进入新版本。当前版本会以 .old.exe 保留在旁边，供新版本首次运行时回退；新版本第二次启动时会将其删除。",
+  "ask.update_restart.body": "下载新版本后，工具会以新版本重新启动。",
   "ask.update_games.title": {"other": "更新 {n} 个游戏？"},
   "ask.update_games.body": "每个游戏都会以相同的路线和设置重新安装。备份和你自己的文件会被保留。",
   "ask.update_dlss.title": {"other": "更新 {n} 个游戏中的 dlss？"},

@@ -17244,10 +17244,18 @@ check("...running from source removes nothing and records nothing", _r5 == [] an
 check("...the window runs it a few seconds after it is up, off the Tk thread",
       "root.after(3000, self._settle_update)" in src_of(__import__("core.ui.app", fromlist=["x"]))
       and "threading.Thread(target=work" in src_of(__import__("core.ui.app", fromlist=["x"]).App._settle_update))
-check("...and the update question says how long the old build is kept",
+check("...and the update question is one plain sentence (owner, 3.0.0: no file names, no internals)",
       # the words live in lang/ since 3.0 (i18n); app.py asks for the key
-      "removed when the new version starts a second time" in (SRC_DIR / "lang" / "en.json").read_text(encoding="utf-8")
+      __import__("json").loads((SRC_DIR / "lang" / "en.json").read_text(encoding="utf-8"))["ask.update_restart.body"]
+      == "The new version is downloaded and the tool restarts into it."
       and "ask.update_restart.body" in src_of(__import__("core.ui.app", fromlist=["x"])))
+# the update itself opens no window: the swap is done in the process (rename,
+# copy, start), and the batch file it falls back to is hidden and UTF-8 aware
+_su30m = __import__("core.selfupdate", fromlist=["x"])
+_su30 = src_of(_su30m.apply_and_restart) + src_of(_su30m._swap_in_place)
+check("3.0.0 update: no cmd window - the swap runs in the process, the fallback batch file is hidden",
+      "os.replace(current, old)" in _su30 and "0x00000008" not in _su30 and "0x08000000" in _su30
+      and "chcp 65001" in __import__("core.selfupdate", fromlist=["x"]).swap_script(Path("C:/a/x.exe"), Path("C:/b/x.exe")))
 
 # #427: the value is shared with Windows' own switches; only our token moves.
 _m427 = _gp427.Memory()

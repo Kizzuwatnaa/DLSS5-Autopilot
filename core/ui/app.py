@@ -7,7 +7,9 @@ drop. Nothing in this file walks a folder on the Tk thread.
 """
 from __future__ import annotations
 
+import os
 import queue
+import sys
 import threading
 import tkinter as tk
 import webbrowser
@@ -711,6 +713,18 @@ def already_open(win32=None) -> bool:
     failure here opens the window as before - a second copy is better than
     none."""
     global _mutex
+    # started by an update (selfupdate.apply_and_restart): the old build is
+    # still on its way out and holds the window; wait for it, at most 20 s
+    wait = os.environ.pop("DLSS5_WAIT_PID", "")
+    if wait.isdigit() and win32 is None and sys.platform == "win32":
+        try:
+            import ctypes
+            h = ctypes.windll.kernel32.OpenProcess(0x00100000, False, int(wait))   # SYNCHRONIZE
+            if h:
+                ctypes.windll.kernel32.WaitForSingleObject(h, 20000)
+                ctypes.windll.kernel32.CloseHandle(h)
+        except Exception:
+            pass
     try:
         k, u, last_error = win32 or _win32()
         handle = k.CreateMutexW(None, False, MUTEX_NAME)

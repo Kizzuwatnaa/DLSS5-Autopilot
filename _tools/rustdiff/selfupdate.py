@@ -127,15 +127,19 @@ def py_answer(req: dict):
 
             def _exit(code):
                 raise _Exit()
-            saved = selfupdate.subprocess, selfupdate.os
+            # prepare_restart is the batch-file way: the in-place swap that
+            # comes first (Rust swap_in_place, outside prepare_restart) is
+            # left out on both sides
+            saved = selfupdate.subprocess, selfupdate.os, selfupdate._swap_in_place
             selfupdate.subprocess = types.SimpleNamespace(Popen=popen)
             selfupdate.os = types.SimpleNamespace(environ=os.environ, _exit=_exit)
+            selfupdate._swap_in_place = lambda current, new: None
             try:
                 selfupdate.apply_and_restart(Path(req["new_exe"]))
             except _Exit:
                 pass
             finally:
-                selfupdate.subprocess, selfupdate.os = saved
+                selfupdate.subprocess, selfupdate.os, selfupdate._swap_in_place = saved
             return rec
         raise AssertionError(op)
 

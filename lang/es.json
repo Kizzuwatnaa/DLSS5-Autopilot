@@ -366,7 +366,7 @@
   "ask.uninstall.title": "desinstalar",
   "ask.uninstall.body": "¿Quitar todo lo que esta herramienta puso en {game}? Se restauran los archivos propios del juego.",
   "ask.update_restart.title": "¿actualizar y reiniciar?",
-  "ask.update_restart.body": "La nueva versión está descargada y la herramienta se reinicia con ella. La versión actual se guarda al lado como .old.exe durante el primer inicio de la nueva, para que puedas volver atrás; se elimina cuando la nueva versión arranca por segunda vez.",
+  "ask.update_restart.body": "Se descarga la nueva versión y la herramienta se reinicia con ella.",
   "ask.update_games.title": {"one": "¿actualizar {n} juego?", "other": "¿actualizar {n} juegos?"},
   "ask.update_games.body": "Cada uno se reinstala con la misma ruta y los mismos ajustes. Se conservan las copias de seguridad y tus propios archivos.",
   "ask.update_dlss.title": {"one": "¿actualizar dlss en {n} juego?", "other": "¿actualizar dlss en {n} juegos?"},
