@@ -102,10 +102,12 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
+    # never cancel a deploy half way (the compatibility workflow shares this
+    # group); the next one waits its turn
     concurrency:
       group: pages
-      cancel-in-progress: true
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
 
@@ -125,10 +127,28 @@ jobs:
           name: doctor-site
           path: _site/doctor
 
+      # one name per attempt: a re-run used to find two "github-pages"
+      # artifacts in the same run and refuse to publish
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          name: github-pages-${{ github.run_attempt }}
 
+      # a just-uploaded artifact is sometimes not visible yet ("No artifacts
+      # named github-pages were found"); wait and try once more
       - name: Publish the page
-        id: deployment
+        id: first
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - if: steps.first.outcome == 'failure'
+        run: sleep 30
+
+      - name: Publish the page (again)
+        id: second
+        if: steps.first.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

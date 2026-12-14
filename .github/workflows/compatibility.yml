@@ -176,11 +176,24 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
+    # never cancel a deploy half way (the doctor workflow shares this
+    # group); the next one waits its turn
     concurrency:
       group: pages
-      cancel-in-progress: true
+      cancel-in-progress: false
     steps:
+      # a just-uploaded artifact is sometimes not visible yet; wait and
+      # try once more
       - name: Publish the page
-        id: deployment
+        id: first
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - if: steps.first.outcome == 'failure'
+        run: sleep 30
+
+      - name: Publish the page (again)
+        id: second
+        if: steps.first.outcome == 'failure'
         uses: actions/deploy-pages@v4
