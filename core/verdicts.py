@@ -28,6 +28,8 @@ CHAIN = (
         "The install crashed",
         "The install stopped",
         "The drive was full",
+        # #1088: the build picked has no code for the card
+        "The build picked will not run on this card",
         "Nothing is installed in this folder",
         "No install record here and no ReShade.log",
         # #364: the manifest said OptiScaler was installed and no proxy was
@@ -49,6 +51,9 @@ CHAIN = (
         "ReShade Vulkan layer is not registered",
         "Files the install wrote are gone",
         "The motion-vector shader was removed",
+        "A shader the feed needs was removed",        # #1086
+        "The motion-vector shaders were removed",
+        "Shaders the feed needs were removed",
         "OptiScaler.ini is missing",
     )),
     ("3 nothing of ours loaded", "us", (
@@ -131,6 +136,9 @@ CHAIN = (
         "ReShade never gave it an effect runtime",
         # 2.0.8: lunks' runtime logged "NVIDIA DLSS-NR inactive:"
         "Remix ran with the neural pass switched off",
+        # 3.0: the feeder's game and helper devices on two GPUs - a Windows
+        # graphics setting of the person's (gpu.adapter_split, feeder #100)
+        "The feeder's devices are on two GPUs",
     )),
     ("7 loaded, and we cannot see", "us", (
         # 2.0.8: the watcher saw OptiScaler's proxy loaded and no log came
@@ -168,6 +176,8 @@ CHAIN = (
     )),
     ("8 the add-on crashed", "upstream", (
         "GITC-Uplift's helper did not run",
+        # #1001: its own "device removed / lost soon after NR ran" lines
+        "GITC-Uplift ran NR and then the game's device was lost",
         "GITC-Uplift could not start on the game's device",
         "The feed crashed after starting",
         # #482: the feeder's own wait for its 64-bit helper ran out

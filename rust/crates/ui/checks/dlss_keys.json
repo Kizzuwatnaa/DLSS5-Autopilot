@@ -1,0 +1,73 @@
+{
+ "why": "F5 reads every game again; Esc and Backspace go back",
+ "fixture": "fixtures/dlss.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "not_called": "du.scan"
+   },
+   "why": "nothing read yet"
+  },
+  {
+   "key": "F5"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "called": "du.scan"
+   },
+   "why": "F5 starts a fresh read"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "page": "dlss"
+   },
+   "why": "on the page"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "esc goes back"
+  },
+  {
+   "page": "dlss"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "backspace goes back"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

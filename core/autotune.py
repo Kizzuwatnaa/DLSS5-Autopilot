@@ -34,12 +34,13 @@ this can honestly do, and it is what it does.
 """
 from __future__ import annotations
 
+import math
 import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import prefs
+from . import community, prefs
 
 MIN_RES, MAX_RES = 25, 100
 # A first suggestion moves by at most this much: enough to be felt, small
@@ -67,6 +68,10 @@ MAX_SAMPLES = 8
 # with a work area records one now, not only the ones where a frame rate
 # was typed, and settings.json is read and written whole.
 MAX_GAMES = 60
+# How many shared results a game's measured row needs before it may stand in
+# for a second session: the bar the shared note already uses. Fewer is one
+# or two other machines, not a number for the game.
+SHARED_MIN = community.MIN_MEASURED
 
 FEED_PERF = re.compile(r"(\d+) frames: feed CPU ([\d.,]+) ms/frame"
                        r"[^\n]*?([\d.,]+) fps")
@@ -110,7 +115,7 @@ class Cost:
 class Suggestion:
     resolution: int
     lines: list[str] = field(default_factory=list)
-    exact: bool = False          # solved from two sessions, not stepped
+    exact: bool = False          # solved from two points, not stepped
 
 
 def _num(s: str) -> float | None:
@@ -451,9 +456,49 @@ def shared(rows: list[dict], latest: Measured | None) -> dict:
     return out if len(out) > 1 else {}
 
 
+def shared_point(entry: dict | None,
+                 route: str) -> tuple[int, float, int] | None:
+    """(work area, fps, results) the shared list has for this game, or None.
+
+    `entry` is the game's entry in the published compatibility list
+    (community.for_game). Its measured row is the median of what the people
+    it worked for ran at - on their cards, not this one - so it is a point
+    to solve from until this machine has two of its own, and only on the
+    route it was measured on: a feeder frame rate says nothing about
+    OptiScaler. The list is a file somebody else's program wrote, so every
+    field is checked before it is a number.
+    """
+    rows = entry.get("measured") if isinstance(entry, dict) else None
+    row = rows.get(route) if isinstance(rows, dict) and route else None
+    if not isinstance(row, dict):
+        return None
+    n, res, fps = row.get("n"), row.get("res"), row.get("fps")
+
+    def whole(v) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    if not whole(n) or n < SHARED_MIN or not whole(res) or not 1 <= res <= 100:
+        return None
+    if not isinstance(fps, (int, float)) or isinstance(fps, bool):
+        return None
+    try:
+        fps = float(fps)
+    except OverflowError:
+        return None
+    if not math.isfinite(fps) or fps <= 0:
+        return None
+    return res, fps, n
+
+
 def suggest(rows: list[dict], target_fps: float, current: int,
-            route: str, latest: Measured | None = None) -> Suggestion | None:
-    """The resolution to run next, and why - or None with nothing to say."""
+            route: str, latest: Measured | None = None,
+            entry: dict | None = None) -> Suggestion | None:
+    """The resolution to run next, and why - or None with nothing to say.
+
+    `entry` is this game's entry in the shared list. With one session of
+    the person's own, its measured row on the same route is the second
+    point; from two own sessions on, it is not read at all.
+    """
     if not target_fps or not latest:
         return None
     target_ms = 1000.0 / float(target_fps)
@@ -493,6 +538,35 @@ def suggest(rows: list[dict], target_fps: float, current: int,
                  f"{current}% is already the right setting for "
                  f"{target_fps:.0f} fps."),
             ], exact=True)
+        # One session of the person's own: the shared results for this
+        # game on this route are the other point. Only a solve whose fixed
+        # part fits inside the target frame is used - "the work area is not what is holding
+        # it back" is not a thing to say from other people's cards.
+        got = shared_point(entry, latest.route) if len(points) <= 1 else None
+        if got:
+            s_res, s_fps, s_n = got
+            mine = points[0] if points else (int(latest.resolution),
+                                             1000.0 / now_fps)
+            both = dict([(s_res, 1000.0 / s_fps), mine])
+            solved = _solve(sorted(both.items()))
+            if solved and target_ms - solved[0] > 0:
+                base, k = solved
+                want = _clamp(100.0 * ((target_ms - base) / k) ** 0.5)
+                return Suggestion(want, [
+                    f"{now_fps:.0f} fps at {latest.resolution}% "
+                    f"({latest.frames} frames, from {latest.source}).",
+                    f"This session and {s_n} shared results for this game "
+                    f"({s_fps:.0f} fps at {s_res}%, on other people's cards) "
+                    f"split the frame: {base:.1f} ms the work area does not "
+                    f"touch, {k:.1f} ms that grows with it - the model and "
+                    f"the feed together - at full size.",
+                    (f"{want}% should land on {target_fps:.0f} fps."
+                     if want != current else
+                     f"{current}% is already the right setting for "
+                     f"{target_fps:.0f} fps."),
+                    "A second session of your own at a different work area "
+                    "replaces the shared results.",
+                ], exact=True)
         # Not solvable: either one session, or two that cannot be told
         # apart (too close together, or disagreeing about the physics).
         # Saying "first measurement" in the second case is false, and the

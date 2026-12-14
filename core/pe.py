@@ -27,10 +27,17 @@ _SKIP_PARTS = (
     # The feeder's 32-bit helper, which our own install puts under host64\.
     # Ranked above a 32-bit game executable it was taken for the game.
     "dlss5-feed-host",
+    # DLSSNR-AMD's NR Control probe, which the amd route puts under
+    # dlssnr-amd\ (pruned below as well).
+    "nr_present_probe",
     # Bonus apps shipped beside the game (#497: HCEDigitalExtrasApp-Win64-
     # Shipping.exe won the tie against the game) - the same names the
     # folder walk already prunes as directories.
     "digitalextras", "extrasapp", "artbook", "soundtrack",
+    # Unreal Engine's own tools, shipped beside some games (#1070: Enslaved
+    # was installed beside UnrealLightmass.exe and never loaded).
+    "lightmass", "shadercompileworker", "unrealfrontend", "unrealpak",
+    "unrealinsights", "swarmagent", "unrealversionselector", "unrealcefsubprocess",
 )
 
 
@@ -288,7 +295,11 @@ _OUR_ADDONS = ("dlss5-feed.addon64", "dlss5-feed.addon32", "dlss5-bridge.addon64
                # the feeder's own 64-bit helper mode (1.18.0-beta)
                "dlss5-feed-helper.addon64",
                # the old bridge's name, which an install of ours may still hold
-               "dlss5-dx11-bridge.addon64")
+               "dlss5-dx11-bridge.addon64",
+               # the amd route's DLSSNR-AMD add-on
+               "dlssnr_amd.addon64", "dlssnr_amd.addon32",
+               # the in-game probe every ReShade route installs (3.0)
+               "dlss5-probe.addon64", "dlss5-probe.addon32")
 # "dlss" covers dlssg/dlssd, "ngx" covers nvngx
 _NGX_ADDON_WORDS = ("dlss", "ngx", "swapper")
 _FOREIGN_NGX_FILES = ("optiscaler.ini", "nvngx.ini", "fakenvapi.ini", "dlss-enabler.dll",
@@ -307,6 +318,133 @@ def _foreign_ngx(names: set[str]) -> str:
                 and any(w in n for w in _NGX_ADDON_WORDS):
             return n
     return ""
+
+
+# ClarkCheekyKent/CheekyFoveatedDLSS (GPL-3.0, vetted CLEAN 2026-12-13,
+# _research/FOVEATED-VETTING.md): foveated DLSS SR, and optionally its own
+# DLSS-NR, hooked into the game's DLSS calls. Its default loader is a
+# dxgi.dll with no version resource and no "ReShade" string, so nothing else
+# here recognises it; the two strings below sit in both of its loaders
+# (dxgi.dll and the alternative version.dll). Its dxgi.dll forwards through a
+# dxgi2.dll beside it - the documented way to run another dxgi mod with it -
+# so a ReShade dxgi2.dll there is a deliberate chain, not leftovers.
+# Never taken as the game, never deleted or overwritten: named, and the
+# install stops before its first write (refuse before the first write).
+CHEEKY = "CheekyFoveatedDLSS"
+CHEEKY_HOST = CHEEKY + "\\CheekyFoveatedDLSSHost.dll"
+CHEEKY_INI = CHEEKY + "\\CheekyFoveatedDLSS.ini"
+CHEEKY_MARKS = (b"CheekyHost_Start", b"CheekyBootstrap_Status")
+CHEEKY_LOADERS = ("dxgi.dll", "version.dll")
+CHEEKY_CHAIN = "dxgi2.dll"
+# Its loaders are about 500 KB; anything far larger is not one.
+CHEEKY_LOADER_MAX = 8 * 1024 * 1024
+# The rest of its marks, in order of certainty: the loader's log, the
+# Vulkan layer beside the exe, the pre-0.7.0 ReShade add-on, and the
+# OptiScaler ASI package (OptiScaler's default plugins folder, inside our
+# OptiScaler folder or beside a user's).
+CHEEKY_OTHER = ("CheekyFoveatedDLSS-Loader.log", "CheekyVulkanLayer.dll",
+                "CheekyFoveatedDLSS.addon64",
+                "OptiScaler\\plugins\\CheekyFoveatedDLSS.asi",
+                "plugins\\CheekyFoveatedDLSS.asi")
+_CHEEKY_INI_MAX = 1024 * 1024
+
+
+def _cheeky_loader(p: Path) -> bool:
+    """Is this dxgi.dll / version.dll CheekyFoveatedDLSS's loader?"""
+    try:
+        if not p.is_file() or p.stat().st_size > CHEEKY_LOADER_MAX:
+            return False
+        data = p.read_bytes()
+    except OSError:
+        return False
+    return any(m in data for m in CHEEKY_MARKS)
+
+
+def cheeky_files(folder: Path) -> list[str]:
+    """CheekyFoveatedDLSS's files in a game folder, most certain first, or []."""
+    folder = Path(folder)
+    out: list[str] = []
+    for rel in (CHEEKY_HOST, CHEEKY_INI):
+        if (folder / rel).is_file():
+            out.append(rel)
+    for n in CHEEKY_LOADERS:
+        if _cheeky_loader(folder / n):
+            out.append(n)
+    for rel in CHEEKY_OTHER:
+        if (folder / rel).is_file():
+            out.append(rel)
+    return out
+
+
+def cheeky_keep(folder: Path) -> list[str]:
+    """Files an install must neither overwrite nor delete: Cheeky's loaders,
+    and the dxgi2.dll its dxgi.dll chains to."""
+    folder = Path(folder)
+    keep = [n for n in CHEEKY_LOADERS if _cheeky_loader(folder / n)]
+    if "dxgi.dll" in keep and (folder / CHEEKY_CHAIN).is_file():
+        keep.append(CHEEKY_CHAIN)
+    return keep
+
+
+def cheeky_nr(folder: Path) -> str:
+    """"on" / "off" from its own ini's NrEnabled, "" when it does not say.
+
+    The F8 overlay writes this file while the game runs (a foreign writer),
+    so it is read as text, line by line, and anything odd is "".
+    """
+    p = Path(folder) / CHEEKY_INI
+    try:
+        if not p.is_file() or p.stat().st_size > _CHEEKY_INI_MAX:
+            return ""
+        text = p.read_bytes().decode("utf-8-sig", errors="replace")
+    except OSError:
+        return ""
+    sect, val = "", ""
+    for line in text.splitlines():
+        t = line.strip()
+        if t.startswith("[") and t.endswith("]"):
+            sect = t[1:-1].strip().lower()
+            continue
+        if sect != CHEEKY.lower() or "=" not in t:
+            continue
+        k, v = t.split("=", 1)
+        if k.strip().lower() == "nrenabled":
+            val = "on" if v.strip().lower() in ("1", "true", "yes", "on") else "off"
+    return val
+
+
+def cheeky_warning(folder: Path) -> str:
+    """One sentence for the folder-conflict list, or "" when it is not here."""
+    files = cheeky_files(folder)
+    if not files:
+        return ""
+    nr = cheeky_nr(folder)
+    keep = cheeky_keep(folder)
+    s = (f"CheekyFoveatedDLSS shares this folder ({', '.join(files[:3])}): it "
+         f"hooks the game's own DLSS calls")
+    if nr == "on":
+        s += (", and its own NR is on (NrEnabled=1) - with a DLSS 5 route as "
+              "well the frame gets two NR passes; switch one off (F8 in the "
+              "game, or NrEnabled=0 in " + CHEEKY_INI + ")")
+    elif nr == "":
+        s += "; if its NR is switched on, a DLSS 5 route as well gives two NR passes"
+    if keep:
+        s += f". Its {' and '.join(keep)} stay as they are"
+    return s + "."
+
+
+def cheeky_refusal(folder: Path, names) -> str:
+    """Why an install that writes or removes any of `names` (file names in
+    the folder) must stop before its first write, or ""."""
+    keep = {k.lower() for k in cheeky_keep(folder)}
+    hit = [str(n) for n in names if str(n).lower() in keep]
+    if not hit:
+        return ""
+    return (f"{hit[0]} in this folder belongs to CheekyFoveatedDLSS"
+            + (" (chained behind its dxgi.dll)" if hit[0].lower() == CHEEKY_CHAIN else
+               " (its loader)")
+            + " - nothing was changed. Pick another proxy name for this route, "
+              "or remove CheekyFoveatedDLSS first.")
 
 
 def _ships_dlss(folder: Path, bits: int | None = None) -> str:
@@ -542,6 +680,8 @@ _NOT_THE_GAME = set(_RUNTIME_API) | {
     "amd_fidelityfx_loader_dx12.dll",
     "ffx_fsr2_api_x64.dll", "ffx_fsr2_api_dx12_x64.dll", "ffx_fsr2_api_vk_x64.dll",
     "ffx_fsr3upscaler_x64.dll", "ffx_backend_dx12_x64.dll", "ffx_backend_vk_x64.dll",
+    # CheekyFoveatedDLSS (a foreign mod's files are never game evidence either)
+    "cheekyvulkanlayer.dll", "cheekyfoveateddlsshost.dll", "cheekyfoveateddlssruntime.dll",
 }
 # Middleware that names every graphics API it instruments, whichever one the
 # game uses. NVIDIA's Aftermath crash library names d3d12.dll and dxgi.dll in
@@ -964,6 +1104,10 @@ _PRUNE_DIRS = {
     "crashreportclient", "epicwebhelper", "thirdparty", "steamvr", "openvr",
     "__installer", "dotnetfx", "movies", "content", "data", "assets", "textures",
     "host64",
+    # the amd route's runtime folder (about 3,000 files, one probe .exe)
+    "dlssnr-amd",
+    # the foveated route's folder (CheekyFoveatedDLSS host and runtime)
+    "cheekyfoveateddlss",
 }
 _MAX_DEPTH = 5
 

@@ -1,0 +1,42 @@
+{
+ "why": "at 350% every button is whole",
+ "fixture": "fixtures/remix.json",
+ "page": "remix",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "wheel": "download & install",
+   "kind": "Button",
+   "dy": 1,
+   "at": [
+    0.5,
+    -1.0
+   ]
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "count_min": 1,
+    "kind": "Button",
+    "label": "download & install"
+   },
+   "why": "scrolled, the row is on screen"
+  },
+  {
+   "expect": {
+    "whole": "Button"
+   },
+   "why": "every button is whole"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  3.5
+ ]
+}

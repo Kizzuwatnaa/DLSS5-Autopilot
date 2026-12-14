@@ -1,0 +1,237 @@
+{
+ "why": "ctrl+k: opens over any page, typing filters, arrows + Enter run a row, Esc / a click outside / a second ctrl+k close it; a game opens by name; the game page's actions call what its buttons call",
+ "fixture": "fixture_game.json",
+ "page": "library",
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "key": "K",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "expect": {
+    "exists": "palette",
+    "kind": "Mark"
+   },
+   "why": "ctrl+k opens the palette"
+  },
+  {
+   "expect": {
+    "exists": "dlss",
+    "kind": "Item"
+   },
+   "why": "the pages are listed"
+  },
+  {
+   "expect": {
+    "exists": "how it works",
+    "kind": "Item"
+   },
+   "why": "and the help rows"
+  },
+  {
+   "type": "dl"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "expect": {
+    "absent": "how it works",
+    "kind": "Item"
+   },
+   "why": "typing filters the rows"
+  },
+  {
+   "expect": {
+    "exists": "dlss",
+    "kind": "Item"
+   },
+   "why": "the match stays"
+  },
+  {
+   "key": "Enter"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "page": "dlss"
+   },
+   "why": "Enter runs the picked row"
+  },
+  {
+   "expect": {
+    "absent": "palette",
+    "kind": "Mark"
+   },
+   "why": "and closes the palette"
+  },
+  {
+   "page": "library"
+  },
+  {
+   "key": "K",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "key": "ArrowDown"
+  },
+  {
+   "key": "Enter"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "page": "dlss"
+   },
+   "why": "Down moves the pick to the second row (dlss)"
+  },
+  {
+   "page": "library"
+  },
+  {
+   "key": "K",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "expect": {
+    "absent": "palette",
+    "kind": "Mark"
+   },
+   "why": "Esc closes it"
+  },
+  {
+   "key": "K",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "key": "K",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "expect": {
+    "absent": "palette",
+    "kind": "Mark"
+   },
+   "why": "a second ctrl+k closes it"
+  },
+  {
+   "key": "K",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "press_at": [
+    190,
+    940
+   ]
+  },
+  {
+   "wait": 200
+  },
+  {
+   "expect": {
+    "absent": "palette",
+    "kind": "Mark"
+   },
+   "why": "a click outside closes it"
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "and goes nowhere"
+  },
+  {
+   "key": "K",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "type": "doom"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "key": "Enter"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "page": "game"
+   },
+   "why": "a game opens by its name"
+  },
+  {
+   "answer": true
+  },
+  {
+   "key": "K",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "autopilot",
+    "kind": "Item"
+   },
+   "why": "the game page's actions are rows"
+  },
+  {
+   "click": "install",
+   "kind": "Item"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "called": "installer.install"
+   },
+   "why": "the install row runs the installer, as the button does"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

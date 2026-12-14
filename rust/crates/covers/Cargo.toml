@@ -1,0 +1,20 @@
+[package]
+name = "dlss5-covers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# SHA-1 (key()) is dlss5-core py::hashlib, written out rather than taking a
+# new crate for twenty lines; norm()'s Unicode table is generated from Python's
+# own unicodedata by gen_normtab.py.
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-net.workspace = true
+dlss5-prefs.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+
+[[bin]]
+name = "probe-covers"
+path = "src/bin/probe-covers.rs"

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="480" viewBox="0 0 900 480" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
-  <rect width="900" height="480" fill="#f6f8fa" rx="6"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
+  <rect width="900" height="620" fill="#f6f8fa" rx="6"/>
   <style>
     .q  { fill:#ffffff; stroke:#8b949e; stroke-width:1.2; }
     .r  { fill:#fff3d6; stroke:#b8860b; stroke-width:1.2; }
@@ -8,7 +8,19 @@
     .b  { fill:#1f2328; font-weight:600; }
     .ln { stroke:#57606a; stroke-width:1.2; fill:none; }
     .lb { fill:#57606a; font-size:11px; }
+    .lnd { stroke:#57606a; stroke-width:1.2; fill:none; stroke-dasharray:4 3; }
+    .rd { fill:#fff3d6; stroke:#b8860b; stroke-width:1.2; stroke-dasharray:4 3; }
   </style>
+
+  <g transform="translate(0,60)">
+  <!-- a PC whose only graphics is a Radeon: amd, before everything else -->
+  <path d="M140 210 H190 V-20 H230" class="ln"/>
+  <rect x="230" y="-38" width="180" height="36" rx="4" class="q"/>
+  <text x="320" y="-15" text-anchor="middle" class="t">Radeon, no NVIDIA card</text>
+  <path d="M410 -20 H700" class="ln"/>
+  <text x="420" y="-26" class="lb">DX10/11/12; Vulkan with an upscaler</text>
+  <rect x="700" y="-38" width="160" height="36" rx="4" class="r"/>
+  <text x="780" y="-15" text-anchor="middle" class="b">amd</text>
 
   <!-- the game -->
   <rect x="20" y="205" width="120" height="44" rx="4" class="q"/>
@@ -91,5 +103,17 @@
   <rect x="700" y="418" width="160" height="42" rx="4" class="r"/>
   <text x="780" y="436" text-anchor="middle" class="b">feeder</text>
   <text x="780" y="452" text-anchor="middle" class="m">standalone on 616.64+</text>
-  <text x="20" y="470" class="lb">FSR/XeSS in the game: optiscaler too · on driver 616.64+ the renodx-dlss5 add-on faults in many games; where standalone is offered and the game has no DLSS of its own it is recommended instead</text>
+
+  <!-- CheekyFoveatedDLSS: offered beside the others, never picked by auto -->
+  <path d="M140 242 H170 V494 H230" class="lnd"/>
+  <rect x="230" y="476" width="180" height="36" rx="4" class="q"/>
+  <text x="320" y="499" text-anchor="middle" class="t">64-bit, has DLSS</text>
+  <path d="M410 494 H700" class="lnd"/>
+  <text x="420" y="488" class="lb">D3D11/12 · Vulkan; D3D11/12 in VR too</text>
+  <rect x="700" y="472" width="160" height="44" rx="4" class="rd"/>
+  <text x="780" y="491" text-anchor="middle" class="b">foveated</text>
+  <text x="780" y="507" text-anchor="middle" class="m">opt-in, never auto</text>
+  </g>
+  <text x="20" y="592" class="lb">FSR/XeSS in the game: optiscaler too · on driver 616.64+ the renodx-dlss5 add-on faults in many games;</text>
+  <text x="20" y="608" class="lb">where standalone is offered and the game has no DLSS of its own, it is recommended instead</text>
 </svg>

@@ -1,0 +1,19 @@
+[package]
+name = "dlss5-library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-prefs.workspace = true
+dlss5-net.workspace = true
+dlss5-games.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Threading"] }
+
+[[bin]]
+name = "probe-library"
+path = "src/bin/probe-library.rs"

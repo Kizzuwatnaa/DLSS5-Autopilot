@@ -1,0 +1,14 @@
+{"why": "before / after with a pair: swap and export work, export writes the png, the card closes on its button",
+ "steps": [
+  {"wait": 800},
+  {"run": "compare.fixture", "arg": "pair", "ms": 300}, {"until": "export png", "ms": 4000}, {"wait": 800},
+  {"expect": {"enabled": "swap", "is": true}, "why": "a pair can be swapped"},
+  {"expect": {"enabled": "export png", "is": true}, "why": "two pngs can be exported"},
+  {"expect": {"whole": "Button", "label": "open folder"}, "why": "the buttons are whole on screen"},
+  {"expect": {"whole": "Button", "label": "close"}, "why": "close is whole on screen"},
+  {"click": "swap", "kind": "Button"},
+  {"click": "export png", "kind": "Button"}, {"wait": 1500},
+  {"expect": {"log_has": "saved dlss5_compare_"}, "why": "the export wrote its png"},
+  {"click": "close", "kind": "Button"}, {"wait": 300},
+  {"expect": {"absent": "export png"}, "why": "close closes the card"},
+  {"quit": true}]}

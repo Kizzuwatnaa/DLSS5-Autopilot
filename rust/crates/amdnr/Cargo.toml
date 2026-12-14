@@ -1,0 +1,17 @@
+[package]
+name = "dlss5-amdnr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-gpu.workspace = true
+dlss5-net.workspace = true
+dlss5-child.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+
+[[bin]]
+name = "probe-amdnr"
+path = "src/bin/probe-amdnr.rs"

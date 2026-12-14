@@ -176,7 +176,7 @@ def gradient(w: int, h: int, bg: str, colour: str, alpha_top: int) -> bytes | No
 
 def backdrop(hero, blur, logo, w: int, h: int, bg: str,
              logo_box: tuple[int, int, int, int] | None = None,
-             text_side: float = 0.62) -> tuple[bytes | None, int, bool]:
+             text_side: float = 0.62, max_band: int = 0) -> tuple[bytes | None, int, bool]:
     """A sharp game page: (rgb, height of the art band, whether a logo was drawn).
 
     The hero (Steam's is 1920x620) is drawn across the width at its own aspect,
@@ -201,6 +201,13 @@ def backdrop(hero, blur, logo, w: int, h: int, bg: str,
         hh = max(1, hw * 620 // 1920)
         hy = int((full - hh) * 0.3)
     band = int(w * hh / hw) if himg else int(h * 0.45)
+    # max_band: the game page keeps its actions on screen (40% of the view);
+    # a band taller than that is cropped from near its top, never squeezed
+    if max_band > 0 and band > max_band and himg:
+        keep = max(1, hw * max_band // max(1, w))
+        hy += int((hh - keep) * 0.3)
+        hh = keep
+        band = max_band
     dst, g = _canvas(gp, w, h)
     amb, ga = _canvas(gp, w, h)
     try:

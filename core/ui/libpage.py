@@ -7,11 +7,29 @@ own colour and warms the page's glow towards that colour.
 """
 from __future__ import annotations
 
+from ..i18n import t, t_or, tn
 from . import imaging
 from . import theme as T
-from .ctl_library import ARCH, FILTERS, SORTS
+from .ctl_library import ARCH, FILTERS, SORTS, card_words
 from .motion import mix
 from .shell import Page
+
+
+def tab_word(f: str) -> str:
+    """A filter tab's word; the controller keeps the English id."""
+    return {"all": t("lib.tab_all"), "installed": t("lib.tab_installed"), "working": t("lib.tab_working"),
+            "needs a look": t("lib.tab_look"), "update": t("lib.tab_update")}.get(f, f)
+
+
+def sort_word(key: str) -> str:
+    return {"": t("lib.sort_scan"), "name": t("lib.sort_name"), "source": t("lib.sort_source"),
+            "api": t("lib.sort_api"), "route": t("lib.sort_route"), "status": t("lib.sort_status")}.get(
+        key, dict(SORTS).get(key, key))
+
+
+def arch_word(key: str) -> str:
+    return {"all": t("lib.arch_all"), "64": t("lib.arch_64"), "32": t("lib.arch_32")}.get(
+        key, dict(ARCH).get(key, key))
 
 
 class LibraryPage(Page):
@@ -28,6 +46,11 @@ class LibraryPage(Page):
         self.glow_now = (T.BG, 0)
         self.width = 0
         self.cols = 1
+
+    def forget_cache(self) -> None:
+        """After a language change: the header is drawn from t() on the next
+        full draw (shell.redraw), so only the width it was drawn for goes."""
+        self.width = 0
 
     # ------------------------------------------------------------ layout
     def metrics(self, width):
@@ -56,34 +79,35 @@ class LibraryPage(Page):
             self.glow.append(c.create_rectangle(0, y0, width, y1, fill=T.BG, outline="",
                                                 tags=tags + ("glow",)))
         self._set_glow(*self.glow_now)
-        c.create_text(pad, T.px(50), text="games", font=T.mono(22, True), fill=T.TEXT, anchor="w",
+        c.create_text(pad, T.px(50), text=t("title.games"), font=T.mono(22, True), fill=T.TEXT, anchor="w",
                       tags=tags)
         # what is in it, in words, under the title - a bare number beside it
         # read as a badge nobody could explain
         self.count = c.create_text(pad + T.px(2), T.px(84), text="", font=T.mono(10), fill=T.MUTED,
                                    anchor="w", tags=tags)
         # scan, with a menu of the other ways to fill the library
-        bw = T.px(132)
+        scan_label = t("btn.scan")
+        bw = max(T.px(132), T.width(scan_label, T.mono(11)) + T.px(62))
         bx = width - pad - bw
-        self.scan_btn = k.button(bx, T.px(36), bw, "scan", self.scan_menu, glyph="scan",
-                                 tags=tags, h=T.px(44), tip="rescan, full rescan, add a game, update all")
+        self.scan_btn = k.button(bx, T.px(36), bw, scan_label, self.scan_menu, glyph="scan",
+                                 tags=tags, h=T.px(44), tip=t("tip.scan"))
         # a game the scan did not find, beside the scan and not in its menu:
         # two people asked for a feature that was already behind 'scan'
         # (#374, #441). Only the icon when the words would cut the search's
         # own hint. The search starts after the title's own width: a fixed
         # 220 px for a five-letter word left it 58 px at the window's narrowest.
-        left = pad + T.width("games", T.mono(22, True)) + T.px(32)
-        hint = T.width("search   ctrl+f", T.mono(10)) + T.px(76)
-        aw = T.width("add a game", T.mono(11)) + T.px(62)
+        left = pad + T.width(t("title.games"), T.mono(22, True)) + T.px(32)
+        hint = T.width(t("lib.search"), T.mono(10)) + T.px(76)
+        add_label = t("btn.add_game")
+        aw = T.width(add_label, T.mono(11)) + T.px(62)
         if bx - T.px(12) - aw - T.px(12) - left < max(T.px(150), hint):
             aw = T.px(46)
         ax = bx - T.px(12) - aw
-        self.add_btn = k.button(ax, T.px(36), aw, "add a game" if aw > T.px(46) else "", a.pick_folder,
-                                glyph="add", tags=tags, h=T.px(44),
-                                tip="a game the scan did not find - pick the folder its .exe is in (ctrl+o)")
+        self.add_btn = k.button(ax, T.px(36), aw, add_label if aw > T.px(46) else "", a.pick_folder,
+                                glyph="add", tags=tags, h=T.px(44), tip=t("tip.add_game"))
         fw = min(T.px(360), ax - T.px(12) - left)
         prev = self.field.get() if self.field else a.query
-        self.field = k.field(ax - T.px(12) - fw, T.px(38), fw, "search   ctrl+f",
+        self.field = k.field(ax - T.px(12) - fw, T.px(38), fw, t("lib.search"),
                              on_change=self._typed, on_enter=self._first, tags=tags, value=prev)
         # the count line under the title stops short of the search box, which
         # now starts where the title ends
@@ -108,9 +132,10 @@ class LibraryPage(Page):
         n = a.counts()
         shown = a.visible()
         total = n["all"]
-        said = [f"{len(shown)} of {total} games" if len(shown) != total else f"{total} games"]
+        said = [tn("lib.count_some", total, shown=len(shown)) if len(shown) != total
+                else tn("lib.count_all", total)]
         if n["installed"]:
-            said.append(f"{n['installed']} with dlss 5")
+            said.append(t("lib.count_dlss", n=n["installed"]))
         # a scan that stopped (GitHub's rate limit, a store that did not
         # answer) says so where the games are, not only in the closed log
         if a.scan_failed and not a.scanning:
@@ -125,12 +150,12 @@ class LibraryPage(Page):
                 continue
             on = a.filter == f
             font = T.mono(10, on)
-            label = f
+            label = tab_word(f)
             tag = k.uid("flt")
             wid = T.width(label, font)
             c.create_rectangle(x - T.px(6), y - T.px(14), x + wid + T.px(34), y + T.px(16), fill="",
                                outline="", tags=tags + (tag,))
-            t = c.create_text(x, y, text=label, font=font, fill=T.AMBER if on else T.MUTED, anchor="w",
+            ti = c.create_text(x, y, text=label, font=font, fill=T.AMBER if on else T.MUTED, anchor="w",
                               tags=tags + (tag,))
             if f != "all" and n[f]:
                 colour = {"update": T.AMBER, "needs a look": T.WARN, "working": T.OK}.get(f, T.DIM)
@@ -141,20 +166,21 @@ class LibraryPage(Page):
                 c.create_rectangle(x, y + T.px(13), x + T.width(label, font), y + T.px(15), fill=T.AMBER,
                                    outline="", tags=tags)
             else:
-                k.hover(tag, lambda t=t: c.itemconfigure(t, fill=T.TEXT),
-                        lambda t=t: c.itemconfigure(t, fill=T.MUTED))
+                k.hover(tag, lambda ti=ti: c.itemconfigure(ti, fill=T.TEXT),
+                        lambda ti=ti: c.itemconfigure(ti, fill=T.MUTED))
             k.on_click(tag, lambda f=f: a.set_filter(f))
             x += wid + T.px(30)
         # view menu: architecture, hidden games, sort, scan at start
-        k.link(width - pad, y, "view", self.view_menu, glyph="more", anchor="e", tags=tags,
-               tip="sort, 32/64-bit, hidden games, sidebar pages")
+        k.link(width - pad, y, t("lib.view"), self.view_menu, glyph="more", anchor="e", tags=tags,
+               tip=t("lib.view_tip"))
         right = width - pad - T.px(90)
         if a.arch != "all" or a.show_hidden or a.sort:
-            bits = [dict(ARCH)[a.arch]] if a.arch != "all" else []
+            bits = [arch_word(a.arch)] if a.arch != "all" else []
             if a.show_hidden:
-                bits.append("hidden shown")
+                bits.append(t("lib.hidden_shown"))
             if a.sort:
-                bits.append("by " + dict(SORTS)[a.sort] + (" (desc)" if a.sort_desc else ""))
+                bits.append(t("lib.sort_by", label=sort_word(a.sort))
+                            + (" " + t("lib.sort_desc") if a.sort_desc else ""))
             c.create_text(right, y, text="  \u00b7  ".join(bits), font=T.mono(9), fill=T.DIM, anchor="e",
                           tags=tags)
         # scanning line
@@ -177,7 +203,7 @@ class LibraryPage(Page):
         foot = top + rows * (ch + T.px(64)) + T.px(10)
         # only what the person can act on: games that are hidden (and where to get them back)
         if n["hidden"] and not a.show_hidden:
-            c.create_text(pad, foot, text=f"{n['hidden']} hidden  \u00b7  view shows them",
+            c.create_text(pad, foot, text=tn("lib.hidden", n["hidden"]),
                           font=T.mono(9), fill=T.DIM, anchor="w", tags=tags)
         if self.sel is not None and self.sel < len(self.cards):
             self._heat(self.sel, 1.0, ms=1)
@@ -189,48 +215,49 @@ class LibraryPage(Page):
         tags = ("page", "grid")
         if not a.have_library():
             if a.scanning:
-                c.create_text(pad, top + T.px(40), text="finding your games...", font=T.mono(14, True),
+                c.create_text(pad, top + T.px(40), text=t("lib.finding"), font=T.mono(14, True),
                               fill=T.TEXT, anchor="w", tags=tags)
-                c.create_text(pad, top + T.px(74), text="Steam, Epic, GOG, EA, Ubisoft, Xbox and the usual folders",
+                c.create_text(pad, top + T.px(74), text=t("lib.finding_where"),
                               font=T.mono(10), fill=T.MUTED, anchor="w", tags=tags)
                 return top + T.px(200)
-            c.create_text(pad, top + T.px(40), text="dlss 5 for the games you have", font=T.mono(16, True),
+            c.create_text(pad, top + T.px(40), text=t("lib.empty_title"), font=T.mono(16, True),
                           fill=T.TEXT, anchor="w", tags=tags)
             c.create_text(pad, top + T.px(76),
-                          text="finds your games, reads each one, and picks the route that fits it.",
+                          text=t("lib.empty_text"),
                           font=T.mono(10), fill=T.MUTED, anchor="w", tags=tags)
-            k.button(pad, top + T.px(110), T.px(240), "find my games", lambda: a.scan(full=True),
+            # measured: the words differ per language, the English sizes are the floor
+            find_label, add_label = t("btn.find_games"), t("btn.add_game")
+            find_w = max(T.px(240), T.width(find_label, T.mono(11, True)) + T.px(62))
+            add_w = max(T.px(220), T.width(add_label, T.mono(11)) + T.px(62))
+            k.button(pad, top + T.px(110), find_w, find_label, lambda: a.scan(full=True),
                      glyph="search", kind="primary", tags=tags)
-            k.button(pad + T.px(252), top + T.px(110), T.px(220), "add a game", a.pick_folder,
+            k.button(pad + find_w + T.px(12), top + T.px(110), add_w, add_label, a.pick_folder,
                      glyph="add", tags=tags)
             y = top + T.px(200)
-            for line, colour in (
-                    ("works best on 64-bit DirectX 11/12. DirectX 9, OpenGL, Vulkan and 32-bit", T.DIM),
-                    ("games go through extra layers and fail far more often.", T.DIM),
-                    ("never online: anti-cheat treats ReShade add-ons as tampering.", T.AMBER)):
+            for line, colour in ((t("lib.best_1"), T.DIM), (t("lib.best_2"), T.DIM), (t("lib.best_3"), T.AMBER)):
                 c.create_text(pad, y, text=line, font=T.mono(9), fill=colour, anchor="w", tags=tags)
                 y += T.px(22)
             return y + T.px(60)
         q = a.query.strip()
         if q:
-            msg = f'no game matches "{q}"'
+            msg = t("lib.no_match", q=q)
         elif a.filter != "all":
-            msg = f"no games are '{a.filter}' right now"
+            msg = t("lib.no_filter", filter=tab_word(a.filter))
         elif n["hidden"] and not a.show_hidden:
-            msg = f"all {n['hidden']} games are hidden"
+            msg = tn("lib.all_hidden", n["hidden"])
         else:
-            msg = "no games to show with this view"
-        c.create_text(pad, top + T.px(40), text=msg, font=T.mono(12), fill=T.MUTED, anchor="w", tags=tags)
-        k.link(pad, top + T.px(76), "show all games", self._reset_view, glyph="refresh", colour=T.AMBER,
+            msg = t("lib.no_view")
+        c.create_text(pad, top + T.px(40), text=T.fit(msg, T.mono(12), self.width - 2 * pad), font=T.mono(12),
+                      fill=T.MUTED, anchor="w", tags=tags)
+        k.link(pad, top + T.px(76), t("lib.show_all"), self._reset_view, glyph="refresh", colour=T.AMBER,
                hot=T.TEXT, tags=tags)
         # A row of its own, and only when a search found nothing: that is
         # the moment a game the scanners do not know about is being looked
         # for, and until now the only way in was a dropdown behind 'scan'
         # (#374 - "please add a button that can search for a game").
         if q:
-            k.link(pad, top + T.px(106), "add a game  -  pick the folder it is in",
-                   a.pick_folder, glyph="add", tags=tags,
-                   tip="for a game no store reports - pick the folder its .exe is in")
+            k.link(pad, top + T.px(106), t("lib.add_link"), a.pick_folder, glyph="add", tags=tags,
+                   tip=t("lib.add_tip"))
             return top + T.px(190)
         return top + T.px(160)
 
@@ -257,18 +284,36 @@ class LibraryPage(Page):
             else:
                 c.create_text(x + cw / 2, y + ch / 2 - T.px(12), text=T.GLYPH["game"], font=T.icons(30),
                               fill=T.LINE, tags=tags)
+        if levels:
+            # a hairline holds dark covers off the dark ground
+            c.create_rectangle(x, y, x + cw - T.px(1), y + ch - T.px(1), outline=T.LINE, tags=tags)
         accent = (cov or {}).get("accent") or T.AMBER
         name_col = T.DIM if info["dim"] else T.TEXT
         nx = x
+        # installed is the one status worth seeing from across the room
+        installed_ok = info["status"] == "installed"
+        colour = info["colour"]
+        if installed_ok:
+            colour = T.OK
+        elif not info["dot"] and colour == T.MUTED:
+            colour = T.DIM
         if info["dot"]:
-            c.create_oval(x, y + ch + T.px(15), x + T.px(8), y + ch + T.px(23), fill=info["colour"],
-                          outline="", tags=tags)
+            # square markers: the terminal's sharp corners
+            c.create_rectangle(x, y + ch + T.px(15), x + T.px(8), y + ch + T.px(23), fill=colour,
+                               outline="", tags=tags)
             nx = x + T.px(16)
-        items["name"] = c.create_text(nx, y + ch + T.px(19), text=T.fit(g.name, T.mono(10, True), x + cw - nx),
+        items["name"] = c.create_text(nx, y + ch + T.px(19), text=T.fit(a.shown_name(g), T.mono(10, True),
+                                                                        x + cw - nx),
                                       font=T.mono(10, True), fill=name_col, anchor="w", tags=tags)
-        if info["status"]:
-            c.create_text(x, y + ch + T.px(41), text=T.fit(info["status"], T.mono(8), cw), font=T.mono(8),
-                          fill=info["colour"], anchor="w", tags=tags)
+        words = card_words(info["status"])
+        if words and installed_ok:
+            c.create_rectangle(x, y + ch + T.px(38), x + T.px(6), y + ch + T.px(44), fill=T.OK, outline="",
+                               tags=tags)
+            c.create_text(x + T.px(13), y + ch + T.px(41), text=T.fit(words, T.mono(8), cw - T.px(13)),
+                          font=T.mono(8), fill=colour, anchor="w", tags=tags)
+        elif words:
+            c.create_text(x, y + ch + T.px(41), text=T.fit(words, T.mono(8), cw), font=T.mono(8),
+                          fill=colour, anchor="w", tags=tags)
         self.cards.append({"g": g, "tag": tag, "items": items, "levels": levels, "accent": accent,
                            "name_col": name_col})
         key = str(g.folder)
@@ -351,16 +396,16 @@ class LibraryPage(Page):
     # ------------------------------------------------------------ menus
     def scan_menu(self):
         a = self.app
-        items = [("rescan  -  look for new games", lambda: a.scan()),
-                 ("full rescan  -  read every game again", lambda: a.scan(full=True)),
-                 ("add a game  -  one the scan did not find", a.pick_folder)]
+        items = [(t("lib.menu_rescan"), lambda: a.scan()),
+                 (t("lib.menu_full"), lambda: a.scan(full=True)),
+                 (t("lib.menu_add"), a.pick_folder),
+                 (t("lib.menu_search"), lambda: self.c.after(1, self.field.focus) if self.field else None)]
         # the number update all acts on, not the update tab's: a 'reinstall -
         # was DX11' card and a game with anti-cheat are on the tab, and update
         # all leaves both alone
         todo, _skipped = a.update_targets()
         if todo:
-            items.append((f"update all  -  {len(todo)} to install again",
-                          a.update_all))
+            items.append((t("lib.menu_update_all", n=len(todo)), a.update_all))
         x1, y1, x2, y2 = self.c.bbox(self.scan_btn.tag)
         self.kit.menu(x2 - T.px(380), y2 + T.px(4), items, opener=self.scan_btn.tag, width=T.px(380))
 
@@ -370,27 +415,27 @@ class LibraryPage(Page):
         n = a.counts()
         cur = a.sort
         items = []
-        for key, label in SORTS:
-            mark = ("  (desc)" if a.sort_desc else "  (asc)") if key and key == cur else ""
-            items.append((f"sort: {label}{mark}", lambda key=key: a.set_sort(key)))
+        for key, _label in SORTS:
+            mark = ("  " + (t("lib.sort_desc") if a.sort_desc else t("lib.sort_asc"))) if key and key == cur else ""
+            items.append((t("lib.sort", label=sort_word(key)) + mark, lambda key=key: a.set_sort(key)))
         items.append(None)
-        for key, label in ARCH:
-            items.append((("\u2022 " if a.arch == key else "  ") + label, lambda key=key: a.set_arch(key)))
+        for key, _label in ARCH:
+            items.append((("\u2022 " if a.arch == key else "  ") + arch_word(key), lambda key=key: a.set_arch(key)))
         items.append(None)
-        items.append((("hide" if a.show_hidden else "show") + f" hidden games ({n['hidden']})",
+        items.append(((t("lib.hidden_hide", n=n["hidden"]) if a.show_hidden else t("lib.hidden_show", n=n["hidden"])),
                       self._toggle_hidden))
         at_start = prefs.get("scan_on_start", True)
-        items.append((("\u2022 " if at_start else "  ") + "read the library when the tool opens",
+        items.append((("\u2022 " if at_start else "  ") + t("lib.scan_on_start"),
                       lambda: prefs.set_("scan_on_start", not at_start)))
         # the one setting that sends something (a game's name to Steam's
         # store search), so it says so where it is switched
         from .. import covers as _covers
         online = _covers.online()
-        items.append((("\u2022 " if online else "  ") + "look up covers online (sends game names)",
+        items.append((("\u2022 " if online else "  ") + t("lib.online_art"),
                       lambda: a.set_online_art(not online)))
         hidden = self.shell.rail_hidden()
-        shown = [p for p in self.shell.HIDEABLE if p not in hidden]
-        items.append(("sidebar pages  -  " + (", ".join(shown) if shown else "all hidden"),
+        shown = [t_or("nav." + p, p) for p in self.shell.HIDEABLE if p not in hidden]
+        items.append((t("lib.sidebar", pages=", ".join(shown) if shown else t("lib.sidebar_none")),
                       lambda: self.shell.root.after(1, self.sidebar_menu)))
         vx2 = self.c.canvasx(self.c.winfo_width())
         self.kit.menu(vx2 - T.px(44) - T.px(400), T.px(144), items, width=T.px(400), max_rows=16)
@@ -399,7 +444,7 @@ class LibraryPage(Page):
         """Which of video, remix and vr the rail shows (#293)."""
         sh = self.shell
         hidden = sh.rail_hidden()
-        items = [(("\u2022 " if p not in hidden else "  ") + f"{p} in the sidebar",
+        items = [(("\u2022 " if p not in hidden else "  ") + t("lib.in_sidebar", page=t_or("nav." + p, p)),
                   lambda p=p: sh.set_rail_hidden(p, p not in hidden))
                  for p in sh.HIDEABLE]
         vx2 = self.c.canvasx(self.c.winfo_width())
@@ -412,18 +457,40 @@ class LibraryPage(Page):
     def _card_menu(self, e, g):
         a = self.app
         hid = str(g.folder) in a.hidden()
-        items = [("open", lambda: a.open_game(g)),
-                 (("show in the list again" if hid else "hide from the list"),
-                  lambda: a.set_hidden(g, not hid)),
-                 ("open folder", lambda: __import__("webbrowser").open(str(g.install_dir))),
-                 None] + a.picture_items(g)
+        # One way out of the list. A game added by hand leaves the list of
+        # added folders; a scanned one would come back with the next scan, so
+        # removing it hides it, and the label says so. Nothing on disk moves.
+        if hid:
+            out = (t("lib.card_unhide"), lambda: a.set_hidden(g, False))
+        elif a.added_by_hand(g):
+            out = (t("lib.card_remove"), lambda: a.remove_game(g))
+        else:
+            out = (t("lib.card_hide"), lambda: a.remove_game(g))
+        items = [(t("lib.card_open"), lambda: a.open_game(g)), out,
+                 (t("lib.card_folder"), lambda: __import__("webbrowser").open(str(g.install_dir))),
+                 None,
+                 # the dialog opens after the click, never inside it
+                 (t("lib.card_rename"), lambda: self.c.after(1, lambda: self.rename(g)))]
+        if a.renamed(g):
+            items.append((t("lib.card_name_back"), lambda: a.rename_game(g, "")))
+        items += a.picture_items(g)
         if getattr(g, "installed", False):
             # the install comes out from here too, without opening the game's
             # settings (#259). "uninstall" alone, in a menu whose other entries
             # act on the game, reads as uninstalling the game.
-            items += [None, ("uninstall dlss 5", lambda: (a.open_game(g),
-                                                          self.shell.root.after(1, a.uninstall)))]
-        self.kit.menu(self.c.canvasx(e.x), self.c.canvasy(e.y), items, width=T.px(300))
+            items += [None, (t("lib.card_uninstall"), lambda: (a.open_game(g),
+                                                               self.shell.root.after(1, a.uninstall)))]
+        # as wide as its longest row: Russian and Spanish rows ran past 300 px
+        w = max([T.px(300)] + [T.width(i[0], T.mono(10)) + T.px(48) for i in items if i])
+        self.kit.menu(self.c.canvasx(e.x), self.c.canvasy(e.y), items, width=w)
+
+    def rename(self, g) -> None:
+        """Ask for the name this tool shows for a game."""
+        a = self.app
+        name = self.shell.ask_text(t("lib.rename_title", game=a.shown_name(g)),
+                                   t("lib.rename_body", original=g.name), a.shown_name(g))
+        if name is not None:
+            a.rename_game(g, name)
 
     # ------------------------------------------------------------ keys and search
     def _typed(self, text):

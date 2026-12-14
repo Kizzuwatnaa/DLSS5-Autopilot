@@ -1,0 +1,10 @@
+[package]
+name = "dlss5-installbase"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-net.workspace = true
+serde_json.workspace = true

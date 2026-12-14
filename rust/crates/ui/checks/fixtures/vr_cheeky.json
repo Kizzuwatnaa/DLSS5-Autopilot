@@ -1,0 +1,60 @@
+{
+ "clock": 1700000000,
+ "games": [
+  {
+   "name": "XR Game",
+   "folder": "rust\\crates\\ui\\checks\\fixtures\\xrgame",
+   "exe": "rust\\crates\\ui\\checks\\fixtures\\xrgame\\bin\\xr.exe",
+   "bitness": 64,
+   "api": "dx11"
+  },
+  {
+   "name": "Flat Game",
+   "folder": "C:\\Games\\Flat",
+   "exe": "C:\\Games\\Flat\\f.exe",
+   "bitness": 64,
+   "api": "dx11"
+  }
+ ],
+ "answers": {
+  "library.load": [
+   {
+    "games": [
+     {
+      "g": 0
+     },
+     {
+      "g": 1
+     }
+    ],
+    "rows": []
+   }
+  ],
+  "du.load_cache": [
+   {}
+  ],
+  "du.held": [
+   false
+  ],
+  "video.known": [
+   null
+  ],
+  "openxr.existing_registration": [
+   null
+  ],
+  "openxr.is_ours": [
+   false
+  ],
+  "openxr.unregister": [
+   true
+  ],
+  "openxr.cheeky_layers": [
+   [
+    [
+     "C:\\Program Files\\CheekyFoveatedDLSS\\OpenXR\\XR_APILAYER_CHEEKY_foveated_dlss.json",
+     0
+    ]
+   ]
+  ]
+ }
+}

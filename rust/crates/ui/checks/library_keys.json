@@ -1,0 +1,177 @@
+{
+ "why": "the library from the keyboard: arrows, Enter, Shift+F10 and the Menu key, ctrl+F, typing into search, Esc clears it",
+ "fixture": "fixture_library.json",
+ "page": "library",
+ "scales": [
+  1.0,
+  3.5
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "the cards are drawn"
+  },
+  {
+   "key": "ArrowRight"
+  },
+  {
+   "key": "ArrowRight"
+  },
+  {
+   "key": "Enter"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "page": "game"
+   },
+   "why": "arrows then Enter open the selected game"
+  },
+  {
+   "page": "library"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "key": "F10",
+   "mods": "shift"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "open folder",
+    "kind": "MenuRow"
+   },
+   "why": "Shift+F10 opens the card menu"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "expect": {
+    "layers": 0
+   },
+   "why": "Esc closes it"
+  },
+  {
+   "key": "Menu"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "open folder",
+    "kind": "MenuRow"
+   },
+   "why": "the Menu key opens the card menu"
+  },
+  {
+   "click": "open folder",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "opened_has": "libcheck"
+   },
+   "why": "open folder opens the game's folder"
+  },
+  {
+   "key": "F",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "type": "hades"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "absent": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "ctrl+F then typing filters the cards"
+  },
+  {
+   "expect": {
+    "exists": "Hades II",
+    "kind": "Item"
+   },
+   "why": "the match stays"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "exists": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "Esc in the search clears it"
+  },
+  {
+   "click": "all",
+   "kind": "Item"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "type": "elden"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "absent": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "typing outside a text box starts a search"
+  },
+  {
+   "expect": {
+    "exists": "Elden Ring",
+    "kind": "Item"
+   },
+   "why": "and finds the game"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "exists": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "Esc clears the typed search"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

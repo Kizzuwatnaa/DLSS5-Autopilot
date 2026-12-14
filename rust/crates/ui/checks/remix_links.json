@@ -1,0 +1,68 @@
+{
+ "why": "every project page link opens its page",
+ "fixture": "fixtures/remix.json",
+ "page": "remix",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "click": "open page",
+   "kind": "Link"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "opened_has": "example.invalid/hl2"
+   },
+   "why": "the owned mod's page"
+  },
+  {
+   "click": "Portal",
+   "kind": "Link"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "opened_has": "example.invalid/portal"
+   },
+   "why": "a built-in tile"
+  },
+  {
+   "click": "Max Payne",
+   "kind": "Link"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "opened_has": "example.invalid/maxpayne"
+   },
+   "why": "a community tile"
+  },
+  {
+   "click": "remix showcase",
+   "kind": "Link"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "opened_has": "example.invalid/showcase"
+   },
+   "why": "more projects"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

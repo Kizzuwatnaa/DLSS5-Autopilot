@@ -1,0 +1,46 @@
+{
+ "why": "at 350% the remove button is whole once it is scrolled into view",
+ "fixture": "fixtures/vr_ours.json",
+ "page": "vr",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "wait": 800
+  },
+  {
+   "wheel": "remove the layer",
+   "kind": "Button",
+   "dy": 1,
+   "at": [
+    0.5,
+    -2.0
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "whole": "Button",
+    "label": "remove the layer"
+   },
+   "why": "remove the layer is whole"
+  },
+  {
+   "expect": {
+    "count_min": 1,
+    "kind": "Button",
+    "label": "remove the layer"
+   },
+   "why": "and on screen"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  3.5
+ ]
+}

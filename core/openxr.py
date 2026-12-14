@@ -12,9 +12,11 @@ that hooks the OpenXR swapchain, which is the picture the headset shows.
 
 Like the Vulkan layer this is global for the user: once registered, ReShade
 loads into every OpenXR application. Uninstalling the last VR install
-removes the value. Whether the feeder and the DLSS 5 add-ons behave inside
-an OpenXR swapchain has not been tried by the author - there is no headset
-here - so the option is marked experimental and asks for a report.
+removes the value. In a headset the layer loads and sees the swapchain
+(#90, Quest 3), but the DLSS 5 pass does not run there: the feeder, the
+standalone add-on and GITC-Uplift have no OpenXR code, and #90's feed log
+stops after init. So the option puts ReShade into the headset image, not
+DLSS 5.
 """
 from __future__ import annotations
 
@@ -34,9 +36,26 @@ def layer_dir() -> Path:
     return vulkan.layer_dir()
 
 
+# CheekyFoveatedDLSS's CheekyOpenXRSetup.exe registers a second implicit
+# layer for the whole machine (HKLM, ...\CheekyFoveatedDLSS\OpenXR\
+# XR_APILAYER_CHEEKY_foveated_dlss.json). Beside ours it is two layers on one
+# OpenXR swapchain, and with its NR on, two NR passes. Named, never touched:
+# this tool never runs its installer either (_research/FOVEATED-VETTING.md).
+CHEEKY_LAYER = "XR_APILAYER_CHEEKY_foveated_dlss"
+
+
 def registrations() -> list[tuple[Path, int]]:
     """Every registered ReShade OpenXR manifest with its registry value
     (0 = active)."""
+    return _registered("reshade")
+
+
+def cheeky_layers() -> list[tuple[Path, int]]:
+    """Every registered CheekyFoveatedDLSS OpenXR manifest, as registrations()."""
+    return _registered("cheeky")
+
+
+def _registered(word: str) -> list[tuple[Path, int]]:
     out: list[tuple[Path, int]] = []
     try:
         import winreg
@@ -52,7 +71,7 @@ def registrations() -> list[tuple[Path, int]]:
                     except OSError:
                         break
                     i += 1
-                    if "reshade" in os.path.basename(name).lower() \
+                    if word in os.path.basename(name).lower() \
                             and name.lower().endswith(".json"):
                         out.append((Path(name), int(value) if isinstance(value, int) else 1))
         except OSError:

@@ -1,0 +1,20 @@
+[package]
+name = "dlss5-dxvk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The release archive is a .tar.gz: tar.rs reads it the way Python's
+# tarfile + gzip do (flate2 for the raw deflate, as py::zip does).
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-net.workspace = true
+serde_json.workspace = true
+memchr.workspace = true
+flate2.workspace = true
+crc32fast.workspace = true
+
+[[bin]]
+name = "probe-dxvk"
+path = "src/bin/probe-dxvk.rs"

@@ -1,0 +1,61 @@
+{
+ "why": "the player's buttons",
+ "fixture": "fixtures/video_player.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "not_called": "video.launch"
+   },
+   "why": "not started yet"
+  },
+  {
+   "click": "open the player",
+   "kind": "Button"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "called": "video.launch"
+   },
+   "why": "the player started"
+  },
+  {
+   "click": "neural rendering on/off (F6)",
+   "kind": "Button"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "called": "video.toggle_nr"
+   },
+   "why": "dlss 5 was switched"
+  },
+  {
+   "click": "settings",
+   "kind": "Button"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "page": "game"
+   },
+   "why": "settings opens the player's page"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

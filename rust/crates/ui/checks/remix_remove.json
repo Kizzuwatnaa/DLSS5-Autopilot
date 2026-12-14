@@ -1,0 +1,89 @@
+{
+ "why": "remove asks; no and Esc keep the mod, yes takes it out",
+ "fixture": "fixtures/remix_in.json",
+ "page": "remix",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "remove",
+    "kind": "Link"
+   },
+   "why": "a mod this tool wrote can be removed"
+  },
+  {
+   "answer": false
+  },
+  {
+   "click": "remove",
+   "kind": "Link"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "not_called": "remixdl.remove"
+   },
+   "why": "no keeps it"
+  },
+  {
+   "answer": null
+  },
+  {
+   "click": "remove",
+   "kind": "Link"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "dialog_has": "remove the mod"
+   },
+   "why": "the question is up"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "dialog": false
+   },
+   "why": "esc closed it"
+  },
+  {
+   "expect": {
+    "not_called": "remixdl.remove"
+   },
+   "why": "esc kept it"
+  },
+  {
+   "answer": true
+  },
+  {
+   "click": "remove",
+   "kind": "Link"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "called": "remixdl.remove"
+   },
+   "why": "yes took it out"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

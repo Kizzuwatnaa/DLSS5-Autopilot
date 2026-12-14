@@ -1,0 +1,48 @@
+{
+ "why": "the name and game settings open the game's page",
+ "fixture": "fixtures/dlss.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "click": "Alpha Game",
+   "kind": "Item"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "page": "game"
+   },
+   "why": "the name opened the game"
+  },
+  {
+   "page": "dlss"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "click": "game settings",
+   "kind": "Link"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "page": "game"
+   },
+   "why": "game settings opened the game"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

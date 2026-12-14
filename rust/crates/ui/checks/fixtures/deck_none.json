@@ -1,0 +1,44 @@
+{
+ "clock": 1700000000,
+ "games": [
+  {
+   "name": "Deck Game",
+   "folder": "C:\\Games\\Deck Game",
+   "exe": "C:\\Games\\Deck Game\\DeckGame.exe",
+   "bitness": 64,
+   "api": "dx12"
+  }
+ ],
+ "answers": {
+  "library.load": [
+   {
+    "games": [
+     {
+      "g": 0
+     }
+    ],
+    "rows": []
+   }
+  ],
+  "du.load_cache": [
+   {}
+  ],
+  "du.held": [
+   false
+  ],
+  "video.known": [
+   null
+  ],
+  "stream.detect": [
+   []
+  ],
+  "stream.notes": [
+   [
+    "On the Deck: Desktop Mode, Discover, install Moonlight.",
+    "Open Moonlight and pick this PC. Type the PIN Moonlight shows into https://localhost:47990, PIN page.",
+    "In Moonlight's settings: 1280x800 at 60 or 90 FPS, HEVC.",
+    "Not tested with DLSS 5 yet."
+   ]
+  ]
+ }
+}

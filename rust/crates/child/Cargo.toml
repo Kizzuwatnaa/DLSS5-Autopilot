@@ -1,0 +1,17 @@
+[package]
+name = "dlss5-child"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-selfupdate.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Globalization"] }
+
+[[bin]]
+name = "probe-child"
+path = "src/bin/probe-child.rs"

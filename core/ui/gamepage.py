@@ -12,7 +12,8 @@ from __future__ import annotations
 import threading
 import tkinter as tk
 
-from .. import community, dlss, installer, sessioncard
+from .. import community, dlss, i18n, sessioncard
+from ..i18n import t, tn
 from . import art, imaging
 from . import theme as T
 from .motion import mix
@@ -48,8 +49,11 @@ class GamePage(Page):
         if key in self._busy_art:
             return None
         self._busy_art.add(key)
-        h = max(T.px(900), self.c.winfo_height())
+        view_h = self.c.winfo_height()
+        h = max(T.px(900), view_h)
         pad = T.px(44)
+        # the band leaves the actions on screen: at most 40% of the view
+        cap = int(view_h * 0.40) if view_h > 1 else 0
 
         def work():
             buf, band, logo = None, 0, False
@@ -57,9 +61,15 @@ class GamePage(Page):
                 a = art.find(g)
                 if a.hero:
                     band_guess = int(width * 620 / 1920)
+                    if cap > 0:
+                        band_guess = min(band_guess, cap)
+                        # under the back button, however short the band is
+                        ly = max(band_guess - T.px(200), T.px(76))
+                        lh = max(T.px(24), min(T.px(170), band_guess - ly - T.px(24)))
+                    else:
+                        ly, lh = band_guess - T.px(200), T.px(170)
                     buf, band, logo = imaging.backdrop(a.hero, a.blur, a.logo, width, h, T.BG,
-                                                       logo_box=(pad, band_guess - T.px(200), T.px(480),
-                                                                 T.px(170)))
+                                                       logo_box=(pad, ly, T.px(480), lh), max_band=cap)
                 elif a.logo:
                     # a logo chosen (or found) for a game with no background
                     # was never drawn (#18): it goes on the plain page, where
@@ -125,40 +135,32 @@ class GamePage(Page):
         else:
             band = max(T.px(260), int(width * 0.2))
         # a real button, readable over any art: the small link read as part of the picture
-        back = k.button(pad, T.px(22), T.px(128), "games", self.shell.home, glyph="back", h=T.px(38),
-                        tags=tags, size=10, tip="back to your games  (esc)")
+        back_label = t("btn.back_games")
+        # measured: "games" is 5 columns in English and longer in the others
+        back_w = max(T.px(128), T.width(back_label, T.mono(10)) + T.px(66))
+        back = k.button(pad, T.px(22), back_w, back_label, self.shell.home, glyph="back", h=T.px(38),
+                        tags=tags, size=10, tip=t("tip.back_games"))
         k.on_click(back.tag, self.shell.home, nav=True)
         # the pictures are the game's own business: opposite the back button,
         # over the art it changes
-        pw = T.width("change picture", T.mono(10)) + T.px(66)
-        k.button(width - pad - pw, T.px(22), pw, "change picture",
+        pic_label = t("btn.change_picture")
+        pw = T.width(pic_label, T.mono(10)) + T.px(66)
+        k.button(width - pad - pw, T.px(22), pw, pic_label,
                  lambda: self._picture_menu(g, width - pad - T.px(300), T.px(66)), glyph="camera",
-                 h=T.px(38), tags=tags, size=10, tip="choose your own cover, background or logo")
+                 h=T.px(38), tags=tags, size=10, tip=t("tip.change_picture"))
         # the name, unless the art carries the game's own logo
         y = band - T.px(10)
         if not logo:
             title_font = T.mono(30 if width > T.px(900) else 22, True)
-            c.create_text(pad, band - T.px(70), text=T.fit(g.name, title_font, width - 2 * pad), font=title_font,
+            shown = a.shown_name(g) if hasattr(a, "shown_name") else g.name     # the person's own name for it
+            c.create_text(pad, band - T.px(70), text=T.fit(shown, title_font, width - 2 * pad), font=title_font,
                           fill=T.TEXT, anchor="w", tags=tags)
-        # chips: api, bits, store, route and how far it can be trusted
-        x = pad
-        y = band + T.px(8)
-        chips = [T.api_name(g.api), g.bit_label if g.bitness else "?-bit", str(g.source)]
-        if a.support is not None and a.route:
-            lvl = a.level()
-            chips.append(f"{a.route}  \u00b7  {lvl}" if lvl else a.route)
-        for i, label in enumerate(chips):
-            f = T.mono(9)
-            wid = T.width(label, f) + T.px(22)
-            colour = T.MUTED
-            if i == 3:
-                colour = {installer.STABLE: T.OK, installer.BETA: T.AMBER}.get(a.level(), T.WARN)
-            c.create_rectangle(x, y, x + wid, y + T.px(26), fill=T.SURF, outline=T.LINE, tags=tags)
-            c.create_text(x + wid / 2, y + T.px(13), text=label, font=f, fill=colour, tags=tags)
-            x += wid + T.px(8)
-        y += T.px(48)
+        # the readout strip: api, route (in the cover's colour), driver, last run, others
+        y = self._strip(g, pad, band + T.px(8), width, accent)
+        y = self._community(g, pad, y, width, accent)
         self._busy_btn = self._busy_text = None
         y = self._status(g, pad, y, width)
+        y = self._fix_offers(g, pad, y, width, accent)
         y = self._actions(g, pad, y, width, accent)
         y = self._features(g, pad, y, width, accent)
         if self.settings_open:
@@ -189,7 +191,7 @@ class GamePage(Page):
         try:
             if not self.c.type(b.label) or not self.c.type(self._busy_text):
                 return False
-            b.set(label=f"{label}  ·  {p}%", progress=max(0, min(100, p)) / 100)
+            b.set(label=f"{label}  \u00b7  {p}%", progress=max(0, min(100, p)) / 100)
             room = max(T.px(100), (self.width or self.c.winfo_width()) - 2 * T.px(44))
             self.c.itemconfigure(self._busy_text, text=T.fit(str(m or ""), T.mono(9), room))
         except tk.TclError:
@@ -216,9 +218,9 @@ class GamePage(Page):
                 # line it came from was never meant to be installed (#325).
                 # components.summary(), printed under 'check versions', says
                 # which of the two it is; this line only has a count.
-                lines.append((T.AMBER, f"{n_stale} installed part"
-                                       f"{'s need' if n_stale != 1 else ' needs'} "
-                                       f"installing again - press update"))
+                lines.append((T.AMBER, tn("page.parts_stale", n_stale)))
+            elif v or g.installed:
+                pass                  # the strip says it
             elif v:
                 lines.append((T.OK if v.get("ok") else T.WARN,
                               ("last run: " + ("working" if v.get("ok") else v.get("said", "needs a look")))
@@ -233,7 +235,9 @@ class GamePage(Page):
             dot = colour in (T.OK, T.WARN, T.AMBER)
             x = pad
             if dot:
-                c.create_oval(pad, y - T.px(4), pad + T.px(8), y + T.px(4), fill=colour, outline="", tags=tags)
+                # square markers: the terminal's sharp corners
+                c.create_rectangle(pad, y - T.px(3), pad + T.px(7), y + T.px(4), fill=colour, outline="",
+                                   tags=tags)
                 x = pad + T.px(18)
             # up to two lines, then an ellipsis: the full text is in the log
             room = width - x - pad
@@ -284,8 +288,9 @@ class GamePage(Page):
         head, rest = self.headline(text)
         w = min(width - 2 * pad, T.px(980))
         h = T.px(40)
-        c.create_rectangle(pad, y - T.px(4), pad + w, y + h - T.px(4), fill=T.SURF, outline="", tags=tags)
-        c.create_rectangle(pad, y - T.px(4), pad + T.px(3), y + h - T.px(4), fill=colour, outline="", tags=tags)
+        # the glyph carries the colour; no bar beside the note
+        c.create_rectangle(pad, y - T.px(4), pad + w, y + h - T.px(4), fill=T.SURF, outline=mix(T.SURF, colour, 0.28),
+                           tags=tags)
         cy = y + h / 2 - T.px(4)
         k.glyph(pad + T.px(22), cy, glyph, colour, 11, tags=tags)
         hf = T.mono(10, True)
@@ -326,11 +331,10 @@ class GamePage(Page):
             x += w + gap
             return b
 
-        busy_actions = {"installing": "installing", "autopilot": "autopilot running",
-                        "stopping": "stopping after this install", "diagnosing": "reading the logs",
-                        "uninstalling": "uninstalling", "preview": "working out the plan",
-                        "checking": "asking for versions", "dlss": "updating dlss files",
-                        "remix": "installing a remix mod"}
+        # the keys are the controller's action names; the words are drawn now,
+        # in the window's language
+        busy_actions = {k_: t("busy." + k_) for k_ in ("installing", "autopilot", "stopping", "diagnosing",
+                                                       "uninstalling", "preview", "checking", "dlss", "remix")}
         job = getattr(a, "job_game", None)
         if a.busy and a.action in busy_actions and job is not None and job is not g:
             # the job belongs to another game (an autopilot pass waiting for
@@ -338,9 +342,9 @@ class GamePage(Page):
             label = f"{busy_actions[a.action]}: {job.name}"
             bw = min(T.px(560), T.width(label, T.mono(11)) + T.px(70))
             btn(T.fit(label, T.mono(11), bw - T.px(70)), lambda: a.open_game(job), glyph="back", w=bw,
-                tip="open that game's page")
+                tip=t("tip.open_that_game"))
             if a.action == "autopilot":
-                btn("stop", a.stop_autopilot, glyph="close")
+                btn(t("btn.stop"), a.stop_autopilot, glyph="close")
             return y + h + T.px(24)
         if a.busy and a.action in busy_actions:
             label = busy_actions[a.action]
@@ -352,7 +356,7 @@ class GamePage(Page):
                 b.set(progress=a.progress[0] / 100)
             self._busy_btn = (b, busy_actions[a.action], g)
             if a.action == "autopilot":
-                btn("stop", a.stop_autopilot, glyph="close")
+                btn(t("btn.stop"), a.stop_autopilot, glyph="close")
             if a.progress:
                 # drawn even while empty, so the next progress lands in place
                 self._busy_text = self.c.create_text(
@@ -363,38 +367,37 @@ class GamePage(Page):
         entering = a.entering or a.support is None
         ok = (getattr(a, "entry", {}) or {}).get("ok", (True, ""))[0]
         n_stale = a.stale.get(str(g.install_dir), 0)
-        play_tip = "starts the game; the tool watches what loads"
-        work_tip = "reads the game's logs and says what happened"
+        play_tip = t("tip.play")
+        work_tip = t("tip.did_it_work")
         if getattr(g, "kind", "") == "video":
             if g.installed:
-                btn("open the player", lambda: a.video_launch(), glyph="play", kind="primary")
-                btn("install again", a.install, glyph="download", enabled=not entering)
+                btn(t("btn.open_player"), lambda: a.video_launch(), glyph="play", kind="primary")
+                btn(t("btn.install_again"), a.install, glyph="download", enabled=not entering)
             else:
-                btn("install", a.install, glyph="download", kind="primary", enabled=not entering)
+                btn(t("btn.install"), a.install, glyph="download", kind="primary", enabled=not entering)
         elif g.installed and n_stale:
             # an installed game with newer parts is still installed: the
             # update leads, and play and the check stay beside it
-            btn(f"update ({n_stale})", a.install, glyph="download", kind="primary", enabled=not entering and ok,
-                tip="installs again on the same route and settings, with the current parts")
-            btn("play", a.start_game, glyph="play", enabled=not getattr(a, "launching", False), tip=play_tip)
-            btn("did it work?", a.diagnose, glyph="check", tip=work_tip)
+            btn(t("btn.update_n", n=n_stale), a.install, glyph="download", kind="primary",
+                enabled=not entering and ok, tip=t("tip.update"))
+            btn(t("btn.play"), a.start_game, glyph="play", enabled=not getattr(a, "launching", False), tip=play_tip)
+            btn(t("btn.did_it_work"), a.diagnose, glyph="check", tip=work_tip)
         elif g.installed:
-            btn("play", a.start_game, glyph="play", kind="primary", enabled=not getattr(a, "launching", False),
+            btn(t("btn.play"), a.start_game, glyph="play", kind="primary", enabled=not getattr(a, "launching", False),
                 tip=play_tip)
-            btn("did it work?", a.diagnose, glyph="check", tip=work_tip)
-            btn("install again", a.install, glyph="download", enabled=not entering and ok)
+            btn(t("btn.did_it_work"), a.diagnose, glyph="check", tip=work_tip)
+            btn(t("btn.install_again"), a.install, glyph="download", enabled=not entering and ok)
         else:
-            btn("install", a.install, glyph="download", kind="primary", enabled=not entering and ok)
-            btn("autopilot", a.autopilot, glyph="pilot", enabled=not entering and ok,
-                tip="experimental: installs, starts the game, checks it really loaded - "
-                    "and if not, tries the next route and tells you")
-        s = btn("settings", self.toggle_settings, glyph="gear", enabled=not entering)
+            btn(t("btn.install"), a.install, glyph="download", kind="primary", enabled=not entering and ok)
+            btn(t("btn.autopilot"), a.autopilot, glyph="pilot", enabled=not entering and ok,
+                tip=t("tip.autopilot"))
+        s = btn(t("btn.settings"), self.toggle_settings, glyph="gear", enabled=not entering)
         self.settings_tag = s.tag
         # the way out, next to the way in: it was only inside 'settings' in
         # 2.0.0, which read as "2.0 cannot uninstall" (#259)
         if g.installed:
-            btn("uninstall", a.uninstall, glyph="trash", enabled=not a.busy,
-                tip="takes out what was installed here; the game's own files come back")
+            btn(t("btn.uninstall"), a.uninstall, glyph="trash", enabled=not a.busy,
+                tip=t("tip.uninstall"))
         return y + h + T.px(24)
 
     def _features(self, g, pad, y, width, accent):
@@ -402,13 +405,6 @@ class GamePage(Page):
         tags = ("page",)
         x = pad
         items = []
-        rows = getattr(a, "others", None) if getattr(a, "others_for", None) == str(g.install_dir) else None
-        if rows and rows[0][1]:
-            best = rows[0]
-            from ..community import route_name
-            items.append(("people", f"{best[1]} of {best[2]} worked with {route_name(best[0])}", accent,
-                          lambda: self.shell.scroll_to(self._others_y - T.px(80)) if hasattr(self, "_others_y")
-                          else None))
         # what the watcher really does for this game: only installed games are
         # watched, and only while watching is on
         if g.installed:
@@ -417,10 +413,28 @@ class GamePage(Page):
             watching = bool(a.watch_on())
             items.append(("eye", "watching this game" if watching else "watch off",
                           T.OK if watching else T.DIM, None))
-        if g.installed:
-            items.append(("compare", "before / after", T.MUTED, a.compare))
-        items.append(("info", "what will happen?", T.MUTED, a.preview))
-        items.append(("folder", "open folder", T.MUTED, a.open_folder))
+        card = self._card(g)
+        running = card is not None and card["state"] == "running"
+        if g.installed and (running or not a.compare_in_result()):
+            # the working answer's row has it while that row is on screen
+            items.append(("compare", t("btn.before_after"), T.MUTED, a.compare))
+        # 3.0: the probe's benchmark, the share card, the settings code
+        bv = a.bench_view() if hasattr(a, "bench_view") else None
+        if bv and bv["state"] == "pending":
+            items.append(("close", t("btn.bench_cancel"), T.AMBER, a.cancel_benchmark))
+        elif self._bench_failed() is not None:
+            pass                                 # the box under the strip has it
+        elif hasattr(a, "bench_offer") and a.bench_offer():
+            items.append(("chip", t("btn.bench"), accent, a.run_benchmark))
+        if g.installed and getattr(g, "kind", "") != "video":
+            items.append(("camera", t("btn.share_card"), T.MUTED, a.make_card))
+        if hasattr(a, "clip_offer") and a.clip_offer():
+            items.append(("video", t("btn.record_clip"), accent, a.record_clip))
+        if a.support is not None and getattr(g, "kind", "") != "video":
+            items.append(("copy", t("btn.settings_code"), T.MUTED,
+                          lambda: self._code_menu(self._code_x, self._code_y)))
+        items.append(("info", t("btn.what_will_happen"), T.MUTED, a.preview))
+        items.append(("folder", t("btn.open_folder"), T.MUTED, a.open_folder))
         # the game ships an older DLSS than NVIDIA's newest (the dlss page's last scan)
         dl = a.dlss_line(g) if hasattr(a, "dlss_line") else ""
         if dl:
@@ -432,6 +446,8 @@ class GamePage(Page):
             wanted = T.px(22) + T.width(label, T.mono(9))
             if x > pad and x + wanted > right:
                 x, y = pad, y + T.px(30)      # no room on this row: the rest go under it
+            if cmd is not None and label == t("btn.settings_code"):
+                self._code_x, self._code_y = x, y + T.px(16)
             if cmd:
                 tag, wid = k.link(x, y, label, cmd, glyph=glyph, colour=colour, hot=T.TEXT, tags=tags)
             else:
@@ -488,7 +504,6 @@ class GamePage(Page):
                       fill=T.MUTED, anchor="w", tags=tags + ("result",))
         y = top + T.px(48)
         box = c.create_rectangle(pad, top, pad + w, y, fill=mix(T.BG, T.SURF, 0.9), outline=T.LINE, tags=tags)
-        c.create_rectangle(pad, top, pad + T.px(3), y, fill=T.AMBER, outline="", tags=tags)
         c.tag_lower(box, "result")
         for item in c.find_withtag("backdrop"):
             c.tag_lower(item)
@@ -513,14 +528,18 @@ class GamePage(Page):
             colour = T.AMBER          # the logs cannot tell: not a failure
         if ok and warnings:
             colour = T.AMBER          # installed, with something to read first
-        title = r.get("title", "")
+        # stored and compared in English; its headline is drawn in the window's language
+        title = i18n.verdict(r.get("title", ""))
         if ok and warnings:
-            title = f"{title} - {len(warnings)} warning{'s' if len(warnings) != 1 else ''}"
+            title = tn("result.warnings", len(warnings), title=title)
         # The title is the verdict, and a verdict is a sentence with its
         # instruction at the end ("... - move it out of the game folder"):
         # cut to one line, the part to act on was the part that went missing.
-        head = c.create_text(pad + T.px(20), y + T.px(14), text=" ".join(str(title).split()),
-                             font=T.mono(12, True), fill=colour, anchor="nw", width=w - T.px(40),
+        # the verdict's own glyph: tick, cross, warning
+        gl = {T.OK: "check", T.WARN: "cross", T.AMBER: "warn"}.get(colour, "info")
+        k.glyph(pad + T.px(20), y + T.px(23), gl, colour, 12, anchor="w", tags=tags)
+        head = c.create_text(pad + T.px(48), y + T.px(14), text=" ".join(str(title).split()),
+                             font=T.mono(12, True), fill=colour, anchor="nw", width=w - T.px(68),
                              tags=tags + ("result",))
         box = c.bbox(head)
         y = max(y + T.px(42), (box[3] if box else y) + T.px(8))
@@ -532,7 +551,7 @@ class GamePage(Page):
             line = head + (f" - {rest}" if rest else "")
             y = self._wrapped(line, pad + T.px(44), y, w - T.px(64), T.TEXT)
         if len(warnings) > 4:
-            c.create_text(pad + T.px(44), y, text=f"{len(warnings) - 4} more in details", font=T.mono(9),
+            c.create_text(pad + T.px(44), y, text=tn("page.more_in_details", len(warnings) - 4), font=T.mono(9),
                           fill=T.DIM, anchor="w", tags=tags)
             y += T.px(24)
         if kind == "diagnosis":
@@ -549,12 +568,12 @@ class GamePage(Page):
                 y = self._wrapped(card["why"], pad + T.px(20), y + T.px(6), w - T.px(40), T.MUTED)
         elif kind == "autopilot":
             x = pad + T.px(20)
-            for i, t in enumerate(r.get("tries", [])):
-                col = T.OK if t["ok"] else T.WARN
-                k.glyph(x, y, "check" if t["ok"] else "cross", col, 11, anchor="w", tags=tags)
-                c.create_text(x + T.px(22), y, text=t["route"], font=T.mono(10, t["ok"]),
-                              fill=T.TEXT if t["ok"] else T.MUTED, anchor="w", tags=tags)
-                x += T.px(22) + T.width(t["route"], T.mono(10, True)) + T.px(34)
+            for i, tr in enumerate(r.get("tries", [])):
+                col = T.OK if tr["ok"] else T.WARN
+                k.glyph(x, y, "check" if tr["ok"] else "cross", col, 11, anchor="w", tags=tags)
+                c.create_text(x + T.px(22), y, text=tr["route"], font=T.mono(10, tr["ok"]),
+                              fill=T.TEXT if tr["ok"] else T.MUTED, anchor="w", tags=tags)
+                x += T.px(22) + T.width(tr["route"], T.mono(10, True)) + T.px(34)
             y += T.px(30)
         elif kind == "failed":
             # a refusal says what to pick instead in its last words
@@ -563,7 +582,7 @@ class GamePage(Page):
         if kind in ("installed", "autopilot") and a.steps:
             steps = [s for s in a.steps if s[0] == "step"]
             shown = steps if self.steps_open else steps[:3]
-            c.create_text(pad + T.px(20), y + T.px(4), text="in the game", font=T.mono(9), fill=T.DIM, anchor="w",
+            c.create_text(pad + T.px(20), y + T.px(4), text=t("page.in_the_game"), font=T.mono(9), fill=T.DIM, anchor="w",
                           tags=tags)
             y += T.px(28)
             for i, (_k, text) in enumerate(shown, 1):
@@ -582,12 +601,25 @@ class GamePage(Page):
         by = y + T.px(10)
         x = pad + T.px(20)
         acts = []
+        # the next thing to try after a failure, first: the offered route, or
+        # the autopilot pass over the routes this game has not had yet
+        rest = not (kind == "diagnosis" and offered) and a.rest_offer()
+        if rest:
+            acts.append((t("btn.try_rest"), a.autopilot_rest, "pilot"))
         if kind == "diagnosis":
             if offered:
-                acts.append((f"try {community.route_name(offered)}", lambda: a.try_next(g, offered), "pilot"))
-            acts.append(("share the result", a.share_result, "people"))
+                acts.append((t("btn.try_route", route=community.route_name(offered)), lambda: a.try_next(g, offered),
+                             "pilot"))
+            if a.share_offer():
+                acts.append((t("btn.share_result"), a.share_result, "people"))
+            if a.compare_in_result():
+                acts.append((t("btn.before_after"), a.compare, "compare"))
+            if a.work_area_offer():
+                acts.append((f"try work area {a.WORK_TRY}%", a.try_work_area, "gear"))
             if a._tune is not None:
                 acts.append((f"set the work area to {a._tune.resolution}%", a.apply_tune, "gear"))
+            if hasattr(a, "rollback_offer") and a.rollback_offer():
+                acts.append((t("btn.rollback_worked"), a.rollback, "back"))
             if not ok:
                 acts.append(("report a bug", lambda: a.report_bug("notwork"), "bug"))
         if a.seen_exe is not None:
@@ -595,14 +627,17 @@ class GamePage(Page):
         if kind == "failed":
             acts.append(("report a bug", lambda: a.report_bug("bug"), "bug"))
         acts.append(("details", lambda: self.shell.toggle_log(True), "down"))
+        lead = acts[0][0] if (rest or (kind == "diagnosis" and offered)) else None
         for label, cmd, glyph in acts:
             bw = T.width(label, T.mono(10)) + T.px(60)
-            extra = {"kind": "primary"} if (kind == "diagnosis" and offered and label.startswith("try ")) else {}
+            if x > pad + T.px(20) and x + bw > pad + w - T.px(20):
+                x, by = pad + T.px(20), by + T.px(38) + T.px(10)      # no room left: the rest under it
+            extra = {"kind": "primary"} if label == lead else {}
             k.button(x, by, bw, label, cmd, glyph=glyph, h=T.px(38), tags=tags, size=10, accent=accent, **extra)
             x += bw + T.px(10)
         y = by + T.px(38) + T.px(16)
-        box = c.create_rectangle(pad, top, pad + w, y, fill=mix(T.BG, T.SURF, 0.9), outline=T.LINE, tags=tags)
-        c.create_rectangle(pad, top, pad + T.px(3), y, fill=colour, outline="", tags=tags)
+        edge = mix(mix(T.BG, T.SURF, 0.9), colour, 0.35)
+        box = c.create_rectangle(pad, top, pad + w, y, fill=mix(T.BG, T.SURF, 0.9), outline=edge, tags=tags)
         c.tag_lower(box, "result")
         for item in c.find_withtag("backdrop"):
             c.tag_lower(item)
@@ -621,11 +656,11 @@ class GamePage(Page):
         why = str(v.get("why") or "")
         w = min(width - 2 * pad, T.px(980))
         top = y
-        label = f"try {route}"
+        label = t("btn.try_route", route=route)
         bw = T.width(label, T.mono(10)) + T.px(60)
         k.button(pad + T.px(20), y + T.px(12), bw, label, lambda: a.try_next(g, route), glyph="pilot", h=T.px(38),
                  tags=tags, size=10, accent=accent, kind="primary",
-                 tip="installs that route and checks it loads, the way autopilot does")
+                 tip=t("tip.try_route"))
         bottom = y + T.px(62)
         if why:
             # beside the button while it fits one row, under it when it does
@@ -640,11 +675,207 @@ class GamePage(Page):
                 bottom = max(bottom, box[3] + T.px(14))
         y = bottom
         box = c.create_rectangle(pad, top, pad + w, y, fill=mix(T.BG, T.SURF, 0.9), outline=T.LINE, tags=tags)
-        c.create_rectangle(pad, top, pad + T.px(3), y, fill=T.AMBER, outline="", tags=tags)
         c.tag_lower(box)
         for item in c.find_withtag("backdrop"):
             c.tag_lower(item)
         return y + T.px(12)
+
+    def _strip(self, g, pad, y, width, accent) -> int:
+        """The readout strip: what the tool knows about this game, as
+        readouts. The route is drawn in the game's own cover colour with its
+        level as a calm square; the driver goes amber when a driver note is
+        up; red is for a failed last run only."""
+        a, c = self.app, self.c
+        tags = ("page",)
+        lvl = a.level()
+        # (label, value, its colour, the level square, a muted word after it)
+        cells = [(t("strip.api"), f"{T.api_name(g.api)}  {g.bit_label if g.bitness else '?-bit'}", T.TEXT, None, "")]
+        if a.support is not None and a.route:
+            cells.append((t("strip.route"), a.route, accent, T.level_colour(lvl), lvl))
+        try:
+            from .. import gpu
+            drv = str(gpu.driver_version() or "")       # read once and cached in gpu
+        except Exception:
+            drv = ""
+        if drv:
+            noted = any(kd == "driver" for kd, _t in (a.notes or []))
+            cells.append((t("strip.driver"), drv, T.AMBER if noted else T.TEXT, None, ""))
+        v = a.verdict_of(g)
+        if v:
+            if v.get("ok"):
+                lr, lc = (f"working  {v['fps']} fps" if v.get("fps") else "working"), T.OK
+            else:
+                said = str(v.get("said", "needs a look")).lower()
+                lr = ("crashed" if "crash" in said else "did not load" if "never" in said or "did not load" in said
+                      else "needs a look")
+                lc = T.WARN
+        elif g.installed:
+            lr, lc = "not run yet", T.MUTED
+        else:
+            lr, lc = "not installed", T.DIM
+        cells.append((t("strip.last_run"), lr, lc, None, ""))
+        cells += self._cells30(g)
+        lab, val = T.mono(8), T.mono(11, True)
+        cpad, h = T.px(16), T.px(56)
+        room = min(width - 2 * pad, T.px(1100))
+        x, top, first = pad, y, True
+        wf = T.mono(10)
+        for label, value, colour, dot, word in cells:
+            ww = T.px(12) + T.width(word, wf) if word else 0
+            vw = T.width(value, val) + ww + (T.px(14) if dot else 0)
+            cw = max(vw, T.width(label, lab)) + 2 * cpad
+            # no room on this row (350% and up): the cell goes under the others
+            if not first and x + cw > pad + room:
+                x, y = pad, y + h
+            if not first and x > pad:
+                c.create_line(x, y + T.px(10), x, y + h - T.px(10), fill=T.LINE, tags=tags)
+            c.create_text(x + cpad, y + T.px(17), text=label, font=lab, fill=T.DIM, anchor="w", tags=tags)
+            vx = x + cpad
+            if dot:
+                c.create_rectangle(vx, y + T.px(35), vx + T.px(6), y + T.px(41), fill=dot, outline="", tags=tags)
+                vx += T.px(14)
+            vt = c.create_text(vx, y + T.px(38), text=T.fit(value, val, pad + room - vx - cpad - ww), font=val,
+                               fill=colour, anchor="w", tags=tags + ("strip",))
+            if word:
+                vb = c.bbox(vt)
+                c.create_text((vb[2] if vb else vx) + T.px(12), y + T.px(38), text=word, font=wf, fill=T.MUTED,
+                              anchor="w", tags=tags + ("strip",))
+            x += cw
+            first = False
+        right = pad + room if y > top else x
+        c.create_rectangle(pad, top, max(right, pad + T.px(200)), y + h, outline=T.LINE, tags=tags)
+        return y + h + T.px(22)
+
+    # what the in-game probe saw (probe.state), in the strip's words
+    PROBE_WORDS = {"drawing": ("probe.drawing", T.OK), "no-frames": ("probe.no_frames", T.WARN),
+                   "frames-no-feed": ("probe.no_feed", T.AMBER), "stalled": ("probe.stalled", T.AMBER)}
+
+    def _cells30(self, g) -> list:
+        """3.0's readouts: what the probe saw in the last launch, its VRAM
+        line, and the benchmark's frame rates."""
+        a = self.app
+        out = []
+        pv = a.probe_view() if hasattr(a, "probe_view") else None
+        if pv:
+            key, col = self.PROBE_WORDS.get(pv["state"], (None, T.MUTED))
+            if key:
+                out.append((t("strip.in_game"), t(key), col, None, ""))
+            if pv.get("vram"):
+                # 'VRAM: 6.8 of 8.0 GB budget' -> '6.8 / 8.0 GB'
+                nums = [w for w in str(pv["vram"]).replace(":", " ").split() if w[:1].isdigit()]
+                val = f"{nums[0]} / {nums[1]} GB" if len(nums) >= 2 else str(pv["vram"])
+                out.append((t("strip.vram"), val, T.AMBER if pv.get("tight") else T.TEXT, None, ""))
+        bv = a.bench_view() if hasattr(a, "bench_view") else None
+        if bv and bv["state"] == "pending":
+            out.append((t("strip.bench"), t("bench.running"), T.AMBER, None, ""))
+        elif bv and bv["state"] == "ok" and bv.get("on") is not None:
+            out.append((t("strip.bench"), t("bench.fps", on=f"{bv['on']:.0f}", off=f"{bv['off']:.0f}"),
+                        T.TEXT, None, ""))
+        return out
+
+    def _community(self, g, pad, y, width, accent) -> int:
+        """The line under the strip: what the shared results say for this
+        game, the button that sets what worked, and the game's page on the
+        site. Counts, not a promise - the table further down says so."""
+        a, c, k = self.app, self.c, self.kit
+        line = a.community_line() if hasattr(a, "community_line") else None
+        if not line or a.entering:
+            return y
+        tags = ("page",)
+        text = t("page.community_line", ok=line["ok"], n=line["n"], route=community.route_name(line["route"]))
+        k.glyph(pad + T.px(4), y + T.px(6), "people", accent if line["ok"] else T.MUTED, 11, anchor="w", tags=tags)
+        x = pad + T.px(30)
+        f = T.mono(10)
+        room = width - 2 * pad - T.px(30)
+        shown = T.fit(text, f, room)
+        c.create_text(x, y + T.px(6), text=shown, font=f, fill=T.TEXT if line["ok"] else T.MUTED, anchor="w",
+                      tags=tags)
+        x += T.width(shown, f) + T.px(24)
+        offer = a.worked_offer() if hasattr(a, "worked_offer") else None
+        acts = []
+        if offer:
+            _todo, n, m = offer
+            acts.append(("button", t("btn.apply_worked", n=n, m=m), a.apply_worked, "check"))
+        acts.append(("link", t("btn.site_page"), a.open_site, "people"))
+        by = y + T.px(6)
+        for kind, label, cmd, glyph in acts:
+            bw = T.width(label, T.mono(10)) + (T.px(60) if kind == "button" else T.px(24))
+            if x + bw > width - pad:
+                x, by = pad + T.px(30), by + T.px(40)
+            if kind == "button":
+                k.button(x, by - T.px(17), bw, label, cmd, glyph=glyph, h=T.px(34), tags=tags, size=10,
+                         accent=accent, tip=t("tip.apply_worked"))
+            else:
+                k.link(x, by, label, cmd, glyph=glyph, colour=T.MUTED, hot=T.TEXT, tags=tags, tip=t("tip.site_page"))
+            x += bw + T.px(20)
+        y = by + T.px(34)
+        # every route reported here failed: the ones nobody has tried yet
+        untried = a.untried_line() if hasattr(a, "untried_line") else ""
+        if untried:
+            item = c.create_text(pad + T.px(30), y - T.px(8), text=untried, font=T.mono(9), fill=T.MUTED,
+                                 anchor="nw", width=room, tags=tags + ("untried",))
+            box = c.bbox(item)
+            y = (box[3] if box else y + T.px(16)) + T.px(14)
+        return y
+
+    def _fix_offers(self, g, pad, y, width, accent) -> int:
+        """A box with one button for what the tool can put right by itself:
+        a game update that took our files out (repair), a crash on launch
+        (install again with DLSS 5 off)."""
+        a = self.app
+        for text, label, cmd, glyph in (
+                (a.repair_offer() if hasattr(a, "repair_offer") else "", t("btn.repair"),
+                 getattr(a, "repair", None), "download"),
+                (a.crash_offer_text() if hasattr(a, "crash_offer_text") else "", t("btn.install_nr_off"),
+                 getattr(a, "install_nr_off", None), "warn"),
+                # the game ran and never loaded the proxy: the next name
+                (a.alt_proxy_offer() if hasattr(a, "alt_proxy_offer") else "",
+                 t("btn.alt_proxy", name=a.alt_proxy_name() if hasattr(a, "alt_proxy_name") else ""),
+                 getattr(a, "use_alt_proxy", None), "refresh")):
+            if text and cmd:
+                y = self._offer_box(text, label, cmd, glyph, pad, y, width, accent)
+        why = self._bench_failed()
+        if why is not None:
+            # a retry, not a fix: it does not take the lead from 'play'
+            y = self._offer_box(why, t("btn.bench"), a.run_benchmark, "chip", pad, y, width, accent,
+                                kind="secondary")
+        return y
+
+    # a benchmark that ended without a result: what the probe (or the
+    # reader) said, verbatim, beside the way to run it again
+    BENCH_FAILS = ("failed", "lost", "bad", "stale", "other")
+
+    def _bench_failed(self) -> str | None:
+        a = self.app
+        bv = a.bench_view() if hasattr(a, "bench_view") else None
+        if not bv or bv["state"] not in self.BENCH_FAILS or not bv.get("why"):
+            return None
+        return bv["why"] if a.bench_offer() else None
+
+    def _offer_box(self, text, label, cmd, glyph, pad, y, width, accent, kind="primary") -> int:
+        c, k = self.c, self.kit
+        tags = ("page",)
+        w = min(width - 2 * pad, T.px(980))
+        top = y
+        bw = T.width(label, T.mono(10)) + T.px(60)
+        k.button(pad + T.px(20), y + T.px(12), bw, label, cmd, glyph=glyph, h=T.px(38), tags=tags, size=10,
+                 accent=accent, kind=kind)
+        room = w - bw - T.px(60)
+        item = c.create_text(pad + bw + T.px(40), y + T.px(12), text=" ".join(str(text).split()), font=T.mono(9),
+                             fill=T.TEXT, anchor="nw", width=room, tags=tags)
+        box = c.bbox(item)
+        y = max(y + T.px(62), (box[3] + T.px(14)) if box else 0)
+        frame = c.create_rectangle(pad, top, pad + w, y, fill=mix(T.BG, T.SURF, 0.9),
+                                   outline=mix(T.SURF, T.AMBER, 0.4), tags=tags)
+        c.tag_lower(frame)
+        for item in c.find_withtag("backdrop"):
+            c.tag_lower(item)
+        return y + T.px(14)
+
+    def _code_menu(self, x, y):
+        a = self.app
+        self.kit.menu(max(0, x), y, [(t("btn.copy_code"), a.copy_code), (t("btn.paste_code"), a.paste_code)],
+                      width=T.px(260))
 
     def _others(self, pad, y, width, accent):
         a, c = self.app, self.c
@@ -654,8 +885,8 @@ class GamePage(Page):
             return y
         tags = ("page",)
         self._others_y = y
-        c.create_text(pad, y + T.px(10), text="what worked for others", font=T.mono(9), fill=T.DIM, anchor="w",
-                      tags=tags)
+        heading = t("page.worked_for_others")
+        c.create_text(pad, y + T.px(10), text=heading, font=T.mono(9), fill=T.DIM, anchor="w", tags=tags)
         # the same shared results, added up: how many people, how many got it
         # working, and how it went on the driver THIS machine has
         entry = None
@@ -680,7 +911,7 @@ class GamePage(Page):
         n_all = sum(w + f for w, f in totals)
         head = ""
         if n_all:
-            head = f"{n_all} shared result{'s' if n_all != 1 else ''}  \u00b7  {n_ok} worked"
+            head = tn("page.shared_results", n_all, ok=n_ok)
             from .. import gpu
             drv = str(gpu.driver_version() or "")      # read once and cached in gpu
             drivers_in = (entry or {}).get("drivers")
@@ -690,7 +921,7 @@ class GamePage(Page):
                 if mw + mf:
                     head += f"  \u00b7  on driver {drv}: {mw} of {mw + mf}"
         if head:
-            c.create_text(pad + T.width("what worked for others", T.mono(9)) + T.px(22), y + T.px(10),
+            c.create_text(pad + T.width(heading, T.mono(9)) + T.px(22), y + T.px(10),
                           text=T.fit(head, T.mono(9), width - 2 * pad - T.px(220)), font=T.mono(9),
                           fill=T.MUTED, anchor="w", tags=tags)
         y += T.px(40)
@@ -705,7 +936,7 @@ class GamePage(Page):
             c.create_rectangle(bx, y - T.px(3), bx + bw, y + T.px(3), fill=T.SURF2, outline="", tags=tags)
             c.create_rectangle(bx, y - T.px(3), bx + bw * ok / max(1, n), y + T.px(3),
                                fill=accent if i == 0 else T.MUTED, outline="", tags=tags)
-            c.create_text(bx + bw + T.px(16), y, text=f"{ok} of {n}", font=T.mono(9),
+            c.create_text(bx + bw + T.px(16), y, text=t("page.n_of_m", n=ok, m=n), font=T.mono(9),
                           fill=T.TEXT if i == 0 else T.MUTED, anchor="w", tags=tags)
             m = measured.get(route)
             m = m if isinstance(m, dict) else {}
@@ -716,7 +947,7 @@ class GamePage(Page):
             if fps > 0:
                 res, n_rep = _n(m.get("res")), max(1, _n(m.get("n")) or 1)
                 said = f"{fps:.0f} fps" + (f" at {res}%" if res else "")
-                said += f"  ({n_rep} report{'s' if n_rep != 1 else ''})"
+                said += "  " + tn("page.n_reports", n_rep)
                 c.create_text(bx + bw + T.px(110), y, text=said, font=T.mono(9), fill=T.DIM,
                               anchor="w", tags=tags)
             y += T.px(30)

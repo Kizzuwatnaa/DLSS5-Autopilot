@@ -10,8 +10,14 @@ import threading
 import webbrowser
 
 from .. import log, net, remixdl, remixlist
+from ..i18n import t, tn
 from . import theme as T
 from .shell import Page
+
+# self.state holds these English words (compared below and by the checks);
+# they are translated only where they are drawn
+STATE_KEYS = {"download & install": "remix.download_install", "working...": "remix.working",
+              "retry": "remix.retry"}
 
 
 class RemixPage(Page):
@@ -70,11 +76,13 @@ class RemixPage(Page):
         tags = ("page",)
         w = width - 2 * pad
         # the same header as the library: a title, one muted line under it
-        c.create_text(pad, T.px(50), text="remix", font=T.mono(22, True), fill=T.TEXT, anchor="w", tags=tags)
-        c.create_text(pad + T.px(2), T.px(84), text="path-traced classics  \u00b7  dlss 5 runs inside the mod's own "
-                                                    "renderer", font=T.mono(10), fill=T.MUTED, anchor="w", tags=tags)
+        c.create_text(pad, T.px(50), text=t("title.remix"), font=T.mono(22, True), fill=T.TEXT, anchor="w", tags=tags)
+        c.create_text(pad + T.px(2), T.px(84), text=t("page.remix_sub"), font=T.mono(10), fill=T.MUTED, anchor="w", tags=tags)
         y = T.px(130)
-        y = self._steps(pad, y, w)
+        how = c.create_text(pad, y, text=t("remix.how"), font=T.mono(9), fill=T.DIM, anchor="nw", width=w,
+                            tags=tags)
+        box = c.bbox(how)
+        y += (box[3] - box[1] if box else T.px(16)) + T.px(30)
         owned = remixlist.for_library(a.all_games)
         seen = set()
         mine = []
@@ -84,21 +92,22 @@ class RemixPage(Page):
                 mine.append((g, m))
         self._waiting = False
         if mine:
-            y = self._heading("in your library", pad, y, w, len(mine))
+            y = self._heading(t("remix.in_library"), pad, y, w, len(mine))
             for g, m in mine:
                 y = self._owned(g, m, pad, y, w)
         elif not a.have_library():
-            c.create_text(pad, y + T.px(6), text="scan your games first to see which of them have a mod.",
+            c.create_text(pad, y + T.px(6), text=t("page.remix_scan_first"),
                           font=T.mono(9), fill=T.DIM, anchor="w", tags=tags)
             y += T.px(40)
-        y = self._heading("already remix, nothing to install", pad, y + T.px(12), w)
+        y = self._heading(t("remix.built_in"), pad, y + T.px(12), w)
         y = self._tiles(list(remixlist.BUILT_IN), pad, y, w)
-        y = self._heading("community mods", pad, y + T.px(12), w)
+        y = self._heading(t("remix.community"), pad, y + T.px(12), w)
         y = self._tiles([m for m in remixlist.MODS if id(m) not in seen], pad, y, w)
         y += T.px(18)
         x = pad
-        c.create_text(x, y, text="more projects", font=T.mono(9), fill=T.DIM, anchor="w", tags=tags)
-        x += T.width("more projects", T.mono(9)) + T.px(22)
+        more = t("page.remix_more")
+        c.create_text(x, y, text=more, font=T.mono(9), fill=T.DIM, anchor="w", tags=tags)
+        x += T.width(more, T.mono(9)) + T.px(22)
         for label, url in remixlist.MORE:
             tag, wid = k.link(x, y, label, lambda u=url: webbrowser.open(u), glyph="link", colour=T.AMBER, tags=tags)
             x += wid + T.px(28)
@@ -111,30 +120,6 @@ class RemixPage(Page):
             self._tries = getattr(self, "_tries", 0) + 1
             c.after(500, lambda: self.shell.page is self and self.shell.redraw())
         return y + T.px(60)
-
-    def _steps(self, x, y, w):
-        """Three steps side by side (stacked on a narrow window)."""
-        c = self.c
-        tags = ("page",)
-        steps = (("get the mod", "download & install below, or from its page"),
-                 ("rescan", "the game comes up on the remix route"),
-                 ("install", "that switches dlss 5 on inside the mod"))
-        cols = 3 if w >= T.px(900) else 1
-        gap = T.px(14)
-        cw = (w - gap * (cols - 1)) / cols
-        h = T.px(70)
-        for i, (head, line) in enumerate(steps):
-            col, row = i % cols, i // cols
-            sx, sy = x + col * (cw + gap), y + row * (h + gap)
-            c.create_rectangle(sx, sy, sx + cw, sy + h, fill=T.SURF, outline="", tags=tags)
-            c.create_text(sx + T.px(22), sy + h / 2, text=str(i + 1), font=T.mono(18, True), fill=T.AMBER,
-                          anchor="w", tags=tags)
-            c.create_text(sx + T.px(58), sy + T.px(24), text=head, font=T.mono(10, True), fill=T.TEXT, anchor="w",
-                          tags=tags)
-            c.create_text(sx + T.px(58), sy + T.px(47), text=T.fit(line, T.mono(9), cw - T.px(72)),
-                          font=T.mono(9), fill=T.MUTED, anchor="w", tags=tags)
-        rows = (len(steps) + cols - 1) // cols
-        return y + rows * (h + gap) + T.px(26)
 
     def _heading(self, text, x, y, w, count=None):
         c = self.c
@@ -171,27 +156,28 @@ class RemixPage(Page):
         if m.note:
             c.create_text(tx, y + T.px(84), text=T.fit(m.note, T.mono(9), room), font=T.mono(9), fill=T.DIM,
                           anchor="w", tags=tags)
-        tag, wid = k.link(right, y + h - T.px(24), "open page", lambda u=m.url: webbrowser.open(u), glyph="link",
+        tag, wid = k.link(right, y + h - T.px(24), t("remix.open_page"), lambda u=m.url: webbrowser.open(u), glyph="link",
                           colour=T.MUTED, anchor="e", tags=tags)
         by = y + T.px(22)
         if m.installable:
             label, colour = self.state.get(m.url, ("download & install", T.OK))
             if label in ("already in", "installed"):
                 k.glyph(right - T.px(150), by + T.px(17), "check", T.OK, 11, anchor="w", tags=tags)
-                c.create_text(right - T.px(126), by + T.px(17), text="the mod is in", font=T.mono(10), fill=T.OK,
+                c.create_text(right - T.px(126), by + T.px(17), text=t("remix.mod_in"), font=T.mono(10), fill=T.OK,
                               anchor="w", tags=tags)
                 # only a mod THIS tool wrote can be taken back out: the record
                 # beside it says which files were written and what they replaced
                 if getattr(self, "_ours", {}).get(str(g.install_dir)):
-                    k.link(right - T.px(150), by + T.px(46), "remove", lambda mm=m, gg=g: self.drop(mm, gg),
+                    k.link(right - T.px(150), by + T.px(46), t("btn.remove"), lambda mm=m, gg=g: self.drop(mm, gg),
                            glyph="trash", colour=T.WARN, hot=T.TEXT, tags=tags,
-                           tip="takes the mod's files out and puts back what it replaced")
+                           tip=t("remix.remove_tip"))
             else:
-                k.button(right - T.px(260), by, T.px(260), label, lambda mm=m, gg=g: self.fetch(mm, gg),
+                k.button(right - T.px(260), by, T.px(260), t(STATE_KEYS[label]) if label in STATE_KEYS else label,
+                         lambda mm=m, gg=g: self.fetch(mm, gg),
                          glyph="download", kind="primary" if label == "download & install" else "secondary",
                          h=T.px(38), tags=tags, size=10, enabled=self.busy_mod is None)
         else:
-            c.create_text(right, by + T.px(17), text="install it from its page", font=T.mono(9), fill=T.DIM,
+            c.create_text(right, by + T.px(17), text=t("remix.from_page"), font=T.mono(9), fill=T.DIM,
                           anchor="e", tags=tags)
         return y + h + T.px(12)
 
@@ -223,7 +209,7 @@ class RemixPage(Page):
                                                           c.itemconfigure(ar, fill=T.AMBER)),
                     lambda b=box, n=name, ar=arrow: (c.itemconfigure(b, fill=T.SURF),
                                                      c.itemconfigure(ar, fill=T.DIM)))
-            k.tip(tag, "opens the project's page")
+            k.tip(tag, t("remix.tile_tip"))
             k.on_click(tag, lambda u=m.url: webbrowser.open(u))
         rows = (len(mods) + cols - 1) // cols
         return y + rows * (th + gap) + T.px(8)
@@ -235,7 +221,7 @@ class RemixPage(Page):
         if a.busy:
             # an install, uninstall or DLSS update is writing somewhere; a mod
             # unpacked into the same folder meanwhile races it
-            self.shell.info("remix", "Wait until the job that is running now has finished, then press it again.")
+            self.shell.info(t("title.remix"), t("ask.wait_job"))
             return
         self.busy_mod = mod
         self.state[mod.url] = ("working...", T.AMBER)
@@ -282,15 +268,12 @@ class RemixPage(Page):
             return
         a = self.app
         if a.busy:
-            self.shell.info("remix", "Wait until the job that is running now has finished, then press it again.")
+            self.shell.info(t("title.remix"), t("ask.wait_job"))
             return
         rec = remixdl.installed(game.install_dir)
         n = len(rec.get("files") or []) if rec else 0
-        if not self.shell.ask("remove the mod",
-                              f"Take {mod.mod} back out of {game.name}? The {n} files this tool wrote are "
-                              f"removed and anything they replaced is put back. The game's own files and a "
-                              f"DLSS 5 install in the same folder are left alone.",
-                              "remove", "keep", danger=True):
+        if not self.shell.ask(t("ask.remove_mod.title"), tn("remix.remove_ask", n, mod=mod.mod, game=game.name),
+                              t("btn.remove"), t("btn.keep"), danger=True):
             return
         self.busy_mod = mod
         self._dropped = mod.url

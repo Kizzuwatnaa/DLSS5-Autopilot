@@ -1,43 +1,105 @@
 # DLSS 5 Autopilot
 
 Puts DLSS 5 neural rendering into games that never shipped it. It finds your
-games, reads each one, picks the route that fits the game and your card,
-downloads every part from its publisher, and can take all of it back out.
-One `.exe`, nothing to install, no admin, and nothing is bundled.
+games, reads each one, picks the route that fits the game and your card, and
+downloads every part from its own publisher at run time. After you play,
+**did it work?** reads the game's logs and says what happened and whose part
+stopped; **uninstall** takes every file back out and puts back what it
+replaced. One `.exe`, nothing to install, no admin.
 
 **[Download the latest release](../../releases/latest)** · Windows 10/11 ·
-NVIDIA RTX 20 or newer
+NVIDIA RTX 20 or newer, Radeon RX 9000 (RX 7000 experimental) ·
+in English, Chinese (Simplified), Russian, Spanish and Portuguese (Brazil)
+
+DLSS5-Autopilot is published only on this repository's
+[Releases page](../../releases). Repositories with similar names - "DLSS5
+injector", "DLSS5 for GTA 5", "DLSS 5 swapper" and the like - are not this
+project.
+
+**[Shared results, one page per game](https://kizzuwatnaa.github.io/DLSS5-Autopilot/games/)** ·
+**[Log doctor](https://kizzuwatnaa.github.io/DLSS5-Autopilot/doctor/)** - paste a
+DLSS 5 log and read what went wrong
 
 <p align="center"><img src="docs/screenshots/library.png" alt="The library: every game with its cover, and a line saying whether DLSS 5 is installed, needs an update or has an anti-cheat" width="900"></p>
 
 ## What it does
 
-### 1. Your games, set up in one press
+### 1. It tries routes until the game draws
+
+Press **autopilot** on a game's page: it installs a route, starts the
+game, reads which DLLs the running game loaded and asks the in-game probe
+whether frames were drawn - and, on the feeder route, whether the DLSS 5 feed
+ran. A route that loaded and drew nothing is not counted as working; the autopilot says what it saw and
+moves on to the next route. The order comes from the game, your card and
+what other people's results show on your driver (experimental). After a
+failed answer, or an install that stopped, **let autopilot try the rest**
+runs that loop over the routes the game has not had.
+
+The probe is a ReShade add-on that every ReShade route installs. In the
+game, ReShade's overlay has a **DLSS 5 Autopilot** tab: frames presented,
+on the feeder route whether the feed ran, frame time, what the effects cost,
+VRAM in use against the game's budget, **works** / **does not work**,
+**on/off screenshot**, **record 20 s clip** and **benchmark 60 s**.
+
+### 2. It says what went wrong, and whose part it was
+
+Play, close the game, and the answer comes up by itself, or press
+**did it work?**: the tool reads ReShade's log, the add-on's,
+OptiScaler's, what the game had loaded and Windows' own crash record, and
+says whether the model ran - and when it did not, which part stopped (this
+tool's install, the component, the NVIDIA driver, the game or something
+else on the PC) and what to do next. When another route could change that
+answer, it offers **try _route_**; a crash with the work area above 50 %
+offers **try work area 50%**. Every change to the diagnosis is replayed
+against the logs of 188 bug reports people sent.
+
+The same diagnosis runs in the browser as the
+[log doctor](https://kizzuwatnaa.github.io/DLSS5-Autopilot/doctor/): drop
+the logs of the components listed on its page, whichever tool installed
+them, and read whose bug it is and what to do. The logs never leave the
+browser.
+
+### 3. It shows what worked for everyone else
+
+**share the result** adds your session to a public list, through a GitHub
+issue you see before it is sent: the game, route, card, driver, whether it
+worked, and the settings and benchmark when there are some. The game's
+page in the tool reads that list before you install: how often each route
+worked in this game, the routes nobody has tried there yet when every
+route tried has failed, and - once three working results agree -
+**apply what worked (N of M)**, which sets those settings in one press.
+**settings code** copies your route and settings as a short `D5-...` code
+for a forum post; **paste code** sets them on someone else's PC.
+
+The list is also a site:
+[one page per game](https://kizzuwatnaa.github.io/DLSS5-Autopilot/games/),
+with the route that worked most often,
+every route and driver with its counts, the settings that worked with
+their code, and benchmarks by graphics card. **shared results** on a
+game's page opens its page there.
+
+### 4. Your games, set up in one press
 
 The library shows every game it found - Steam, Epic, GOG, EA, Ubisoft,
-Battle.net, Rockstar, Xbox, folders and 19 emulators - with its cover and
+Battle.net, Rockstar, Amazon, itch, Heroic, Xbox/Game Pass, folders and 19
+emulators - with its cover and
 one line: installed, working, needs a look, update, anti-cheat. Open a
 game and press **install**: the tool has already read the executable and
-the folder, and picked one of nine routes for DirectX 8 through 12,
+the folder, and picked one of eleven routes for DirectX 8 through 12,
 Vulkan, OpenGL, 32-bit, emulators and RTX Remix mods. **settings** shows
 only what that route reads, and **uninstall** puts back every file it
 replaced.
 
+When a game update removes or replaces those files, the game's page says
+so and **put our files back** reinstalls with the same settings. Every
+session you mark as working keeps the versions it ran with - ReShade,
+OptiScaler, `nvngx_dlssnr.dll`, DLSS, the feeder and the renodx add-on;
+**go back to what worked** reinstalls exactly those, for when an update
+breaks a game.
+
 <p align="center"><img src="docs/screenshots/game.png" alt="A game's page: its art, what was read from the executable, the route, and the buttons for where it stands" width="900"></p>
 
-### 2. It checks its own work
-
-Play, close the game, and the answer comes up by itself, or press
-**did it work?**: the tool watches the games it installed into, reads ReShade's log, the add-on's,
-OptiScaler's and Windows' own crash record, and says whether the model
-ran - and when it did not, which part stopped and what to do next. When
-another route could change that answer, it offers **try _route_**.
-**autopilot** does the whole loop for you: install, start the game, read
-what loaded, and move on to the next route if ours is not in it
-(experimental). Results other people shared show on the game's page before
-you install.
-
-### 3. Every game's DLSS, kept current
+### 5. Every game's DLSS, kept current
 
 The **dlss** page lists every game that ships NVIDIA's DLSS files - super
 resolution, frame generation, ray reconstruction - with the version each
@@ -47,14 +109,25 @@ beside it for **restore original**.
 
 <p align="center"><img src="docs/screenshots/dlss.png" alt="The dlss page: each game's DLSS versions against NVIDIA's newest, with an update button per game" width="900"></p>
 
-### 4. Beyond games
+### 6. Beyond games
 
 The same neural pass runs on a video file, a live YouTube link, a webcam
 or a captured part of the screen, in a portable MPC-HC the tool sets up.
 The **remix** page finds the games in your library that have an RTX Remix
 mod and switches DLSS 5 on inside the mod's own renderer. The **vr** page
-puts the pass where a headset looks, through ReShade's OpenXR layer - and
-says plainly what is still unproven there.
+registers ReShade's OpenXR layer for headset games: ReShade loads into the
+headset image, and the DLSS 5 pass of the ReShade routes does not run there
+(#90). The foveated route runs CheekyFoveatedDLSS's own NR pass, in VR too.
+**DLSS 5 on any window** (experimental) on the video page runs the pass
+over another program's window or a whole monitor.
+The **deck** page holds the Steam Deck route (experimental) and the Linux
+build; the **captures** page keeps every game's on/off screenshots, clips,
+benchmarks and share cards.
+
+<p align="center"><img src="docs/screenshots/deck.png" alt="The deck page: the Steam Deck route's estimated frame rates, the install command for the Deck, frame generation per API and streaming from this PC through Apollo" width="900"></p>
+
+<p align="center"><img src="docs/screenshots/captures.png" alt="The captures page: each game's clips, share cards and on/off screenshots, grouped under its library name" width="900"></p>
+
 [Video, YouTube, webcam](#video-youtube-webcam) · [RTX Remix](#rtx-remix) · [VR](#vr)
 
 <details>
@@ -64,8 +137,10 @@ says plainly what is still unproven there.
   card's architecture, ReShade with add-on support, motion-vector shaders,
   DXVK for DirectX 9, a 64-bit helper for 32-bit games, frame generation
   where the card has it.
-- **Nothing is bundled.** Each component is fetched from its own
-  publisher, at run time, at a version the tool resolves that day.
+- **Every part from its publisher.** Each component is fetched from its
+  own publisher, at run time, at a version the tool resolves that day. The
+  one part packaged with a release is the Steam Deck NR runtime
+  (TheAutomatic's DLSSNR-AMD, under its own licence).
 - **You can read it before it is written.** **what will happen?** lists
   every file an install would write, back up and remove, and writes none of
   them; **aim for** works the work area out from what your own last runs
@@ -84,18 +159,53 @@ says plainly what is still unproven there.
   the window is closed** on (behind the eye at the bottom of the left bar),
   closing the window leaves an icon in the notification area and the
   answers arrive as Windows notifications.
+- **Launch arguments.** Set once per game; the tool adds them whenever it
+  starts the game, **add to Steam** writes them into a Steam shortcut, and
+  **copy command line** / **copy for Playnite** give them to other
+  launchers.
+- **Benchmark and share card.** **benchmark 60 s** (feeder route)
+  measures 30 s with ReShade's effects on (the DLSS 5 feed, its motion
+  vectors and the highlight shader) and 30 s with them off while you hold
+  the same scene, and gives both frame rates;
+  **make share card** puts the on/off screenshot, a frame of the clip, the
+  frame rates, the card and the route into one picture in your Pictures
+  folder. Nothing is uploaded.
+- **It knows what else is in the folder.** A game that ships DLSS 5 itself
+  is told to turn it on in its own settings; CheekyFoveatedDLSS, Mod
+  Organizer 2 and Vortex are recognised. An install that would overwrite
+  CheekyFoveatedDLSS's loader, or that points at a mod manager's own
+  folder instead of the game's, stops before writing anything.
+- **When the driver changes.** On the first start after an NVIDIA driver
+  update, each installed game whose route the shared results show failing
+  more often on the new driver is listed, and, where the shared results
+  rank another route first for that game, that route.
+- **When a game crashes.** After a crash on launch, the next install of
+  that game offers **install with DLSS 5 off**; **test without DLSS 5** in
+  the settings does the same by hand: everything goes in with the neural
+  pass switched off, so a crash that remains is not DLSS 5's.
+- **Your own file.** **your own file** in the game's settings takes
+  `nvngx_dlssnr.dll`, the OptiScaler package, ReShade's DLL or the
+  DLSS5-Feeder add-on from a file you already have, with the checks a
+  download gets; uninstall and **update all** treat it like the rest.
+- **Keyboard.** **Ctrl+K** jumps to a page, a game or an action; the
+  **new in 3.0** card lists what this release added and where it is.
 
 </details>
 
-> This repository holds installer logic only. No game files, no NVIDIA
-> binaries, no third-party code is redistributed - everything is fetched at
-> run time from the original publishers. [Credits and licensing](#credits-and-licensing).
+> This repository holds the installer and its own small parts (the probe
+> add-on, a highlight shader, the window mirror). No game files and no
+> NVIDIA binaries are redistributed; every other component is fetched at
+> run time from its original publisher. The one exception is the Steam
+> Deck NR runtime, TheAutomatic's DLSSNR-AMD packaged under its own
+> licence. [Credits and licensing](#credits-and-licensing).
 
 ## What DLSS 5 is
 
 A network that runs over a finished frame and re-lights it: materials,
-skin, tone. NVIDIA shipped it on 3 September 2026 in NBA 2K27, for RTX 50.
-The community wired it into other games through ReShade add-ons and an
+skin, tone. NVIDIA shipped it on 3 September 2026 in NBA 2K27, for RTX 50,
+and a few games carry it through NVIDIA's Streamline (Hogwarts Legacy
+among them) - the tool says so on such a game's page. The community wired
+it into other games through ReShade add-ons and an
 OptiScaler fork, and re-targeted the runtime so RTX 40, 30 and 20 run it
 too. This tool automates that setup. Unofficial; the tool resolves the
 current version of every part each time it runs.
@@ -104,7 +214,7 @@ current version of every part each time it runs.
 
 1. Run `dlss5-autopilot.exe` and press **find my games**. It reads Steam, Epic, GOG, EA, Ubisoft,
    Battle.net, Rockstar, Amazon, itch, Heroic, Xbox/Game Pass, `D:\Games\*`
-   folders and 19 emulators. Anything else: **add a game** beside **scan**, then pick the folder its .exe is in. With **read the
+   folders and 19 emulators. Anything else: **add a game** beside **scan** (ctrl+o), then pick the folder its .exe is in; ctrl+f searches the list. With **read the
    library when the tool opens** on (the **view** menu) - the default - later runs open straight on that
    library; **scan** → **rescan** picks up games installed or removed since the last scan, and
    **full rescan** reads every launcher, game folder and emulator location
@@ -127,6 +237,10 @@ current version of every part each time it runs.
    reads which DLLs the running game loaded, and tries the next route when
    ours are not in it. Experimental.
 
+The window follows the Windows language on first start - English, Chinese
+(Simplified), Russian, Spanish or Portuguese (Brazil) - and **help >
+language** changes it. Reports, logs and shared results stay in English.
+
 The log is in a drawer at the bottom: drag its edge to give it more room,
 or **pop out** to read it in a window of its own. Esc closes whatever is
 open, then goes back; Backspace goes back; Ctrl+H goes to games.
@@ -137,7 +251,7 @@ anything it replaced, and nothing else.
 
 ## Which route a game gets
 
-<p align="center"><img src="docs/routes.svg" alt="Which route a game gets: an RTX Remix mod means remix; 32-bit means feeder; 64-bit DirectX 9 means renodx-dlss; Vulkan means bridge with DLSS and feeder without; OpenGL and DirectX 10 mean feeder; DirectX 11/12 with DLSS means optiscaler on D3D12 (native and neural-upstream offered too) or bridge on D3D11, and feeder without DLSS - standalone instead on driver 616.64 and newer for a game with no DLSS of its own, where the renodx-dlss5 add-on faults in many games" width="900"></p>
+<p align="center"><img src="docs/routes.svg" alt="Which route a game gets: a PC whose only graphics is a Radeon means amd, for DirectX 10/11/12 and Vulkan games with an upscaler option; otherwise an RTX Remix mod means remix; 32-bit means feeder; 64-bit DirectX 9 means renodx-dlss; Vulkan means bridge with DLSS and feeder without; OpenGL and DirectX 10 mean feeder; DirectX 11/12 with DLSS means optiscaler on D3D12 (native and neural-upstream offered too) or bridge on D3D11, and feeder without DLSS - standalone instead on driver 616.64 and newer for a game with no DLSS of its own, where the renodx-dlss5 add-on faults in many games. Beside them, offered and never picked by auto: foveated, for 64-bit D3D11/12 and Vulkan games with DLSS and D3D11/12 games in VR" width="900"></p>
 
 The **route** dropdown in the game's settings lists every route the game
 allows, marks the recommended one and marks what your card cannot run
@@ -171,10 +285,16 @@ OpenGL); the choice is remembered for that folder.
 | **standalone-dlssnr** | kibblerz's add-on: own feed, DLAA or DLSS Super Resolution, frame generation, shown through its own window | 64-bit D3D11/12, with or without DLSS; experimental | run the game below native |
 | **renodx-dlss** | ShortFuse's add-on hooks D3D9/11/12 in-process; no bridge, no shaders | 64-bit DirectX 9 (gitc-uplift too); reported failing in many other games | the game's DLSS mode |
 | **gitc-uplift** | ghostinthecamera's GITC-Uplift add-on runs the network itself, on the finished frame or inside the game's own DLSS; a 64-bit helper serves 32-bit games | DirectX 9-12, Vulkan and OpenGL, 32- and 64-bit; offered beside the others, never picked by auto | resolution and pass count in its tab |
+| **foveated** | ClarkCheekyKent's [CheekyFoveatedDLSS](https://github.com/ClarkCheekyKent/CheekyFoveatedDLSS) hooks the game's own DLSS, foveates it, and runs its own NR pass in the centre of the frame; it loads as `dxgi.dll` (`version.dll` beside another program's `dxgi.dll`), no ReShade | 64-bit D3D11/12 and Vulkan games with DLSS, D3D11/12 games in VR; offered beside the others, never picked by auto | NR resolution 10-100 %, preset, 1-3 passes, foveated NR on/off |
+| **amd** | TheAutomatic's DLSSNR-AMD runs the network on a **Radeon** card through Vulkan; NVIDIA's runtime is not used. Games with a DLSS, FSR or XeSS option get it as an OptiScaler plugin, the others through ReShade | Radeon PCs only, where it is the one route: DirectX 10/11/12 (32-bit DX10/11 too), 64-bit Vulkan games with an upscaler option | its NR Control menu (**End**) |
 | **remix** | the game has an **RTX Remix** mod; DLSS 5 runs inside the Remix runtime, after its upscaler. Nothing injected | any game with a `.trex` folder beside it | Remix's Neural Uplift sliders |
 
-**Four things that override the diagram.** A Remix mod present means
-*remix*, always - ReShade crashes a Remix game before it draws.
+**Five things that override the diagram.** A PC whose only graphics is a
+Radeon gets *amd*, always - every other route needs NVIDIA's runtime - or
+no route at all for a game DLSSNR-AMD cannot reach.
+
+On an NVIDIA PC, a Remix mod present means *remix*, always - ReShade
+crashes a Remix game before it draws.
 
 On NVIDIA driver 616.64 and newer, the native, bridge and feeder routes
 reach the driver's NGX runtime through the `renodx-dlss5` add-on, which
@@ -231,7 +351,7 @@ Three options, all off by default:
   them, OptiScaler never takes the name those files need, and uninstall
   takes them out again. The tool only uses the copy you give it; **forget
   frame generation files** deletes that copy.
-  Not run in a game here; experimental.
+  Experimental.
 
 The first works in any D3D12 game on the optiscaler route; the second only
 raises a multiplier the game already has; the third uses files you bring. NVIDIA's own multi-frame
@@ -330,21 +450,39 @@ fatbin records against the card before installing it.
 | RTX 50 | `310.8.0`, NVIDIA's own | full speed |
 | RTX 40 | `310.8.0-RTX40`, community, sm_89 | moderate |
 | RTX 20 / 30 | `310.8.SF` / `SF-v2`, community, FP16 | heavy - about half your fps at 100 % model resolution; use the dial |
-| GTX, RTX 16 | - | does not run |
-| AMD, Intel | - | not from here - see below |
+| GTX (GTX 16 included) | - | does not run |
+| Radeon RX 9000 (RDNA4) | the **amd** route | DLSSNR-AMD's main target |
+| Radeon RX 7000, 700M/800M (RDNA3 / 3.5) | the **amd** route | experimental |
+| older Radeon (RX 6000 and before) | - | DLSSNR-AMD's Windows package does not support them; this tool runs its RDNA 2 port only on the Steam Deck |
+| Intel | - | does not run |
 
-Neural rendering runs inside NVIDIA's `nvngx_dlssnr.dll`, so a Radeon or an
-Arc card has no runtime for it to use. Two projects run the network on
-Radeon through HIP (RDNA 3 / RDNA 4 with HIP 7, Direct3D 12) and their users
-report both working, at a heavy cost. Neither can be installed from here:
-the open one keeps the runtime DLL and its weights in a Discord channel
-rather than in its releases, and the other is closed source. The tool says
-so when it finds an AMD card, and this becomes a route the day either of
-them publishes the whole thing.
+On a Radeon card the tool installs TheAutomatic's
+[DLSSNR-AMD](https://github.com/TheAutomatic/DLSSNR-AMD), which runs the same
+network through Vulkan compute. Its model is read out of NVIDIA's
+`nvngx_dlssnr.dll` 310.9.16 at install time, by DLSSNR-AMD's own extractor;
+that DLL is downloaded for this and never loaded. 64-bit games with a DLSS,
+FSR or XeSS option get it as an OptiScaler plugin (**End** opens NR Control,
+**Insert** OptiScaler's menu); other DirectX 10/11/12 games get it through
+ReShade, with shader motion vectors. DirectX 9, OpenGL and Vulkan games
+without an upscaler option are not offered: DLSSNR-AMD reaches those only
+through a Vulkan layer of its own that this tool does not install. A PC with
+an NVIDIA card as well uses the NVIDIA routes.
 
 Swapping the DLL alone does nothing on any card: a game has to *ask* for
-neural rendering, and outside NBA 2K27 none do. That request is what the
-add-on or OptiScaler makes.
+neural rendering. Only the games that ship DLSS 5 themselves do (NBA 2K27,
+and a few through NVIDIA's Streamline, such as Hogwarts Legacy); for every
+other game that request is what the add-on or OptiScaler makes.
+
+## Roadmap
+
+The big items, with the last number. Progress on the Deck is posted in its
+tracking issue, [#1099](https://github.com/Kizzuwatnaa/DLSS5-Autopilot/issues/1099).
+
+| Item | State |
+|---|---|
+| Steam Deck, on the Deck itself | In 3.0, experimental. `dlss5-autopilot-linux deck install <game>` sets it up on the Deck: TheAutomatic's [DLSSNR-AMD](https://github.com/TheAutomatic/DLSSNR-AMD), branch `dlssnr_rdna2_port_evaluation` (the RDNA 2 port by Haoz, based on work by Matheus Ferreira de Souza; DLSSNR-AMD builds on mochizuki0323's DLSSNR-AMD), packaged with one patch of ours - int8 ViT kernels, a lower resolution floor and the network on every Nth frame. The runtime runs as TheAutomatic built it unless those are switched on; the installer switches all three on. The model is made on the Deck from NVIDIA's `nvngx_dlssnr.dll`, which the tool downloads and never ships. FSR upscaling and frame generation come through OptiScaler, or PancakeTAS' [lsfg-vk](https://github.com/PancakeTAS/lsfg-vk) where the Decky plugin is installed. The network runs on every 2nd frame at 256x160 by default, the frames between moving its last edit along the motion vectors; scale, interleave and frame generation are set by hand (`--scale`, `--interleave`, `--fg`). Estimate for a game at 40 fps (an estimate, not a measurement): NR on every frame 24-26 fps; every 2nd frame 30-32 fps, 61-63 with 2x frame generation; every 3rd frame 33-34 fps, 66-68 with 2x frame generation. The first fps from a Deck go in #1099. |
+| Linux (Proton), NVIDIA | In 3.0, experimental. `dlss5-autopilot-linux` finds Steam, Heroic and Lutris games and installs the renodx route or the feeder's helper mode. The helper mode needs DLSS5-Feeder PR #162, which is not in a feeder release; until it is, that route draws nothing. |
+| Steam Deck by streaming | A side path, experimental: the game runs on a PC with DLSS 5 and streams to the Deck through [Sunshine](https://github.com/LizardByte/Sunshine) or [Apollo](https://github.com/ClassicOldSong/Apollo) and [Moonlight](https://github.com/moonlight-stream/moonlight-qt). The **deck** page adds the game to Sunshine's list. |
 
 ## In the game
 
@@ -364,6 +502,8 @@ are there for a board with no navigation cluster at all.
 | remix | **Alt+X** → Developer Settings → Post-Processing → Enable Neural Uplift |
 | standalone-dlssnr | **F10** compares |
 | gitc-uplift | **Home** → GITC Uplift tab → tick **Enable**; the card at the top says whether it runs |
+| foveated | keep the game's DLSS on; **F8** opens its menu, which saves its own settings; **Alt+Shift+>** switches its NR |
+| amd | OptiScaler plugin: turn DLSS, FSR or XeSS on in the game, **End** opens NR Control. ReShade: **Home** → Add-ons → DLSSNR-AMD |
 
 Everywhere: MSAA/SSAA off. Set resolution and display mode **before**
 turning neural rendering on - the feature is built for one back-buffer
@@ -392,6 +532,16 @@ matters.
   100 % there.
 - **profile**: save the dials under a name; Quality / Balanced /
   Performance are built in.
+- **frame cap** (optiscaler): holds the game at 30 to 240 fps through
+  OptiScaler's `FramerateLimit`; off by default.
+- **protect highlights** (feeder, bridge; the **look** group): a shader
+  after the neural pass that keeps bright skies, lamps and fire from being
+  flattened, with **how much** and **from brightness**.
+- **in-game probe**: on by default on every ReShade route; the **DLSS 5
+  Autopilot** tab in ReShade's overlay and the benchmark need it.
+- **launch arguments**: added whenever the tool starts the game; **add to
+  Steam**, **copy command line** and **copy for Playnite** carry them to a
+  launcher.
 - **read the library when the tool opens** (the library's **view** menu): off means no scan at all -
   *rescan* and *add a game* still work. The scan never walks a whole
   disk (launcher registries, `XboxGames`, folders named Games and the
@@ -471,6 +621,13 @@ window from the list is captured on its own, wherever it is and whatever
 covers it, so the player can go fullscreen over it. Nothing is injected
 into the source; the delay makes this for watching, not for playing.
 
+**DLSS 5 on any window** (experimental) lays a click-through copy over a
+window or a whole monitor, with the feeder route installed into the
+mirror's own folder, never into a game. It shares the graphics card with
+what it shows, so it is refused while a game is running - a game gets its
+own install instead. `Ctrl+Alt+Shift+M` closes it; on the command line,
+`--mirror "window title"` or `--mirror "screen 1"`.
+
 ## RTX Remix
 
 A Remix mod rebuilds an old DirectX 8/9 game with path tracing. Once one is
@@ -529,10 +686,22 @@ page in the window is where that lives:
 Installing it is part of a game's install: tick **VR headset (OpenXR layer)**
 in a 64-bit game's settings. The registration is per user, not per game.
 Games that only offer OpenVR/SteamVR are not reached by this layer.
+**headset mode (no proxy DLL)** (experimental) puts ReShade in through
+that layer alone, with no DLL beside the game's exe - the window on the
+monitor then gets no ReShade. The **vr** page also lists
+CheekyFoveatedDLSS's OpenXR layers when they are registered.
 
-Nobody here has a headset, so whether the feeder, the bridge and the DLSS 5
-add-on behave inside an OpenXR swapchain is unproven - the page says so, and
-a report from somebody with a headset is the only thing that can change it.
+In a headset the layer loads and ReShade sees the game's OpenXR swapchain
+(#90, Quest 3). The DLSS 5 pass of the ReShade routes does not run on that
+image: the feeder, the standalone add-on and GITC-Uplift have no OpenXR
+code, and in #90 the feed stopped after starting. The box puts ReShade into
+the headset image, not DLSS 5.
+
+The **foveated** route is the other way in: CheekyFoveatedDLSS runs its own
+NR pass and, according to its author, works in OpenXR, OpenVR and Oculus
+sessions. For OpenXR it needs its own installer (`CheekyOpenXRSetup.exe`
+from its release), which this tool does not run. A result shared from a
+headset goes into the shared results like any other.
 [The whole of it, in detail](docs/vr.md)
 
 ## When it does not work
@@ -561,10 +730,12 @@ A VR game that runs on OpenXR draws the headset's image through it; the
 desktop window is a mirror of it, and that is where a proxy DLL or the
 Vulkan layer puts ReShade. **VR headset (OpenXR layer)** in the game's
 settings (or `--vr`) registers ReShade's OpenXR layer as well, which
-hooks the image the headset shows. Games on OpenVR/SteamVR are not
-reached by it. It is global for the user, like the Vulkan layer, and the
-last VR uninstall removes it. It is unverified with a headset and offered
-as an experiment; a report of what happens, either way, is what it needs.
+hooks the image the headset shows. ReShade loads there; the DLSS 5 pass
+of the ReShade routes does not run on the headset image (#90), so the
+headset keeps the game's own picture. Games on OpenVR/SteamVR are not
+reached by it. The foveated route (CheekyFoveatedDLSS) runs its own NR pass
+in a headset; see [VR](#vr). It is global for the user, like the Vulkan layer, and the
+last VR uninstall removes it.
 </details>
 
 <details>
@@ -578,8 +749,7 @@ game and, on feeder installs that use it (32-bit games, the helper mode), for th
 already made there is left alone, and uninstall takes the setting back out
 while it still says High performance. Turning **use the NVIDIA card (Windows
 setting)** off in the game's settings, or `--no-gpu-pref`, skips it, and
-an install with it off takes back out a setting an earlier install made. Not verified
-on a laptop here.
+an install with it off takes back out a setting an earlier install made.
 </details>
 
 <details>
@@ -690,16 +860,23 @@ driver, this tool's version, whether it worked, the one-line verdict the
 diagnosis reached, and - where the session was measured - the work area it
 ran at, the milliseconds a frame spent on what grows with that area, and
 the frame rate. On OptiScaler that is the model's own cost; on the feeder
-it is the model and the feed together. No paths, no user name, nothing
-else. Where the logs cannot show whether DLSS 5 ran - a route that logs no
-frames - it asks you, and the result says the answer was yours. Those results
+it is the model and the feed together. It also carries the settings the
+game was installed with (passes, style, preset, motion vectors, work area,
+the dlssnr build, the OptiScaler build, frame generation on/off) and, after
+a benchmark, its two frame rates with the size and length it ran at. No
+paths, no user name, nothing else. Where the logs cannot show whether
+DLSS 5 ran - a route that logs no frames - your answer in the probe's tab
+is used, or it asks you, and the result says the answer was yours. Those results
 are added up into one file the tool reads before an install; once a game has
 five results, the next person with it is told which route worked most often,
 and whether the one they picked did worse. The issue is closed as soon as it
 is read - it is a record, not a bug report - and still counts.
 
 Every shared result, by game, card, driver and build:
-[the compatibility list](https://kizzuwatnaa.github.io/DLSS5-Autopilot/) (also in the tool's **help** menu).
+[the compatibility list](https://kizzuwatnaa.github.io/DLSS5-Autopilot/) (also in the tool's **help** menu),
+with [a page per game](https://kizzuwatnaa.github.io/DLSS5-Autopilot/games/).
+Logs from a game you did not set up with this tool, or from another PC:
+[the log doctor](https://kizzuwatnaa.github.io/DLSS5-Autopilot/doctor/) (also in the **help** menu).
 
 ## Command line
 
@@ -707,10 +884,10 @@ Every shared result, by game, card, driver and build:
 dlss5-autopilot.exe "D:\Games\Game"                 install
 dlss5-autopilot.exe "D:\Games\Game" --check         detect only, write nothing
 dlss5-autopilot.exe "D:\Games\Game" --remove        uninstall
-dlss5-autopilot.exe "D:\Games\Game" --route feeder  native, upstream, optiscaler, renodx, bridge, feeder, standalone, uplift, remix
+dlss5-autopilot.exe "D:\Games\Game" --route feeder  native, upstream, optiscaler, renodx, bridge, feeder, standalone, uplift, remix, amd, foveated
 dlss5-autopilot.exe "D:\Games\Game" --route remix --remix-swap   replace a Remix runtime that has no neural pass
 dlss5-autopilot.exe "D:\Games\Game" --dxvk          run the game on Vulkan through DXVK (--no-dxvk turns the automatic choice off)
-dlss5-autopilot.exe "D:\Games\Game" --vr            register ReShade's OpenXR layer as well (VR, OpenXR games; unverified with a headset)
+dlss5-autopilot.exe "D:\Games\Game" --vr            register ReShade's OpenXR layer as well (VR, OpenXR games; experimental)
 dlss5-autopilot.exe "D:\Games\Game" --no-gpu-pref   leave Windows' graphics setting alone (two-GPU machines)
 dlss5-autopilot.exe "D:\Games\Game" --route optiscaler --opti-build y4my4my4m   another OptiScaler build than Dagherbou's
 dlss5-autopilot.exe "D:\Games\Game" --route optiscaler --opti-build wilsjo2     ...the neural pass before the upscaler, 1-3 passes
@@ -720,6 +897,9 @@ dlss5-autopilot.exe "D:\Games\Game" --route optiscaler --opti-build jlrouzies   
 dlss5-autopilot.exe "D:\Games\Game" --route feeder --feed-helper                 DLSS in the feeder's helper process (64-bit games)
 dlss5-autopilot.exe "D:\Games\Game" --route optiscaler --own-fg "D:\Downloads\version.dll"   your dlssg_for_sm86 / DLSS Enabler files, D3D12 (after the first time its name: sm86, sm86-winmm, enabler...; experimental)
 dlss5-autopilot.exe --video ["D:\DLSS5 Player"]     set up the video player
+dlss5-autopilot.exe --clip "D:\Games\Game\game.exe" [--seconds 20]   record a before/after clip of the running game
+dlss5-autopilot.exe --mirror "window title" | "screen 1"           DLSS 5 over another window or a monitor (experimental; --remove takes it out)
+dlss5-autopilot-linux deck install <game> [--scale 20] [--interleave 2] [--fg on|off]   Steam Deck route (experimental)
 ```
 
 ## Is it safe
@@ -730,13 +910,19 @@ dlss5-autopilot.exe --video ["D:\DLSS5 Player"]     set up the video player
   `SHA256SUMS.txt` and attaches a signed provenance attestation.
   `certutil -hashfile dlss5-autopilot.exe SHA256` against the release page;
   `gh attestation verify dlss5-autopilot.exe --repo Kizzuwatnaa/DLSS5-Autopilot`.
-- **Or skip the exe**: plain Python, standard library and tkinter only, no
-  PyPI packages. `git clone` and `python dlss5_autopilot.py`.
+- **Or skip the exe.** The release's `dlss5-autopilot.exe` is the Rust
+  program in `rust/`, built with cargo from the committed `Cargo.lock`.
+  The Python source of the same version also runs as it is:
+  standard library and tkinter only, no PyPI packages (the share card alone
+  needs Pillow). `git clone` and `python dlss5_autopilot.py`.
 - It writes only into the game folders you install into or update DLSS in
   (plus, for Vulkan games, one per-user registry value it announces first
   and removes with the last Vulkan game; run as administrator it also
   registers a copy of that layer for all users, under Program Files, and
-  only the tool run as administrator takes that one off again), keeps its
+  only the tool run as administrator takes that one off again; when you
+  ask for them, screenshots, clips and share cards in
+  `Pictures\DLSS5-Autopilot` / `Videos\DLSS5-Autopilot`, a Steam shortcut
+  with a backup of the list, and a Sunshine or Apollo app entry), keeps its
   cache, its log, its
   settings, the scanned library, cover pictures, the dlss page's last read
   and `sightings.json` - the path of the executable that ran and the DLLs it
@@ -752,7 +938,9 @@ dlss5-autopilot.exe --video ["D:\DLSS5 Player"]     set up the video player
 - **Network access**, and nothing else: `reshade.me`,
   `raw.githubusercontent.com`, `api.github.com`, `github.com`,
   `objects.githubusercontent.com`, `codeload.github.com`. Download URLs and
-  version pins are in [`core/sources.py`](core/sources.py); the video
+  version pins are in [`core/sources.py`](core/sources.py)
+  ([`rust/crates/net/src/sources.rs`](rust/crates/net/src/sources.rs) in the
+  exe); the video
   player's, the update check's and the shared-results list's are in
   `core/video.py`, `core/update.py` and `core/community.py`. Covers for games
   outside Steam come from Epic's image servers (the https address Epic's own
@@ -797,8 +985,11 @@ that a build came out of that workflow before it signs it, so a signed
 
 ## Credits and licensing
 
-This tool is a downloader and configurator. It bundles nothing; each
-component stays under its own licence, fetched from its own publisher.
+This tool is a downloader and configurator. Each component stays under its
+own licence, fetched from its own publisher. Its own parts - the probe
+add-on, the highlight shader and the window mirror - are built from this
+repository; the Steam Deck NR runtime is TheAutomatic's DLSSNR-AMD,
+packaged with its LICENSE, NOTICE and CREDITS.
 
 | Component | Project | Licence |
 |---|---|---|
@@ -808,6 +999,12 @@ component stays under its own licence, fetched from its own publisher.
 | neural-upstream | [matiasLombo/neural-upstream](https://github.com/matiasLombo/neural-upstream) | MIT |
 | standalone-dlssnr | [kibblerz/DLSS5-Reshade-AIO](https://github.com/kibblerz/DLSS5-Reshade-AIO) | Apache-2.0 |
 | GITC-Uplift | [ghostinthecamera/GITC-Uplift](https://github.com/ghostinthecamera/GITC-Uplift) | MIT |
+| DLSSNR-AMD | [TheAutomatic/DLSSNR-AMD](https://github.com/TheAutomatic/DLSSNR-AMD) (downloaded from its releases, never mirrored) | PolyForm Noncommercial 1.0.0 |
+| Steam Deck NR runtime (Linux, deck route only) | TheAutomatic's [DLSSNR-AMD](https://github.com/TheAutomatic/DLSSNR-AMD), branch `dlssnr_rdna2_port_evaluation`: the RDNA 2 port by Haoz, based on work by [Matheus Ferreira de Souza](https://github.com/MatheusFerreiraS); DLSSNR-AMD builds on [mochizuki0323's DLSSNR-AMD](https://gitlab.com/mochizuki0323/DLSSNR-AMD) (MIT). Packaged with this project's patch (`deck-nr/`) as `dlss5-deck-nr-runtime-<version>.zip` | PolyForm Noncommercial 1.0.0 |
+| OptiScaler (Steam Deck route) | [optiscaler/OptiScaler](https://github.com/optiscaler/OptiScaler) 0.9.5 | GPL-3.0 |
+| lsfg-vk, decky-lsfg-vk (Steam Deck route; detected, never downloaded) | PancakeTAS' [lsfg-vk](https://github.com/PancakeTAS/lsfg-vk) · [xXJSONDeruloXx/decky-lsfg-vk](https://github.com/xXJSONDeruloXx/decky-lsfg-vk) | CC BY-NC-ND 4.0 · BSD-3-Clause |
+| CheekyFoveatedDLSS (the foveated route; also recognised in a game folder) | [ClarkCheekyKent/CheekyFoveatedDLSS](https://github.com/ClarkCheekyKent/CheekyFoveatedDLSS) (v0.7.0, downloaded from its releases and checked against its SHA-256, never mirrored; its `licenses/` folder is installed with it) | GPL-3.0 |
+| Parts compiled into the dlss5-probe add-on | ReShade add-on headers ([crosire/reshade](https://github.com/crosire/reshade)) · [Dear ImGui](https://github.com/ocornut/imgui) · [stb_image_write](https://github.com/nothings/stb) | BSD-3-Clause · MIT · public domain / MIT |
 | OptiScaler DLSS-NR fork | [Dagherbou/OptiScaler_DLSSNR](https://github.com/Dagherbou/OptiScaler_DLSSNR) | GPL-3.0 |
 | OptiScaler fork, multi-frame generation | [y4my4my4m/OptiScaler_DLSSNR_Multipass_MFG](https://github.com/y4my4my4m/OptiScaler_DLSSNR_Multipass_MFG) | GPL-3.0 |
 | OptiScaler fork, neural pass before the upscaler | [wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass](https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass) | GPL-3.0 |
@@ -819,8 +1016,9 @@ component stays under its own licence, fetched from its own publisher.
 | Remix runtime with DLSS 5 (swap option only) | [lunks/dxvk-remix-plus-dlssnr](https://github.com/lunks/dxvk-remix-plus-dlssnr) | see repository |
 | RTX40MFG-Unlock, Ultimate ASI Loader (multi-frame generation option only) | [dashdogy/RTX40MFG-Unlock](https://github.com/dashdogy/RTX40MFG-Unlock) · [ThirteenAG/Ultimate-ASI-Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) | MIT · MIT |
 | MPC-HC, yt-dlp, ffmpeg (video only) | their own releases | GPL / Unlicense / GPL |
+| Sunshine, Apollo, Moonlight (streaming to a Deck; detected, never downloaded) | [LizardByte/Sunshine](https://github.com/LizardByte/Sunshine) · [ClassicOldSong/Apollo](https://github.com/ClassicOldSong/Apollo) · [moonlight-stream](https://github.com/moonlight-stream/moonlight-qt) | GPL-3.0 · GPL-3.0 · GPL-3.0 |
 | video2dlssnr (rendering a video file, video only) | [DaniilSokolyuk/video2dlssnr](https://github.com/DaniilSokolyuk/video2dlssnr) | MIT |
-| RenoDX DLSS 5 add-ons (Krish, ShortFuse) | community mirror [RankFTW/rhi-repo](https://github.com/RankFTW/rhi-repo) | **proprietary, no public licence** |
+| RenoDX DLSS 5 add-ons (Krish, ShortFuse - [renodx](https://github.com/clshortfuse/renodx)) | community mirror [RankFTW/rhi-repo](https://github.com/RankFTW/rhi-repo) | **proprietary, no public licence** |
 | NVIDIA DLSS runtimes (super resolution, ray reconstruction, frame generation) | [NVIDIA/DLSS](https://github.com/NVIDIA/DLSS) | NVIDIA DLSS SDK licence |
 | NVIDIA NGX neural-rendering runtime | community mirror [RankFTW/rhi-repo](https://github.com/RankFTW/rhi-repo) | **proprietary, no public licence** |
 
@@ -846,6 +1044,7 @@ for the OpenGL findings.
 
 ```
 build.bat                      needs Python 3.10+ and pyinstaller; the release build is GitHub's
+cd rust && cargo build --release   the Rust program (dlss5-autopilot.exe); the release build is GitHub's
 python test_all.py             the whole suite
 python test_install.py         end-to-end install + uninstall in temp folders
 python test_clean_machine.py   empty cache, no local files
@@ -878,9 +1077,20 @@ core/reportui.py      the two questions a bug report needs answered
 core/components.py    are the installed parts still current?
 core/update.py / selfupdate.py    update check, verified swap-in
 core/video.py         MPC-HC, YouTube, offline processing, webcam
+core/probe.py         what the in-game probe saw   probe/   the probe add-on (C++)
+core/clip.py          the before/after clip        core/stream.py      Sunshine / Apollo app entries
+core/amdnr.py         the amd route (DLSSNR-AMD)
+core/benchmark.py     the 60 s on/off run          core/sharecard.py   the share card
+core/setcode.py       D5- settings codes           core/drivernote.py  after a driver change
+core/mirror.py        DLSS 5 on any window         mirror/  its helper (C++)
+core/i18n.py, lang/   the window's languages
+rust/                 the Rust program, crate by crate; crates/linux is the Linux command line
+deck-nr/              how the Steam Deck NR runtime package is built
+site/doctor/          the log doctor's page
 core/ui/              interface: shell (window, log drawer, dialogs), kit
                       (controls), library, game page and settings, video,
-                      remix, the tray icon, game art and colours
+                      remix, vr, deck and captures pages, the tray icon,
+                      game art and colours
 
 _tools/upstream_watch.py     what moved upstream, and what they say they fixed
 _tools/replay_report.py      a bug report's own logs, through the diagnosis

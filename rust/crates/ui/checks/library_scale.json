@@ -1,0 +1,115 @@
+{
+ "why": "350%: a usable search, whole header buttons, a whole row of cards across, the view menu scrolls under the wheel",
+ "fixture": "fixture_library.json",
+ "page": "library",
+ "scales": [
+  3.5
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "min_w": "search",
+    "kind": "Field",
+    "px": 150
+   },
+   "why": "the search box is at least px(150)"
+  },
+  {
+   "expect": {
+    "whole": "Button"
+   },
+   "why": "every button is whole"
+  },
+  {
+   "expect": {
+    "count_min": 1,
+    "kind": "Field",
+    "label": "search"
+   },
+   "why": "the search box is whole on screen"
+  },
+  {
+   "expect": {
+    "exists": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "the first card is drawn"
+  },
+  {
+   "expect": {
+    "exists": "Alan Wake 2",
+    "kind": "Item"
+   },
+   "why": "its neighbour shares the row"
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "sort: scan order",
+    "kind": "MenuRow"
+   },
+   "why": "the view menu opens with its first row"
+  },
+  {
+   "wheel": "sort: name",
+   "kind": "MenuRow",
+   "dy": 1
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "absent": "sort: scan order",
+    "kind": "MenuRow"
+   },
+   "why": "the wheel scrolls the menu"
+  },
+  {
+   "expect": {
+    "layers": 1
+   },
+   "why": "the menu stays open"
+  },
+  {
+   "expect": {
+    "count_min": 1,
+    "kind": "Field",
+    "label": "search"
+   },
+   "why": "the page did not scroll"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "Cyberpunk 2077",
+   "kind": "Item",
+   "at": [
+    0.5,
+    0.1
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "page": "game"
+   },
+   "why": "a click on the top of a card opens it"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

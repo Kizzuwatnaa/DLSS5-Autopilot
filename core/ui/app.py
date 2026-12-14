@@ -13,7 +13,8 @@ import tkinter as tk
 import webbrowser
 from pathlib import Path
 
-from .. import community, gpu, library, log, prefs, selfupdate, update
+from .. import community, gpu, i18n, library, log, prefs, selfupdate, update
+from ..i18n import t
 from . import theme as T
 from . import win
 from .ctl_dlss import DlssControl
@@ -27,6 +28,8 @@ from .libpage import LibraryPage
 from .remixpage import RemixPage
 from .vidpage import VideoPage
 from .vrpage import VrPage
+from .deckpage import DeckPage, on_deck
+from .capturespage import CapturesPage
 from .shell import TITLE, Shell
 
 REPO_URL = f"https://github.com/{update.REPO}"
@@ -75,6 +78,8 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
         self._dlss_init()
         self.shell = Shell(root)
         self.shell.on_help = self.help_items
+        self.shell.on_palette = self.palette_items
+        self.shell.on_language = self.choose_language
         self.shell.on_watch = self.toggle_watch
         self.shell.watching = (False, "watch off")
         root.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -87,6 +92,10 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
         self.shell.add(self.remix_page)
         self.vr_page = VrPage(self.shell, self)
         self.shell.add(self.vr_page)
+        self.deck_page = DeckPage(self.shell, self)
+        self.shell.add(self.deck_page)
+        self.captures_page = CapturesPage(self.shell, self)
+        self.shell.add(self.captures_page)
         self._open_start()
         # The person was told "start this tool once as administrator and it
         # takes it off": say that it did.
@@ -105,6 +114,75 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
         root.after(5000, self.dlss_background)
         # the window is up: the build before an update can go on the next start
         root.after(3000, self._settle_update)
+        # what a new NVIDIA driver did to the installed routes, once the
+        # library has its games (the saved one at once, a scan when it ends)
+        self._drivernote_tries = 0
+        root.after(1500, self._driver_note_tick)
+        # 3.0's new parts, named once, after the page has drawn
+        root.after(1200, self._whats_new_start)
+
+    # ------------------------------------------------------------ what's new
+    def _whats_new_start(self, upgraded: bool | None = None) -> None:
+        """The card shows once per palette.WHATS_NEW, to someone who used an
+        earlier version (a remembered window says so). A first start only
+        marks it seen: there is nothing new to someone for whom all of it is.
+
+        `upgraded` is read once, on the first call: a retry while a question
+        is up must not read the window this session has saved since, or a
+        first start turns into an "upgrade" (the Rust twin keeps it too)."""
+        from .palette import WHATS_NEW
+        try:
+            if prefs.get("whats_new") == WHATS_NEW:
+                return
+            if upgraded is None:
+                upgraded = prefs.get("window") is not None
+            if upgraded and self.shell.dialog is not None:
+                # a question is up: the card waits for it, and is not marked
+                # seen before anybody saw it
+                self.root.after(1000, lambda: self._whats_new_start(upgraded))
+                return
+            prefs.set_("whats_new", WHATS_NEW)
+        except Exception:
+            log.exception("the What's new card")
+            return
+        if upgraded:
+            self.shell.show_whats_new()
+
+    # ------------------------------------------------------------ driver note
+    DRIVERNOTE_WAIT = 240            # ticks of 500 ms a running scan is waited for
+
+    def _driver_note_tick(self) -> None:
+        """Once per start: wait out a running scan (the names of the games
+        come from the library), then ask drivernote off the Tk thread."""
+        if getattr(self, "scanning", False) and self._drivernote_tries < self.DRIVERNOTE_WAIT:
+            self._drivernote_tries += 1
+            self.root.after(500, self._driver_note_tick)
+            return
+        games = list(getattr(self, "all_games", []) or [])
+
+        def work():
+            from .. import drivernote
+            try:
+                notes = drivernote.check_driver_change(games)
+            except Exception:
+                log.exception("the driver-change notice")
+                notes = []
+            self.q.put(("drivernote", notes))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_drivernote(self, notes) -> None:
+        """The lines stay English (counts, route ids); the frame is translated.
+        They go to the log as well, where they outlive the toast."""
+        notes = [n for n in (notes or []) if isinstance(n, str) and n]
+        if not notes:
+            return
+        for line in notes:
+            self.write(line, "warn")
+        title = t("drivernote.title")
+        self.shell.toast(title, t("drivernote.text"),
+                         actions=[(t("btn.show_it"), lambda: self.root.after(1, lambda: self.shell.info(title, "\n\n".join(notes))), True)],
+                         # deferred: a modal opened inside the press never shows
+                         timeout=30000)
 
     def _settle_update(self) -> None:
         def work():
@@ -124,7 +202,13 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
                 opened = True
         except Exception:
             log.exception("opening on the saved library")
-        self.shell.show("library", remember=False)
+        # on a Steam Deck the deck page is what the window is for
+        deck = False
+        try:
+            deck = on_deck() and "deck" not in self.shell.rail_hidden()
+        except Exception:
+            log.exception("reading whether this is a Steam Deck")
+        self.shell.show("deck" if deck else "library", remember=False)
         if not opened and at_start and library.FILE.is_file():
             self.scan()
 
@@ -189,6 +273,18 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
     def _on_vrfound(self, payload) -> None:
         self.vr_page.got_found(payload)
 
+    def _on_deckread(self, payload) -> None:
+        self.deck_page.got(payload)
+
+    def _on_deckchange(self, payload) -> None:
+        self.deck_page.changed(payload)
+
+    def _on_capread(self, payload) -> None:
+        self.captures_page.got(payload)
+
+    def _on_capthumb(self, payload) -> None:
+        self.captures_page.got_thumb(payload)
+
     def _on_remixed(self, payload) -> None:
         self.remix_page.done(payload)
 
@@ -206,31 +302,127 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
             self.shell.error("the player", f"could not start the player:\n{e}")
 
     # ------------------------------------------------------------ help / watch
+    # The help menu's rows, by id - the Rust twin's HELP_ROWS, in this order.
+    HELP_ROWS = ("how", "compat", "doctor", "report", "suggest", "log", "keys", "palette", "whatsnew",
+                 "lang")
+
+    def help_rows(self) -> list:
+        """(id, label, command, key hint) for each help row that does something."""
+        return [
+            ("how", t("help.how_it_works"), lambda: webbrowser.open(f"{REPO_URL}#which-route-a-game-gets"), ""),
+            ("compat", t("help.compat_list"), lambda: webbrowser.open(community.PAGE_URL), ""),
+            # the log doctor reads a pasted log in the browser: next to the list it feeds
+            ("doctor", t("help.doctor"), lambda: webbrowser.open(community.PAGE_URL + "doctor/"), ""),
+            ("report", t("help.report_bug"), lambda: self.report_bug("bug"), ""),
+            ("suggest", t("help.suggest"), self.suggest, ""),
+            ("log", t("help.open_log"), self.shell.open_log_file, ""),
+            ("keys", t("help.shortcuts"), self.shortcuts, ""),
+            ("palette", t("help.palette"), self.shell.open_palette, "ctrl+k"),
+            ("whatsnew", t("help.whats_new"), self.shell.show_whats_new, ""),
+            ("lang", self.language_row(), self.choose_language, ""),
+        ]
+
     def help_items(self) -> list:
         try:
             name, sm = gpu.detect()
-            card = f"{name}  \u00b7  driver {gpu.driver_version() or '?'}"
+            card = t("help.card", card=name, driver=gpu.driver_version() or "?")
         except Exception:
-            card = "graphics card not read"
-        return [
-            ("how it works", lambda: webbrowser.open(f"{REPO_URL}#which-route-a-game-gets")),
-            ("compatibility list", lambda: webbrowser.open(community.PAGE_URL)),
-            ("report a bug", lambda: self.report_bug("bug")),
-            ("suggest a feature", self.suggest),
-            ("open the log file", self.shell.open_log_file),
-            ("keyboard shortcuts", self.shortcuts),
+            card = t("help.card_unread")
+        from .kit import Kit
+        return [(Kit.keyed(label, key), cmd) for _id, label, cmd, key in self.help_rows()] + [
             None,
             (f"v{update.VERSION}  \u00b7  {card}", lambda: None, False),
         ]
 
+    # ------------------------------------------------------------ Ctrl+K
+    PAGE_ROWS = (("library", "game", "nav.games", "ctrl+h"), ("dlss", "chip", "nav.dlss", ""),
+                 ("video", "video", "nav.video", ""), ("remix", "remix", "nav.remix", ""),
+                 ("vr", "headset", "nav.vr", ""), ("deck", "deck", "nav.deck", ""),
+                 ("captures", "camera", "nav.captures", ""))
+
+    def palette_items(self) -> list:
+        """The palette's rows: what the game on screen can do, the pages, the
+        games by name (once something is typed), then help."""
+        from .palette import Item, game_rows
+        sh = self.shell
+        out = []
+        g = self.game if sh.page is not None and sh.page.name == "game" else None
+        if g is not None:
+            out += game_rows(self, g)
+        hidden = sh.rail_hidden()
+        for page, glyph, key, hint in self.PAGE_ROWS:
+            if page in hidden or page not in sh.pages:
+                continue
+            go = sh.home if page == "library" else (lambda page=page: sh.show(page))
+            out.append(Item(glyph, t(key), hint or t("palette.page"), go))
+        for game in list(getattr(self, "all_games", []) or []):
+            out.append(Item("game", str(game.name), t("palette.game"),
+                            lambda game=game: self.open_game(game), True))
+        for rid, label, cmd, _key in self.help_rows():
+            if rid != "palette":
+                out.append(Item("help", label, t("nav.help"), cmd))
+        return out
+
+    # the key names stay as printed on the keyboard; what they do is translated
+    SHORTCUT_KEYS = (("arrows", "keys.arrows"), ("enter", "keys.enter"), ("esc", "keys.esc"),
+                     ("backspace", "keys.backspace"), ("ctrl+f", "keys.ctrl_f"),
+                     ("shift+f10", "keys.shift_f10"), ("ctrl+h", "keys.ctrl_h"), ("ctrl+k", "keys.ctrl_k"))
+
+    @classmethod
+    def shortcut_text(cls) -> str:
+        return "\n".join(f"{k:<12}{t(key)}" for k, key in cls.SHORTCUT_KEYS)
+
     def shortcuts(self) -> None:
-        self.shell.info("keyboard", "arrows      move through the games\n"
-                                    "enter       open the game\n"
-                                    "esc         close what is open, then go back\n"
-                                    "backspace   go back\n"
-                                    "ctrl+f      search (or just start typing)\n"
-                                    "shift+f10   a game's menu (or the menu key)\n"
-                                    "ctrl+h      games")
+        self.shell.info(t("keys.title"), App.shortcut_text())
+
+    # ------------------------------------------------------------ language
+    @staticmethod
+    def language_row() -> str:
+        """The help menu's language row: the setting's name, then the
+        language picked in its own name ("auto ..." when following Windows)."""
+        names = dict(i18n.choices())
+        s = i18n.setting()
+        return f"{t('set.language')}: {names.get(s, s)}"
+
+    def choose_language(self) -> None:
+        """auto first, then each language in its own name; the one picked
+        carries a dot. A pick switches the window at once."""
+        self.shell.kit.close_all()
+        s = i18n.setting()
+        items = [(("\u2022 " if code == s else "  ") + label, lambda code=code: self.set_language(code))
+                 for code, label in i18n.choices()]
+        self.shell.rail_menu(items, "nav_help", T.px(300), max_rows=len(items))
+
+    def set_language(self, code: str) -> None:
+        """Store the pick ("auto" = follow Windows) and redraw every word
+        on screen. What cannot redraw - the tray icon's tooltip, set when
+        the icon was made - says so with a toast."""
+        before = i18n.current()
+        now = i18n.set_lang(code)
+        log.write(f"window language: {code} ({now})")
+        if now == before:
+            return
+        App.relabel(self)
+        if getattr(self, "tray", None) is not None:
+            self.shell.toast(t("set.language"), t("set.language.restart"))
+
+    def relabel(self) -> None:
+        """Every piece that holds words drawn earlier, drawn again."""
+        sh = self.shell
+        for page in sh.pages.values():
+            forget = getattr(page, "forget_cache", None)
+            if callable(forget):
+                try:
+                    forget()
+                except Exception:
+                    log.exception("relabel: " + str(getattr(page, "name", page)))
+        sh.draw_rail()
+        try:
+            sh._draw_log_head()
+        except Exception:
+            pass
+        sh.draw_bottom()
+        sh.redraw()
 
     def report_bug(self, kind: str = "bug") -> None:
         """A pre-filled issue with the machine details in it. Nothing is sent:
@@ -305,18 +497,18 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
         from .. import reportout
 
         def copy() -> None:
-            self.shell.status("the report is on your clipboard" if App._to_clipboard(self, body)
-                              else "the clipboard did not take the report - use 'save zip'")
+            self.shell.status(t("status.report_clipboard") if App._to_clipboard(self, body)
+                              else t("status.report_no_clipboard"))
 
         def zipit() -> None:
             p = reportout.save_zip(body, install_dir, name)
             if p is None:
-                self.shell.status("the zip could not be written - 'copy report' still works")
+                self.shell.status(t("status.zip_failed"))
                 return
-            App._report_banner(self, f"saved {p.name} - attach it to the issue", body, install_dir, name,
-                               extra=[("show it", lambda: App._show_file(p), True)])
+            App._report_banner(self, t("status.zip_saved", file=p.name), body, install_dir, name,
+                               extra=[(t("btn.show_it"), lambda: App._show_file(p), True)])
 
-        actions = list(extra) + [("copy report", copy, False), ("save zip", zipit, False)]
+        actions = list(extra) + [(t("btn.copy_report"), copy, False), (t("btn.save_zip"), zipit, False)]
         self.shell.banner("report", text, actions=actions, colour=T.AMBER)
 
     @staticmethod
@@ -395,8 +587,8 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
         if self._crash_shown:
             return
         self._crash_shown = True
-        self.shell.banner("crash", "something went wrong - the details are in the log file",
-                          actions=[("report it", lambda: self.report_bug("crash"), True)],
+        self.shell.banner("crash", t("crash.banner"),
+                          actions=[(t("btn.report_it"), lambda: self.report_bug("crash"), True)],
                           colour=T.WARN)
 
     # ------------------------------------------------------------ update
@@ -421,15 +613,15 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
         latest, url = payload
         self.update_url = url
         downloading = selfupdate.running_exe() and prefs.get("auto_update", True)
-        self.shell.banner("update", f"version {latest} is out (you are on {update.VERSION})"
-                          + (" - downloading..." if downloading else ""),
-                          actions=[("update now", self.do_update, True)])
+        self.shell.banner("update", t("banner.update_out", latest=latest, current=update.VERSION)
+                          + (t("banner.downloading_tail") if downloading else ""),
+                          actions=[(t("btn.update_now"), self.do_update, True)])
 
     def _on_update_ready(self, payload) -> None:
         latest, exe = payload
         self.update_ready = exe
-        self.shell.banner("update", f"version {latest} downloaded and verified",
-                          actions=[("restart into it", self.do_update, True)])
+        self.shell.banner("update", t("banner.update_ready", latest=latest),
+                          actions=[(t("btn.restart_into"), self.do_update, True)])
 
     def do_update(self) -> None:
         if self.busy:
@@ -437,21 +629,18 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
         if self.update_ready is not None and not Path(self.update_ready).is_file():
             self.update_ready = None
         if self.update_ready is not None:
-            self.shell.banner("update", "restarting into the new build...")
+            self.shell.banner("update", t("busy.restarting"))
             self.root.update()
             self._restart_into(self.update_ready)
             return
         if selfupdate.running_exe() is None:
             webbrowser.open(self.update_url or update.RELEASES_PAGE)
             return
-        if not self.shell.ask("update and restart?",
-                              "The new version is downloaded and the tool restarts into it. "
-                              "The current build is kept beside it as .old.exe for the new one's first run, so you "
-                              "can go back; it is removed when the new version starts a second time.",
-                              "update", "not now"):
+        if not self.shell.ask(t("ask.update_restart.title"), t("ask.update_restart.body"),
+                              t("btn.update"), t("btn.not_now")):
             return
         self.busy = True
-        self.shell.banner("update", "downloading the update...")
+        self.shell.banner("update", t("busy.downloading_update"))
 
         def work():
             try:
@@ -463,7 +652,7 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
         threading.Thread(target=work, daemon=True).start()
 
     def _on_swap(self, exe) -> None:
-        self.shell.banner("update", "restarting into the new build...")
+        self.shell.banner("update", t("busy.restarting"))
         self.root.update()
         self._restart_into(exe)
 
@@ -481,14 +670,14 @@ class App(LibraryControl, GameControl, VideoControl, WatchControl, DlssControl):
             self.busy = False
             self.update_ready = None
             self.shell.busy("")
-            self.shell.banner("update", f"update failed: {e}",
-                              actions=[("try again", self.do_update, True)], colour=T.WARN)
+            self.shell.banner("update", t("status.update_failed", error=e),
+                              actions=[(t("btn.try_again"), self.do_update, True)], colour=T.WARN)
 
     def _on_updfail(self, text: str) -> None:
         self.busy = False
         self.shell.busy("")
-        self.shell.banner("update", f"update failed: {text}",
-                          actions=[("try again", self.do_update, True)], colour=T.WARN)
+        self.shell.banner("update", t("status.update_failed", error=text),
+                          actions=[(t("btn.try_again"), self.do_update, True)], colour=T.WARN)
 
 
 MUTEX_NAME = "Local\\DLSS5AutopilotWindow"

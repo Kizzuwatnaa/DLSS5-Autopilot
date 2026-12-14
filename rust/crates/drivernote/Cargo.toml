@@ -1,0 +1,22 @@
+[package]
+name = "dlss5-drivernote"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "dlss5_drivernote"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-dlss.workspace = true
+dlss5-games.workspace = true
+dlss5-gpu.workspace = true
+dlss5-installer.workspace = true
+dlss5-net.workspace = true
+dlss5-prefs.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-drivernote"
+path = "src/bin/probe-drivernote.rs"

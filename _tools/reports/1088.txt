@@ -1,0 +1,44 @@
+**Did the game start?** it never started
+
+**What happened**
+i have a gtx 4090 and 310.9.16 absolutely will run on the card. But when I chose it i get: "Build 310.9.16 will not run on your card"
+
+yes it will. I use it all the time. I'll copy it over the install after I'm done anyway.
+
+---
+- version: 2.1.1
+- gpu: NVIDIA GeForce RTX 4090 (sm_89), driver 621.47
+- game: Red Dead Redemption
+- exe: RDR.exe
+- arch/api: 64-bit / DX12 (no graphics DLL imported statically, but ships a D3D12 Agility SDK or DLSS Frame Generation/Ray Reconstruction - the real renderer is D3D12)
+- route: optiscaler
+
+**Files in the folder**
+- dxgi.dll: MISSING
+- nvngx_dlssnr.dll: MISSING
+- optiscaler build: Dagherbou
+
+**ReShade.log**
+```
+(none)
+```
+
+**dlss5-feed.log**
+```
+(none)
+```
+
+**OptiScaler.log**
+```
+(none)
+```
+
+**Last error**
+```
+Traceback (most recent call last):
+  File "core\installer.py", line 3710, in install
+core.installer.InstallError: Build 310.9.16-nvidia will not run on your card.
+
+THIS BUILD WILL NOT RUN ON YOUR CARD. It contains no code for RTX 40 (Ada Lovelace). File supports: RTX 50 (Blackwell)
+
+```

@@ -14,3 +14,6 @@
 *.ico binary
 *.png binary
 *.svg text
+
+# deck-nr/build.sh runs on Linux and its patch is applied to an LF checkout of upstream: LF whatever git is configured to do
+deck-nr/** text eol=lf

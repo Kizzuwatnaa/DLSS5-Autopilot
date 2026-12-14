@@ -35,7 +35,8 @@ import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import anticheat, child, community, installer, log, pe, watch, wincrash
+from . import anticheat, child, community, installer, log, pe, prefs, watch, wincrash
+from . import probe as inprobe
 
 # Three, and the first one is the route the tool recommended. A fourth try
 # has never rescued a game in the corpus, and every attempt costs a download,
@@ -45,6 +46,23 @@ MAX_ATTEMPTS = 3
 # How long to wait for the game to appear before giving up on this pass.
 # A cold start off a hard disk with a launcher in front of it is slow.
 START_SECONDS = 300.0
+
+# After the module list says ours is in, how long the in-game probe is
+# given to say whether ReShade drew anything (it writes its heartbeat once
+# a second from the first present). "Loaded" is not "drawing": a proxy can
+# sit in the process while ReShade never presents a frame (#252's class).
+PROBE_SECONDS = 20.0
+# The probe's states that mean this route did not reach the picture.
+NOT_DRAWING = ("no-frames", "frames-no-feed")
+# The add-on writes its heartbeat the moment it loads, with presents 0, and
+# the feeder's effects do not run while ReShade is still compiling them. A
+# launcher, a splash screen, Denuvo or a first-launch compile all outlast
+# PROBE_SECONDS, so a "not drawing" at the end of the window is pending, not
+# missing. It decides only on evidence the game got there and still did not
+# draw: "no-frames" from the game's own shutdown heartbeat (its pid), and
+# "frames-no-feed" once the effects were loaded (techniques_total) and this
+# many more frames went by with no feed.
+DECISIVE_PRESENTS = 120
 
 # And how long to wait for it to close again before the next route. The
 # installer cannot replace a DLL the running game has mapped in, so this
@@ -64,16 +82,22 @@ class Attempt:
     note: str = ""             # advice about the launch, never a reason
     why: str = ""              # why this attempt could not answer
     no_record: bool = False    # installed, but nothing could record it
+    # The in-game probe's word on this launch (probe.state): "drawing", one
+    # of NOT_DRAWING, or "" when it said nothing (no probe on this route,
+    # probe off, an older add-on).
+    drawing: str = ""
 
     @property
     def loaded(self) -> bool:
-        """Our files in the process, and none of them shadowed.
+        """Our files in the process, none of them shadowed, and - where the
+        probe could say - frames drawn through them.
 
         A name loaded from somewhere else while ours sits beside the game is
         the exact fault this pass exists to find - ours being in the process
-        as well does not undo it, so it is not "it worked".
+        as well does not undo it, so it is not "it worked". Neither is a
+        process that holds our files and never draws a frame through them.
         """
-        return bool(self.ours) and not self.elsewhere
+        return bool(self.ours) and not self.elsewhere and self.drawing not in NOT_DRAWING
 
 
 @dataclass
@@ -96,7 +120,8 @@ class Outcome:
 
 
 def plan(first: str, offer: list[str], data: dict | None = None,
-         game=None, limit: int = MAX_ATTEMPTS, klass: str = "") -> list[str]:
+         game=None, limit: int = MAX_ATTEMPTS, klass: str = "",
+         driver: str = "") -> list[str]:
     """The routes to try, in order, starting with the recommended one.
 
     Only routes this game is actually offered: naming one that is not in the
@@ -104,6 +129,11 @@ def plan(first: str, offer: list[str], data: dict | None = None,
     people's results say goes second, so a route that rescued this game
     elsewhere is tried before the rest of the list.
     """
+    # The amd route is offered on a Radeon only, where none of the NVIDIA
+    # routes can run: it is the whole plan, whatever else a list holds.
+    from .dlss import AMD
+    if AMD in (offer or []):
+        return [AMD]
     out = [first] if first and first in (offer or [first]) else []
     # A route offered but never recommended (GITC-Uplift) is tried only when
     # it is the person's own choice: an untried route is not picked for them.
@@ -113,14 +143,14 @@ def plan(first: str, offer: list[str], data: dict | None = None,
         try:
             # every remaining route in the order the shared results put them
             # in, not just one promoted by matching a sentence
-            rest = [n for n, _why in community.rank_routes(data, game, rest, klass)]
+            rest = [n for n, _why in community.rank_routes(data, game, rest, klass, driver)]
         except Exception:
             pass
     return (out + rest)[:max(1, limit)]
 
 
 def plan_reasons(offer: list[str], data: dict | None, game=None,
-                 klass: str = "") -> list[tuple[str, str]]:
+                 klass: str = "", driver: str = "") -> list[tuple[str, str]]:
     """(route, why it is in that place) for a plan, for the log to print.
 
     A pass that reorders itself has to say what reordered it, or the person
@@ -129,7 +159,7 @@ def plan_reasons(offer: list[str], data: dict | None, game=None,
     if data is None or game is None:
         return [(n, "") for n in offer]
     try:
-        said = dict(community.rank_routes(data, game, offer, klass))
+        said = dict(community.rank_routes(data, game, offer, klass, driver))
     except Exception:
         said = {}
     return [(n, said.get(n, "")) for n in offer]
@@ -256,14 +286,66 @@ def may_start(game, check_running: bool = False) -> tuple[bool, str]:
     return True, ""
 
 
+def split_args(text: str) -> list[str]:
+    """A command line's arguments the way a Windows program reads them
+    (CommandLineToArgvW): blanks separate, double quotes group, 2n
+    backslashes before a quote are n and the quote counts, 2n+1 are n and a
+    literal quote; any other backslash is itself."""
+    out: list[str] = []
+    cur: list[str] = []
+    have = quoted = False
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            j = i
+            while j < n and text[j] == "\\":
+                j += 1
+            if j < n and text[j] == '"':
+                cur.append("\\" * ((j - i) // 2))
+                if (j - i) % 2:
+                    cur.append('"')
+                    i = j + 1
+                else:
+                    i = j
+                have = True
+                continue
+            cur.append(text[i:j])
+            have = True
+            i = j
+            continue
+        if c == '"':
+            quoted = not quoted
+            have = True
+        elif c in " \t" and not quoted:
+            if have:
+                out.append("".join(cur))
+                cur, have = [], False
+        else:
+            cur.append(c)
+            have = True
+        i += 1
+    if have:
+        out.append("".join(cur))
+    return out
+
+
 def start(game) -> tuple[bool, str]:
-    """Start the game. (started, what to say about it.)"""
+    """Start the game. (started, what to say about it.)
+
+    With the arguments set for this game (prefs.launch_args, request #15),
+    so a game that needs -dx12 or a profile switch starts the way it is
+    played."""
     ok, why = may_start(game, check_running=True)
     if not ok:
         return False, why
     exe = Path(game.exe)
     try:
-        child.popen([str(exe)], cwd=str(exe.parent),
+        args = split_args(prefs.launch_args(game.install_dir))
+    except Exception:
+        args = []
+    try:
+        child.popen([str(exe)] + args, cwd=str(exe.parent),
                          close_fds=True)
         return True, why
     except Exception as e:                      # a store stub, a permission
@@ -282,7 +364,7 @@ class Hooks:
 
     def __init__(self, install=None, wait=None, start=None, log=None,
                  stop=None, seconds: float = START_SECONDS, closed=None,
-                 options=None):
+                 options=None, probe=None, probe_seconds: float = PROBE_SECONDS):
         self.install = install or installer.install
         # Route by route, because half of Options is route-specific: the
         # OptiScaler dials, frame generation, the Remix runtime swap. Taking
@@ -298,6 +380,10 @@ class Hooks:
         self.seconds = seconds
         self.closed = closed or (lambda folder, exe, hooks: wait_closed(
             folder, exe, hooks))
+        # The probe's heartbeat for a launch that started at or after
+        # `since` (probe.read), or None.
+        self.probe = probe or (lambda folder, since: inprobe.read(folder, since))
+        self.probe_seconds = probe_seconds
 
 
 def _files(root: Path) -> tuple[list[str], str]:
@@ -333,6 +419,7 @@ def attempt(game, opt, route: str, hooks: Hooks) -> Attempt:
     root = Path(game.install_dir)
     ours, exe = _files(root)
 
+    since = time.time()
     started, note = hooks.start(game)
     a.note = note                        # advice about the launch, not a reason
     if started:
@@ -367,7 +454,80 @@ def attempt(game, opt, route: str, hooks: Hooks) -> Attempt:
         watch.remember(root, seen[0])
     except Exception:
         log.exception("recording what the game had loaded")
+    if a.ours and not a.elsewhere:
+        a.drawing = _drawing(root, route, ours, since, hooks,
+                             getattr(getattr(s, "proc", None), "pid", None))
     return a
+
+
+def _drawing(root: Path, route: str, ours: list, since: float, hooks: Hooks,
+             pid: int | None = None) -> str:
+    """What the in-game probe says about this launch: "drawing", one of
+    NOT_DRAWING, or "" when it says nothing.
+
+    Asked only where this install put the probe add-on in; polled for
+    hooks.probe_seconds. Only "drawing" or the game's own shutdown ends the
+    wait early, and a "not drawing" counts only when it is decisive (see
+    DECISIVE_PRESENTS): a game still loading is unknown, not failed."""
+    names = {os.path.basename(str(f).replace("\\", "/")).lower() for f in ours}
+    if not names & {inprobe.ADDON64, inprobe.ADDON32}:
+        return ""
+    end = time.monotonic() + max(0.0, hooks.probe_seconds)
+    st, presents, loaded_at, own_end = "", 0, None, False
+    while True:
+        try:
+            d = hooks.probe(root, since)
+        except Exception:
+            d = None
+        d = d if isinstance(d, dict) and d else None
+        st = inprobe.state(d, route) if d else ""
+        if st == "drawing":
+            hooks.log(f"  {route}: the in-game probe sees frames drawn through it", "ok")
+            return st
+        presents = _count(d.get("presents")) if d else 0
+        if st == "frames-no-feed" and _count(d.get("techniques_total")) > 0:
+            loaded_at = presents if loaded_at is None else loaded_at
+        else:
+            loaded_at = None
+        own_end = (d is not None and d.get("reason") == "shutdown"
+                   and pid is not None and type(d.get("pid")) is int
+                   and d.get("pid") == pid)
+        if own_end or time.monotonic() >= end or hooks.stop():
+            break
+        time.sleep(1.0)
+    if st == "no-frames" and own_end:
+        return st
+    if st == "frames-no-feed" and loaded_at is not None \
+            and presents - loaded_at >= DECISIVE_PRESENTS:
+        return st
+    if st in NOT_DRAWING:
+        hooks.log(f"  {route}: the game has not drawn through ReShade yet (still "
+                  f"loading?) - not counted as a failure", "")
+    return ""
+
+
+def _count(v) -> int:
+    """A heartbeat count, 0 for anything that is not one (the fake hooks
+    hand in what they like; probe.read already whitelists the real file)."""
+    return v if type(v) is int and 0 <= v < 2 ** 63 else 0
+
+
+def probe_verdict(game) -> tuple[bool, str] | None:
+    """The person's own answer in the probe's overlay tab ("works" / "does
+    not work") for a launch after the current install, or None.
+
+    A "works" here is one of the answers that records the versions that
+    worked (installer.remember_working), the same as "did it work?" yes.
+    The watcher calls this when the game closes."""
+    root = Path(game.install_dir)
+    try:
+        since = (root / installer.MANIFEST).stat().st_mtime
+    except OSError:
+        return None
+    ans = inprobe.user_answer(inprobe.read(root, since))
+    if ans and ans[0]:
+        installer.remember_working(root, "probe")
+    return ans
 
 
 def _exe_name(game, root: Path) -> str:
@@ -422,6 +582,11 @@ def run(game, opt, routes: list[str], hooks: Hooks | None = None) -> Outcome:
         if a.loaded:
             out.ok, out.route = True, route
             hooks.log(f"  {route}: {_names(a.ours)} loaded in the game", "ok")
+            if a.drawing == "drawing":
+                # Frames drawn through this install: the versions that did
+                # it are worth going back to, the same as a "works" answer.
+                # Loaded alone is not that (#252's class).
+                installer.remember_working(game.install_dir, "autopilot")
             out.stopped = "loaded"
             break
         if a.no_record:
@@ -458,6 +623,9 @@ def run(game, opt, routes: list[str], hooks: Hooks | None = None) -> Outcome:
         if a.elsewhere:
             hooks.log(f"  {route}: the game loaded {a.elsewhere[0]} from "
                       f"somewhere else, not ours", "warn")
+        elif a.ours and a.drawing in NOT_DRAWING:
+            hooks.log(f"  {route}: {_names(a.ours)} loaded, but "
+                      f"{_NOT_DRAWN[a.drawing]}", "warn")
         else:
             hooks.log(f"  {route}: the game ran and loaded none of our files",
                       "warn")
@@ -502,12 +670,18 @@ def _names(paths: list[str]) -> str:
 _LOADED, _EXHAUSTED = "loaded", "every route tried"
 
 
+_NOT_DRAWN = {"no-frames": "the in-game probe saw no frame drawn through ReShade",
+              "frames-no-feed": "the in-game probe saw frames, and the DLSS 5 feed never ran"}
+
+
 def summary(out: Outcome) -> str:
     """One line for the window, and for the person who has to decide."""
     if out.ok:
         last = out.attempts[-1]
+        drawn = (" and the in-game probe sees frames drawn through it"
+                 if last.drawing == "drawing" else "")
         return (f"The {out.route} install is loaded in the game "
-                f"({_names(last.ours)}). Play for a few minutes, then press "
+                f"({_names(last.ours)}){drawn}. Play for a few minutes, then press "
                 f"'did it work?'.")
     if not out.attempts:
         return "Nothing was tried."
@@ -537,8 +711,404 @@ def summary(out: Outcome) -> str:
     if last.elsewhere:
         what = (f"the game loaded {_names(last.elsewhere)} from another "
                 f"folder, so the copy beside it is never reached")
+    elif last.ours and last.drawing in NOT_DRAWING:
+        what = f"ours loaded, but {_NOT_DRAWN[last.drawing]}"
     else:
         what = "nothing of ours ended up running in the game"
     return (f"Tried {', '.join(out.tried)} - {what}. Use "
             f"'report a bug' in the help menu: what the game had loaded is recorded and "
             f"goes into the report.{where}")
+
+
+# --- launch arguments outside this tool (request #15) ------------------------
+# Steam rewrites its shortcut list from memory when it exits, so an edit made
+# while it runs is lost (or, worse, half kept): the list is written only when
+# Steam is closed, and otherwise the person gets the steps.
+STEAM_RUNNING = ("Steam is running, and it writes its shortcut list back when it "
+                 "closes, so nothing was changed. In Steam: right-click {name} in the "
+                 "Library > Properties > Launch options, and enter: {args}")
+STEAM_UNREADABLE = ("{file} is not a Steam shortcut list this tool can read - "
+                    "nothing was changed.")
+SHORTCUTS_BACKUP = ".dlss5-autopilot-backup"
+VDF_MAX = 4 * 1024 * 1024
+VDF_DEPTH = 32
+
+# A game Steam itself owns keeps its launch options in the account's
+# localconfig.vdf (UserLocalConfigStore > Software > Valve > Steam > apps >
+# <appid> > LaunchOptions), not in the shortcut list: adding it there made a
+# second, non-Steam copy of the game. That file is text Steam also writes, so
+# it is changed in place - one value replaced or one line added, every other
+# byte kept - and only in a shape this reader knows; anything else is left
+# alone and the person gets the steps.
+LOCALCONFIG = "localconfig.vdf"
+LOCALCONFIG_MAX = 64 * 1024 * 1024
+STEAM_RUNNING_OWN = ("Steam is running, and it writes its settings back when it "
+                     "closes, so nothing was changed. In Steam: right-click {name} in the "
+                     "Library > Properties > Launch options, and enter: {args}")
+STEAM_CONFIG_UNREADABLE = ("{file} is not a Steam settings file this tool can read - "
+                           "nothing was changed. In Steam: right-click {name} in the "
+                           "Library > Properties > Launch options, and enter: {args}")
+STEAM_NO_APP = ("This Steam account has no settings for {name} yet, so nothing was "
+                "changed. In Steam: right-click {name} in the Library > Properties > "
+                "Launch options, and enter: {args}")
+STEAM_NO_ARGS = ("No launch arguments are set for {name} here, so its launch options "
+                 "in Steam were left as they are.")
+_KV_PATH = ("userlocalconfigstore", "software", "valve", "steam", "apps")
+_KV_WS = " \t\r\n"
+
+
+def _kv_lower(s: str) -> str:
+    return s.lower() if s.isascii() else s
+
+
+def _kv_unescape(s: str) -> str:
+    out, i = [], 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and i + 1 < len(s):
+            n = s[i + 1]
+            out.append({"n": "\n", "t": "\t", "\\": "\\", '"': '"'}.get(n, c + n))
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _kv_escape(s: str) -> str:
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _kv_tree(text: str):
+    """Steam's text key-values as [(key, (start, end) of the value token,
+    children or None)], every value token's span into `text`; None for
+    anything else (unquoted words, #include, conditionals, unbalanced
+    braces, past VDF_DEPTH)."""
+    toks, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in _KV_WS:
+            i += 1
+        elif c == "/" and text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif c in "{}":
+            toks.append((c, i, i + 1))
+            i += 1
+        elif c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            if j >= n:
+                return None
+            toks.append(('"', i, j + 1))
+            i = j + 1
+        else:
+            return None
+    pos = 0
+
+    def block(depth: int, top: bool):
+        nonlocal pos
+        if depth > VDF_DEPTH:
+            return None
+        out = []
+        while pos < len(toks):
+            kind, s, e = toks[pos]
+            if kind == "}":
+                if top:
+                    return None
+                return out
+            if kind != '"' or pos + 1 >= len(toks):
+                return None
+            key = _kv_unescape(text[s + 1:e - 1])
+            vk, vs, ve = toks[pos + 1]
+            pos += 2
+            if vk == '"':
+                out.append((key, (vs, ve), None))
+            elif vk == "{":
+                kids = block(depth + 1, False)
+                if kids is None or pos >= len(toks) or toks[pos][0] != "}":
+                    return None
+                out.append((key, (vs, toks[pos][2]), kids))
+                pos += 1
+            else:
+                return None
+        return out if top else None
+
+    return block(0, True)
+
+
+def _kv_one(nodes: list, key: str):
+    """The one child named `key` (ASCII case ignored), "" when none, None
+    when there are several."""
+    got = [x for x in nodes if _kv_lower(x[0]) == key]
+    return "" if not got else (got[0] if len(got) == 1 else None)
+
+
+def steam_launch_options(vdf: Path, appid: str, args: str, name: str) -> tuple[bool, str]:
+    """Set a Steam-owned game's Launch options in one account's
+    localconfig.vdf. (written, what to say.) The caller has checked that
+    Steam is closed and that `args` is not empty."""
+    vdf = Path(vdf)
+    unreadable = (False, STEAM_CONFIG_UNREADABLE.format(file=vdf, name=name, args=args))
+    try:
+        if not vdf.is_file():
+            return False, STEAM_NO_APP.format(name=name, args=args)
+        raw = vdf.read_bytes()
+    except OSError:
+        return unreadable
+    if len(raw) > LOCALCONFIG_MAX:
+        return unreadable
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return unreadable
+    nodes = _kv_tree(text)
+    if not nodes or len(nodes) != 1:
+        return unreadable
+    node = nodes[0]
+    if _kv_lower(node[0]) != _KV_PATH[0] or node[2] is None:
+        return unreadable
+    for key in _KV_PATH[1:]:
+        node = _kv_one(node[2], key)
+        if node == "":
+            # a new account has no settings for any game yet
+            return False, STEAM_NO_APP.format(name=name, args=args)
+        if node is None or node[2] is None:
+            return unreadable
+    app = [x for x in node[2] if x[0] == appid]
+    if not app:
+        return False, STEAM_NO_APP.format(name=name, args=args)
+    if len(app) > 1 or app[0][2] is None:
+        return unreadable
+    app = app[0]
+    lo = _kv_one(app[2], "launchoptions")
+    if lo is None or (lo and lo[2] is not None):
+        return unreadable
+    nl = "\r\n" if "\r\n" in text else "\n"
+    value = '"' + _kv_escape(args) + '"'
+    if lo:
+        s, e = lo[1]
+        if _kv_unescape(text[s + 1:e - 1]) == args:
+            return True, f"{name}'s launch options in Steam are already: {args}"
+        new = text[:s] + value + text[e:]
+    else:
+        close = app[1][1] - 1                      # the app block's "}"
+        line = text.rfind("\n", 0, close) + 1
+        indent = text[line:close]
+        if line == 0 or indent.strip(" \t"):
+            return unreadable
+        new = (text[:line] + indent + '\t"LaunchOptions"\t\t' + value + nl
+               + text[line:])
+    try:
+        bak = vdf.with_name(vdf.name + SHORTCUTS_BACKUP)
+        if not bak.exists():
+            bak.write_bytes(raw)
+        tmp = vdf.with_name(vdf.name + ".tmp")
+        tmp.write_bytes(new.encode("utf-8"))
+        os.replace(tmp, vdf)
+    except OSError:
+        return False, f"Could not write {vdf} - nothing was changed."
+    return True, f"{name}'s launch options in Steam are now: {args}"
+
+
+def _vdf_read(b: bytes) -> list | None:
+    """Steam's binary key-value file as nested [(key, value)] lists (value:
+    str, int or a list), or None when it is not one."""
+    pos = 0
+
+    def cstr() -> str:
+        nonlocal pos
+        end = b.index(b"\0", pos)
+        s = b[pos:end].decode("utf-8")
+        pos = end + 1
+        return s
+
+    def node(depth: int) -> list:
+        nonlocal pos
+        if depth > VDF_DEPTH:
+            raise ValueError("too deep")
+        out = []
+        while True:
+            if pos >= len(b):
+                raise ValueError("cut short")
+            kind = b[pos]
+            pos += 1
+            if kind == 8:
+                return out
+            key = cstr()
+            if kind == 0:
+                out.append((key, node(depth + 1)))
+            elif kind == 1:
+                out.append((key, cstr()))
+            elif kind == 2:
+                if pos + 4 > len(b):
+                    raise ValueError("cut short")
+                out.append((key, int.from_bytes(b[pos:pos + 4], "little", signed=True)))
+                pos += 4
+            else:
+                raise ValueError("type")
+
+    try:
+        top = node(0)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return top if pos == len(b) else None
+
+
+def _vdf_write(nodes: list) -> bytes:
+    out = bytearray()
+    for key, v in nodes:
+        k = key.encode("utf-8") + b"\0"
+        if isinstance(v, list):
+            out += b"\x00" + k + _vdf_write(v)
+        elif isinstance(v, int):
+            out += b"\x02" + k + (v & 0xFFFFFFFF).to_bytes(4, "little")
+        else:
+            out += b"\x01" + k + str(v).encode("utf-8") + b"\0"
+    return bytes(out + b"\x08")
+
+
+def _shortcut_appid(exe_q: str, name: str) -> int:
+    """The id Steam gives a non-Steam shortcut: crc32 of exe + name, top bit
+    set, stored as a signed 32-bit number."""
+    import zlib
+    v = zlib.crc32((exe_q + name).encode("utf-8")) | 0x80000000
+    return v - (1 << 32)
+
+
+def _get(entry: list, key: str):
+    for k, v in entry:
+        if k.lower() == key.lower():
+            return v
+    return None
+
+
+def steam_running() -> bool:
+    """Is Steam's client running for this account?"""
+    try:
+        return any(p.name.lower() == "steam.exe" for p in watch.procs())
+    except Exception:
+        return True                     # cannot tell: treat it as running
+
+
+def shortcut_files() -> list[Path]:
+    """Every Steam account's shortcut list on this PC (userdata/<id>/config)."""
+    from . import games
+    root = games._steam_root()
+    if root is None:
+        return []
+    # An account that never added a non-Steam game has no shortcuts.vdf yet;
+    # its config folder (localconfig.vdf) still says it is an account, and
+    # steam_shortcut creates the list there.
+    try:
+        out = []
+        for d in (root / "userdata").iterdir():
+            cfg = d / "config"
+            if d.name.isascii() and d.name.isdigit() and d.name != "0" and (
+                    (cfg / "shortcuts.vdf").is_file() or (cfg / LOCALCONFIG).is_file()):
+                out.append(cfg / "shortcuts.vdf")
+        return sorted(out, key=str)
+    except OSError:
+        return []
+
+
+def steam_shortcut(vdf: Path, game, running: bool) -> tuple[bool, str]:
+    """Put this game's launch arguments (prefs.launch_args) into a Steam
+    shortcut list: the entry for its exe gets them as Launch options, or a
+    new entry is added. (written, what to say.) Writes only when Steam is
+    closed (`running` from steam_running()); backs the list up once.
+    A game Steam owns (stream.steam_appid) gets them on its own entry in
+    the same account's localconfig.vdf instead (steam_launch_options)."""
+    if not game.exe:
+        return False, "No executable is known for this game, so there is nothing to add."
+    try:
+        args = prefs.launch_args(game.install_dir)
+    except Exception:
+        args = ""
+    exe = Path(game.exe)
+    name = str(game.name or exe.stem)
+    from .stream import steam_appid
+    try:
+        appid = steam_appid(game)
+    except Exception:
+        appid = ""
+    if appid:
+        # Steam's own game: its entry gets the options, never a second copy
+        if running:
+            return False, STEAM_RUNNING_OWN.format(name=name, args=args or "(none set)")
+        if not args:
+            return False, STEAM_NO_ARGS.format(name=name)
+        return steam_launch_options(Path(vdf).with_name(LOCALCONFIG), appid, args, name)
+    if running:
+        return False, STEAM_RUNNING.format(name=name, args=args or "(none set)")
+    vdf = Path(vdf)
+    try:
+        raw = vdf.read_bytes() if vdf.is_file() else None
+    except OSError:
+        raw = b""
+    if raw is not None and len(raw) > VDF_MAX:
+        raw = b""
+    top = [("shortcuts", [])] if raw is None else _vdf_read(raw)
+    if not top or len(top) != 1 or top[0][0].lower() != "shortcuts" or not isinstance(top[0][1], list):
+        return False, STEAM_UNREADABLE.format(file=vdf)
+    items = top[0][1]
+    want = os.path.normcase(str(exe))
+    found = False
+    for _k, e in items:
+        x = _get(e, "exe") if isinstance(e, list) else None
+        if not isinstance(x, str) or os.path.normcase(x.strip().strip('"')) != want:
+            continue
+        found = True
+        if any(k.lower() == "launchoptions" for k, _v in e):
+            e[:] = [(k, args if k.lower() == "launchoptions" else v) for k, v in e]
+        else:
+            e.append(("LaunchOptions", args))
+    if not found:
+        nums = [int(k) for k, _v in items if k.isdigit() and k.isascii() and len(k) < 10]
+        exe_q = f'"{exe}"'
+        items.append((str(max(nums) + 1 if nums else 0), [
+            ("appid", _shortcut_appid(exe_q, name)), ("AppName", name), ("Exe", exe_q),
+            ("StartDir", f'"{exe.parent}"'), ("icon", ""), ("ShortcutPath", ""),
+            ("LaunchOptions", args), ("IsHidden", 0), ("AllowDesktopConfig", 1),
+            ("AllowOverlay", 1), ("OpenVR", 0), ("Devkit", 0), ("DevkitGameID", ""),
+            ("DevkitOverrideAppID", 0), ("LastPlayTime", 0), ("FlatpakAppID", ""), ("tags", [])]))
+    data = _vdf_write(top)
+    try:
+        vdf.parent.mkdir(parents=True, exist_ok=True)
+        bak = vdf.with_name(vdf.name + SHORTCUTS_BACKUP)
+        if raw and not bak.exists():
+            bak.write_bytes(raw)
+        tmp = vdf.with_name(vdf.name + ".tmp")
+        tmp.write_bytes(data)
+        os.replace(tmp, vdf)
+    except OSError:
+        return False, f"Could not write {vdf} - nothing was changed."
+    shown = args or "(none)"
+    if found:
+        return True, f"{name}'s launch options in Steam are now: {shown}"
+    return True, f"Added {name} to Steam as a non-Steam game, with launch options: {shown}"
+
+
+def launch_line(game) -> str:
+    """The game's command line with its launch arguments, for any launcher."""
+    if not game.exe:
+        return ""
+    try:
+        args = prefs.launch_args(game.install_dir)
+    except Exception:
+        args = ""
+    return (f'"{game.exe}" {args}').strip()
+
+
+def playnite_action(game) -> dict:
+    """The fields of a Playnite "File" play action that starts this game with
+    its launch arguments (Edit game > Actions > Add action)."""
+    if not game.exe:
+        return {}
+    try:
+        args = prefs.launch_args(game.install_dir)
+    except Exception:
+        args = ""
+    exe = Path(game.exe)
+    return {"Type": "File", "Path": str(exe), "Arguments": args, "WorkingDir": str(exe.parent)}

@@ -1,0 +1,39 @@
+[package]
+name = "dlss5-ctl-game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# core/ui/ctl_game.py: the game page's controller, without any widget. No
+# GUI crate here: the window implements View, the app implements Core.
+
+[dependencies]
+dlss5-i18n.workspace = true
+dlss5-core.workspace = true
+dlss5-games.workspace = true
+dlss5-dlss.workspace = true
+dlss5-installbase.workspace = true
+dlss5-installer.workspace = true
+dlss5-optiscaler.workspace = true
+dlss5-feedcfg.workspace = true
+dlss5-reshade-ini.workspace = true
+dlss5-ownfg.workspace = true
+dlss5-net.workspace = true
+dlss5-gpu.workspace = true
+dlss5-amdnr.workspace = true
+dlss5-clip.workspace = true
+dlss5-anticheat.workspace = true
+dlss5-verdicts.workspace = true
+dlss5-update.workspace = true
+dlss5-remix.workspace = true
+dlss5-diagnose-model.workspace = true
+dlss5-video.workspace = true
+dlss5-probe.workspace = true
+dlss5-benchmark.workspace = true
+dlss5-setcode = { path = "../setcode" }
+serde_json.workspace = true
+regex.workspace = true
+
+[[bin]]
+name = "probe-ctl_game"
+path = "src/bin/probe-ctl_game.rs"

@@ -1,0 +1,52 @@
+{
+ "why": "Esc and Backspace go back",
+ "fixture": "fixtures/vr_none.json",
+ "page": "vr",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "page": "vr"
+   },
+   "why": "on the page"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "esc goes back"
+  },
+  {
+   "page": "vr"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "backspace goes back"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

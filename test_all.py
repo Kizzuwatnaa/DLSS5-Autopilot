@@ -7,6 +7,10 @@ import atexit
 import inspect
 import json
 import os
+# test and capture windows open off the screens and never take focus
+# (_tools/offscreen.py, ui/src/app.rs); DLSS5_OFFSCREEN=0 shows them
+os.environ.setdefault("DLSS5_OFFSCREEN", "1")
+os.environ["DLSS5_LANG"] = "en"  # the suites and baselines read English labels
 import shutil
 import ssl
 import subprocess
@@ -89,6 +93,11 @@ def _say_if_truncated() -> None:
 
 
 def section(title: str) -> None:
+    # garbage from the last section's windows (Tk images) is collected here,
+    # on the main thread: collected later inside a watcher thread, a Tk
+    # image's __del__ ends the run with "Tcl_AsyncDelete ... wrong thread"
+    import gc
+    gc.collect()
     _SECTIONS.append(title)
     print()
     print("=" * 78)
@@ -347,28 +356,45 @@ def _ui_game(folder=None, name="Test Game", api="DX12", bitness=64, installed=Fa
                       api_detected=api, source="Manual", candidates=[exe])
 
 
+# DLSS5_OFFSCREEN=1: every test window opens off the screens and never takes
+# the foreground (_tools/offscreen.py); PrintWindow still captures it.
+sys.path.insert(0, str(SRC_DIR / "_tools"))
+import offscreen as _ui_off  # noqa: E402
+
+
 class _UiLive:
     """The real window, invisible, with no network. close() puts back what
     it changed."""
 
-    def __init__(self, scale: float = 1.0, games_=None):
+    def __init__(self, scale: float = 1.0, games_=None, prefs_=None, shared=None, driver_note=False):
+        """prefs_: settings written into the isolated settings.json before the
+        window starts; shared: what community.cached() answers; driver_note:
+        let the start-up driver-change check run (off by default: its worker
+        writes settings.json and could outlive the isolation)."""
         import tkinter as tk
         from core import community as _cm, library as _l, prefs as _p, watch as _w
         from core.ui import app as _a, theme as _t
         self.T = _t
         self._iso = _ui_isolated()
         self.tmp = self._iso.__enter__()
+        for _k, _v in (prefs_ or {}).items():
+            _p.set_(_k, _v)
+        if shared is not None:
+            _cm.cached = lambda: shared       # _ui_isolated puts it back
         # Tk fonts belong to the interpreter that made them: a width cached
         # under the last root raises once that root is gone.
         getattr(_t, "_measure", {}).clear()
         _t.set_scale(96 * scale)
         self._patches = [patch.object(_a.App, n, lambda self, *a, **k: None)
                          for n in ("check_update", "load_board", "load_shared", "load_catalog",
-                                   "check_stale")]
+                                   "check_stale") + (() if driver_note else ("_driver_note_tick",))]
         self._patches.append(patch.object(_cm, "fetch", lambda *a, **k: {}))
+        if _ui_off.ACTIVE:
+            self._patches += _ui_off.patches()
         for p in self._patches:
             p.start()
         self.root = tk.Tk()
+        _ui_off.place(self.root)
         try:
             self.root.attributes("-alpha", 0.0)
         except tk.TclError:
@@ -600,12 +626,12 @@ _gpupref.other_gpu = lambda: ""
 
 # A run that blocks is worse than a run that fails: three gate passes ended
 # with no verdict at all and nothing to read. If the whole suite has not
-# finished in twenty minutes, every thread's stack is printed and the run
+# finished in forty-five minutes (the 3.0 suite runs about 30 alone), every thread's stack is printed and the run
 # ends - so a hang names its own line.
 try:
     import faulthandler as _fh
     _fh.enable()
-    _fh.dump_traceback_later(1200, exit=True)
+    _fh.dump_traceback_later(2700, exit=True)
 except Exception:
     pass
 
@@ -619,8 +645,8 @@ _suite_log.DIR = _LOG_DIR
 _suite_log.FILE = _LOG_DIR / "autopilot.log"
 
 check("no Turkish characters in any source", not any(
-    any(ch in p.read_text(encoding="utf8") for ch in "şğıöçüŞĞİÖÇÜ")
-    for p in list(Path("core").rglob("*.py")) + [Path("dlss5_autopilot.py")]))
+    any(ch in p.read_text(encoding="utf8") for ch in "\u015f\u011f\u0131\u00f6\u00e7\u00fc\u015e\u011e\u0130\u00d6\u00c7\u00dc")
+    for p in list(Path("core").rglob("*.py")) + [Path("dlss5_autopilot.py"), Path("test_all.py")]))
 
 # ---------------------------------------------------------------- 2. detection
 section("2. detection on the real library")
@@ -1019,6 +1045,14 @@ if _ui6c.ok:
             _ui6c.settle(40)
             _TOGGLES |= {t.lower() for t in _ui6c.labels("toggle")}
         _a6c.set_setting("route", dlss.FEEDER)
+        # 'headset mode' is drawn only once 'vr' is ticked - and only a VR
+        # setup is ever told to untick it, so read it in that state
+        _a6c.set_setting("vr", True)
+        _a6c.shell.redraw()
+        _ui6c.settle(40)
+        _TOGGLES |= {t.lower() for t in _ui6c.labels("toggle")}
+        _a6c.set_setting("vr", False)
+        _a6c.shell.redraw()
 _dead = sorted(n for n in _ticked_names() - _FOREIGN_TICKS
                if not any(t.startswith(n.lower()) for t in _TOGGLES))
 # Five messages sent people to tick 'swap the Remix runtime' and the window
@@ -1272,7 +1306,7 @@ check("rate-limit fallback message exists", hasattr(sources, "last_fallback"))
 check("api cache path set", "api-cache" in str(sources._API_CACHE))
 check("download supports retry", "attempts" in net.download.__code__.co_varnames)
 check("update points at the right repo", update.REPO.endswith("DLSS5-Autopilot"))
-check("version is 2.1.1", update.VERSION == "2.1.1", update.VERSION)
+check("version is 3.0.0", update.VERSION == "3.0.0", update.VERSION)
 
 from core import log as _log  # noqa: E402
 _log.write("test run")
@@ -2348,6 +2382,26 @@ try:
         check("built-ins cannot be deleted", False)
     except ValueError:
         check("built-ins cannot be deleted", "Quality" in profiles.list_profiles())
+    # gate 3.0: the 3.0 dials travel with a profile; the per-game ones do not
+    _d30 = installer.Options(path=dlss.FEEDER, fps_cap=60, highlight_protect=True, highlight_strength=40,
+                             highlight_threshold=90, hud_untouched=True, look={"AutoMask": 1},
+                             fov={"Scale": 0.5}, own_files={"reshade": r"C:\x\ReShade64.dll"},
+                             confirm_builtin_nr=True, nr_off=True, vr_headset=True)
+    profiles.save("Dials30", _d30)
+    _l30 = profiles.load("Dials30")
+    check("profiles: fps cap, highlight protect and its dials, HUD untouched, look and fov are carried",
+          (_l30.fps_cap, _l30.highlight_protect, _l30.highlight_strength, _l30.highlight_threshold,
+           _l30.hud_untouched, _l30.look, _l30.fov) == (60, True, 40, 90, True, {"AutoMask": 1}, {"Scale": 0.5}))
+    check("profiles: own files, the built-in answer, test-without and VR headset stay with the game",
+          (_l30.own_files, _l30.confirm_builtin_nr, _l30.nr_off, _l30.vr_headset) == ({}, False, False, False))
+    check("profiles: describe names the cap, highlight protect and HUD untouched",
+          {"fps cap 60", "highlight protect", "HUD untouched"} <= set(profiles.describe(_l30)),
+          profiles.describe(_l30))
+    _h30 = profiles._from_dict({"path": "feeder", "fps_cap": "x", "highlight_strength": 10**30,
+                                "highlight_threshold": [1], "provider": [1]})
+    check("profiles: a hand-edited number that is not one keeps the default instead of raising",
+          (_h30.fps_cap, _h30.highlight_strength, _h30.highlight_threshold, _h30.provider) == (0, -1, -1, 3))
+    profiles.delete("Dials30")
 finally:
     profiles.DIR = _old_dir
     shutil.rmtree(_pdir, ignore_errors=True)
@@ -3228,11 +3282,16 @@ check("provider 3 installs lumenite_Kernel.fx and nothing else from the pack",
 check("its includes and texture are there",
       (_d / installer.INCLUDE / "lumenite_Compute.fxh").is_file()
       and (_d / installer.TEXTURES / "lumenite_bluenoise256.png").is_file())
-_pv = installer.preview(_g, installer.Options(provider=4))
+_pv = installer.preview(_g, installer.Options(provider=3))
 check("the preview lists only the provider it would write",
-      any("lumenite_QuantMotion.fx" in w for w in _pv.writes)
-      and not any("lumenite_RTAO" in w or "lumenite_TRAA" in w for w in _pv.writes),
+      any("lumenite_Kernel.fx" in w for w in _pv.writes)
+      and not any("lumenite_RTAO" in w or "lumenite_TRAA" in w
+                  or "lumenite_QuantMotion" in w for w in _pv.writes),
       str([w for w in _pv.writes if "lumenite" in w]))
+# QuantMotion: the pinned LumeniteFX has no lumenite_QuantMotion.fx and
+# DLSS5_Feed.fx reads QuantMotion::tFlow, which nothing provides (#101 #434)
+check("QuantMotion (4) is not offered in the 'motion vectors' list",
+      4 not in reshade_ini.PROVIDERS and 4 in reshade_ini.RETIRED)
 # an earlier full-pack install of ours is trimmed on reinstall
 (_d / installer.SHADERS / "lumenite_RTAO.fx").write_text("// old", encoding="utf8")
 _man = json.loads((_d / installer.MANIFEST).read_text(encoding="utf8"))
@@ -4401,7 +4460,7 @@ shutil.rmtree(_d, ignore_errors=True)
 check("Options carries fg and the manifest round-trips it",
       hasattr(installer.Options(), "fg") and installer.Options().fg is False
       and '"fg": opt.fg' in src_of(installer)
-      and 'fg=bool(data.get("fg"' in src_of(installer.options_from_manifest))
+      and 'fg=bool(data.get("fg"' in src_of(installer._options_from_data))
 
 section("37. RTX 40 multi-frame generation (mfg.py) - files, loader name, ini merge")
 from core import mfg as _m  # noqa: E402
@@ -4515,7 +4574,7 @@ check("an ini that existed before is not listed as ours; the backup and the load
       and (_lname + _m.BACKUP_SUFFIX) in _files, str(_files))
 check("Options carries mfg and the manifest round-trips it",
       installer.Options().mfg is False and '"mfg": opt.mfg' in src_of(installer)
-      and 'mfg=bool(data.get("mfg"' in src_of(installer.options_from_manifest))
+      and 'mfg=bool(data.get("mfg"' in src_of(installer._options_from_data))
 shutil.rmtree(_d, ignore_errors=True)
 
 section("38. screen and window capture through the player (video.py)")
@@ -5323,7 +5382,8 @@ check("the ReShade step registers the layer when asked, and uninstall drops it w
 check("the command line has --vr", '"--vr" in args' in Path("dlss5_autopilot.py").read_text(encoding="utf8"))
 check("the command line has --opti-build and it reaches Options",
       '"--opti-build" in args' in Path("dlss5_autopilot.py").read_text(encoding="utf8")
-      and Path("dlss5_autopilot.py").read_text(encoding="utf8").count("opti_build=opti_build") == 3)
+      # 3.0: --check and the install share one Options (popt), plus main()'s call
+      and Path("dlss5_autopilot.py").read_text(encoding="utf8").count("opti_build=opti_build") == 2)
 check("'did it work?' lists the OpenXR registration for a VR install",
       any("OpenXR layer" in ln for ln in diagnose._presence(Path("."), {"vr": True, "path": "feeder"}, "feeder")))
 check("every HTTPS fetch goes through ssl_context()",
@@ -7186,11 +7246,16 @@ _ui_cleanup()
 # neither is fetchable, and the answer has to say which and why.
 check("an AMD card is named, not just 'no nvidia card'",
       "AMD" in gpu.AMD_ANSWER and "RDNA" in gpu.AMD_ANSWER)
-check("...and the reason is the files, not caution",
-      "Discord" in gpu.AMD_ANSWER and "bundles nothing" in gpu.AMD_ANSWER
-      and "closed source" in gpu.AMD_ANSWER)
-check("...and it says what would change it",
-      "ships the whole thing in a release" in gpu.AMD_ANSWER)
+# 3.0: the answer is no longer "nothing can be fetched" - the amd route
+# installs DLSSNR-AMD, so it names the route, which cards run it and which
+# cannot, and that NVIDIA's DLL is read for its model and never run.
+check("...and it names the route the tool installs on it",
+      "DLSSNR-AMD" in gpu.AMD_ANSWER and "route 'amd'" in gpu.AMD_ANSWER
+      and "never loaded or run" in gpu.AMD_ANSWER)
+check("...and says which Radeon cards run it and which cannot",
+      "RDNA4" in gpu.AMD_ANSWER and "experimental" in gpu.AMD_ANSWER
+      and "does not support them" in gpu.AMD_ANSWER and "only on the Steam Deck" in gpu.AMD_ANSWER
+      and "cannot run it" not in gpu.AMD_ANSWER)
 check("other_vendor only speaks when there is no NVIDIA card",
       "if detect()[0]:" in src_of(gpu.other_vendor))
 
@@ -9378,7 +9443,7 @@ check("a full drive is recognised as errno 28, as Windows' 112, and wrapped in a
 _msg148 = net.disk_full_message(_wrapped, Path(r"D:\Games\X"), net.CACHE)
 check("...and the message names the drive and says to free space, without a traceback",
       _msg148.startswith("Out of disk space on C:") and "beside the game (D:" in _msg148
-      and "free some up" in _msg148 and "Traceback" not in _msg148
+      and "Free some up" in _msg148 and "Traceback" not in _msg148
       and "Errno" not in _msg148, _msg148)
 
 # The install stops on a full drive: it says so, records it, and the
@@ -9823,7 +9888,7 @@ check("rhi_catalog keeps its own walk - the capped list would drop the pins",
 # it was describing a feeder installer long after the tool had eight
 # routes. Numbers in a document rot silently; these two are checked.
 _readme = (SRC_DIR / "README.md").read_text(encoding="utf8")
-_WORDS = {8: "eight", 9: "nine", 10: "ten", 7: "seven"}
+_WORDS = {8: "eight", 9: "nine", 10: "ten", 7: "seven", 11: "eleven"}
 check("the README's route count is the number of routes there are",
       f"{_WORDS.get(len(dlss.LABELS), len(dlss.LABELS))} routes" in _readme.lower(),
       len(dlss.LABELS))
@@ -9833,9 +9898,16 @@ check("...and its emulator count is the number of profiles there are",
 check("the first screen says the tool reads the logs afterwards, not only "
       "that it installs",
       "did it work?" in _readme[:3000] and "uninstall" in _readme[:3000].lower())
-check("...and that nothing is bundled",
-      _re.search(r"nothing is bundled|bundles nothing",
-                 _readme[:3000], _re.I) is not None)
+# 3.0 packages one third-party part (the Steam Deck NR runtime), so "nothing
+# is bundled" stopped being true (gate 3.0, M2): the first screen says where
+# the parts come from, and the one packaged part is named wherever it is.
+check("...and that the parts come from their publishers",
+      "from its own publisher" in _readme[:3000])
+check("...and no sentence says no third-party part is bundled, while the "
+      "Steam Deck NR runtime is packaged and named",
+      _re.search(r"no third-party part is bundled|nothing is bundled|bundles nothing",
+                 _readme, _re.I) is None
+      and "packaged with a release is the Steam Deck NR runtime" in _readme)
 
 # Every control the README names in bold has to exist. A renamed button
 # leaves the document telling people to press something that is not there -
@@ -9847,6 +9919,9 @@ check("...and that nothing is bundled",
 _readme_src = "".join(p.read_text(encoding="utf8")
                       for p in sorted((SRC_DIR / "core").rglob("*.py"))
                       if p != SRC_DIR / "core" / "gui.py").lower()
+# a label moved into lang/en.json (t("btn.find_games")) is still in the tool
+_readme_src += "\n".join(str(v) for v in json.loads(
+    (SRC_DIR / "lang" / "en.json").read_text(encoding="utf-8")).values()).lower()
 _named, _gone = 0, []
 for _b in _re.findall(r"[*][*]([^*\n]{2,40})[*][*]", _readme):
     _t = _b.strip().rstrip(".")
@@ -11039,7 +11114,9 @@ def _pass190(answers=(), cheat=False, planned=None, outcome=None):
 _cheat190 = _pass190(answers=[False], cheat=True)
 check("the window asks the anti-cheat question before it installs anything",
       len(_cheat190["asked"]) == 1 and "EasyAntiCheat" in _cheat190["asked"][0][0]
-      and "ban the account" in _cheat190["asked"][0][1] and _cheat190["ran"] == [],
+      and "is in this game" in _cheat190["asked"][0][0]
+      and "ban the account" in _cheat190["asked"][0][1] and "Nobody but you carries that risk" in _cheat190["asked"][0][1]
+      and _cheat190["ran"] == [],
       (_cheat190["asked"], _cheat190["ran"]))
 _ok190 = _pass190(answers=[True])
 check("...and the pass ends the way an install does",
@@ -11489,8 +11566,30 @@ from core import diagnose as _dpkg  # noqa: E402
 # anti-cheat line), live +22 (a bridge on a D3D12 game, #1014), chain +66
 # (D3D12_ERROR_INVALID_REDIST #1035, feeder 2.0.0's built-in vectors and its
 # protocol mismatch, the device rebuild #987).
-_parts = {"model": 503, "layer": 107, "evidence": 1581, "process": 235,  # pass 3: +3, the verdicts say when and what to re-check  # evidence +3: its own words for a renderer no route reaches
-          "helper": 254, "live": 414, "routes": 1148, "body": 1035, "chain": 1857}  # routes +5: a dump the session went on after (gate 2.0.5)
+# 2.1.2: routes +29 (GITC-Uplift 1.8.0/2.0.0 "NR running" / "NR diagnostic"
+# and its device-lost lines, #1001), model +3 (the excerpt keeps them).
+# 2.1.2 December: evidence +28 (_feeder_shaders_gone, #1086), chain +33
+# (the shader that is gone, #1086; a build the card cannot run, #1088).
+# 3.0: process +58, chain +2 (the in-game probe's findings, _probe_findings).
+# 3.0 close (read line by line against 2.1.1's files, no block repeated):
+# model 512 (+9 over 2.1.1: the amd route's files in _OURS_IN_STACK,
+# GITC-Uplift 2.0.0's lines kept in the excerpt, #1001; +2 selfupdate out of
+# the install modules), evidence 1620 (+39: _feeder_shaders_gone #1086, the
+# amd route read off its files), process 352 (+117: _probe_findings,
+# _name_stacked_nr for a game's own DLSS 5 and CheekyFoveatedDLSS, _game_root,
+# the amd add-on's name), routes 1291 (+143: _analyse_amd, GITC-Uplift 2.0.0's
+# "NR running"/StartEnabled/device-lost lines, #1001), body 1054 (+9: the amd
+# route's file list; +10: the probe add-on and dlss5-probe.json in the file
+# list), chain 1939 (+82: a build the card cannot run #1088, the
+# feeder on two GPUs, _feed_dial/_feed_crash_tries naming only the work-area
+# control the game has, the shader that is gone #1086, the amd branch, the
+# two Dalga G calls). Each cap is that size + 5 - a small margin, not a share.
+# 3.0 gate (amd log read from the binaries, headset mode, pending probe, gated
+# work-area/two-GPU advice, plural texts, the foveated route): routes 1404,
+# body 1095, chain 1986, process 391 (+ the heartbeat disproving "not started")
+# - each cap that size + 5.
+_parts = {"model": 517, "layer": 107, "evidence": 1625, "process": 396,  # pass 3: +3, the verdicts say when and what to re-check  # evidence +3: its own words for a renderer no route reaches
+          "helper": 254, "live": 414, "routes": 1409, "body": 1100, "chain": 1990}  # routes +5: a dump the session went on after (gate 2.0.5)
 _sizes = {n: sum(1 for _ in open(SRC_DIR / "core" / "diagnose" / f"{n}.py",
                                  encoding="utf8"))
           for n in _parts}
@@ -11825,6 +11924,10 @@ _ui191 = _UiLive()
 try:
     _a191 = _ui191.app
     _gl191 = [_ui_game(name=_n) for _n in ("Bravo Game", "Alpha Game", "Charlie Game")]
+    # scanned games: 'remove from library' hides a scanned game; one added
+    # by hand leaves the list for good (3.0, checked under "remove:" below)
+    for _g in _gl191:
+        _g.source = "Steam"
     if _ui191.ok:
         _a191.all_games = list(_gl191)
         _a191.shell.show("library")
@@ -11871,7 +11974,7 @@ try:
     _hid191 = [c["tag"] for c in (_page191.cards if _page191 else []) if c["g"].name == "Bravo Game"]
     _ui191.click(_hid191[0] if _hid191 else None, button=3)
     _menu191 = _ui191.kit.top() is not None
-    _ui191.pick("hide from the list")
+    _ui191.pick("remove from library")
     _ui191.settle(60)
     check("right-click on a card opens its menu, and 'hide' takes the game off the list",
           _menu191 and "Bravo Game" not in _names191(), (_menu191, _names191()))
@@ -13570,7 +13673,7 @@ section("2.0: the dlss page in the real window, every state, real events "
 # half-run check looks green (see the memory note).
 _dpc = subprocess.run([sys.executable, str(SRC_DIR / "_tools" / "dlss_page_check.py")],
                       capture_output=True, text=True, encoding="utf-8", errors="replace",
-                      timeout=600, cwd=str(SRC_DIR))
+                      timeout=900, cwd=str(SRC_DIR))
 _dpc_lines = [ln for ln in _dpc.stdout.splitlines() if ln.startswith(("   PASS  ", "   FAIL  "))]
 for _ln in _dpc_lines:
     check("dlss page: " + _ln[9:].split("   ")[0], _ln.startswith("   PASS  "),
@@ -13940,7 +14043,8 @@ from core.ui import app as _g3app, ctl_watch as _g3cw, kit as _g3kit, tray as _g
 
 # -- verdicts: every fragment is a string the tool prints -----------------------------
 _g3texts = []
-for _g3f in sorted((SRC_DIR / "core" / "diagnose").glob("*.py")) + [SRC_DIR / "core" / "ui" / "ctl_game.py"]:
+for _g3f in sorted((SRC_DIR / "core" / "diagnose").glob("*.py")) + [SRC_DIR / "core" / "ui" / "ctl_game.py",
+                                                                    SRC_DIR / "core" / "gpu.py"]:
     for _g3n in _g3ast.walk(_g3ast.parse(_g3f.read_text(encoding="utf8"))):
         if isinstance(_g3n, _g3ast.Constant) and isinstance(_g3n.value, str):
             _g3texts.append(_g3n.value.lower())
@@ -14481,9 +14585,17 @@ try:
             _g3fit["bottom"] = cv.bbox(txt[0])[3]
             _g3fit["buttons"] = d.card.winfo_height() - _uth.px(62)
             # the window's next <Configure> re-places the card: it has to stay on the screen
-            d._place()
-            d.card.update_idletasks()
-            _g3fit["top"] = d.card.winfo_rooty() - _g3live.root.winfo_vrooty()
+            if _ui_off.ACTIVE:
+                # off the screens (_tools/offscreen.py) _place leaves the card where
+                # it is: ask the placement itself, for the window at the desktop corner
+                r = _g3live.root
+                _cx, _cy = d._pos(r.winfo_vrootx(), r.winfo_vrooty(), r.winfo_width(), r.winfo_height(),
+                                  d.card.winfo_width(), d.card.winfo_height())
+                _g3fit["top"] = _cy - r.winfo_vrooty()
+            else:
+                d._place()
+                d.card.update_idletasks()
+                _g3fit["top"] = d.card.winfo_rooty() - _g3live.root.winfo_vrooty()
         finally:
             d._finish(True)
 
@@ -14514,6 +14626,16 @@ import threading as _thr_rg
 import zipfile as _zip_rg
 from core import autopilot as _ap_rg, mfg as _mfg_rg, remixdl as _rdl_rg  # noqa: E402
 from core.ui import ctl_game as _cg_rg, ctl_library as _cl_rg, remixpage as _rp_rg  # noqa: E402
+
+section("ctl-fault-folder: a fault in a sibling folder is not this game's")
+_ff_dir = Path(tempfile.mkdtemp()) / "bin"
+_ff_dir.mkdir()
+check("a module in the folder is this game's",
+      _cg_rg.fault_in_this_folder(_G3NS(module=str(_ff_dir / "x.dll")), _ff_dir) is True)
+check("a module in bin2 is not bin's",
+      _cg_rg.fault_in_this_folder(_G3NS(module=str(_ff_dir) + "2\\x.dll"), _ff_dir) is False)
+check("a bare module name still counts",
+      _cg_rg.fault_in_this_folder(_G3NS(module="x.dll"), _ff_dir) is True)
 
 
 def _rg_main_counter(target, name):
@@ -15764,7 +15886,7 @@ try:
     check("...which opens the three switches, video and remix off, vr on",
           any(t == "  video in the sidebar" for t in _m205ui.texts())
           and any(t == "  remix in the sidebar" for t in _m205ui.texts())
-          and any(t == "• vr in the sidebar" for t in _m205ui.texts()),
+          and any(t == "\u2022 vr in the sidebar" for t in _m205ui.texts()),
           [t for t in _m205ui.texts() if "in the sidebar" in t])
     _m205ui.pick("  video in the sidebar")
     _m205ui.settle(150)
@@ -16772,10 +16894,12 @@ try:
         _mr206 = ""
     except installer.InstallError as _x206:
         _mr206 = str(_x206)
-    check("#438: a fresh install that fails is taken back out whole - the game's own file back, no record",
+    check("#438: a fresh install that fails is taken back out whole - the game's own file back, "
+          "a record of the reason only",
           (_dr206 / "dinput8.dll").read_bytes() == b"MZ the game's own"
-          and not (_dr206 / installer.MANIFEST).exists()
-          and sorted(p.name for p in _dr206.iterdir()) == ["Game.exe", "dinput8.dll"],
+          and json.loads((_dr206 / installer.MANIFEST).read_text(encoding="utf8")).get("files") == []
+          and sorted(p.name for p in _dr206.iterdir()) == sorted(
+              ["Game.exe", "dinput8.dll", installer.MANIFEST]),
           sorted(p.name for p in _dr206.iterdir()))
     check("...it says so in words, with the host, and the cause is the last line the result card shows",
           _mr206.startswith("Nothing of it was left in the game folder")
@@ -17002,6 +17126,20 @@ _ap206 = _ap206m.plan(dlss.STANDALONE, [dlss.FEEDER, dlss.BRIDGE, dlss.STANDALON
 check("...and a pass starts on the route the page recommends",
       _ap206[0] == _moved206.recommended, _ap206)
 
+# The driver inside the order: 616.64 ran the feeder in 4 of 18 against 103
+# of 197 on every driver; a route with fewer but clean results goes first.
+_drv206 = {"games": {"a.exe": {"routes": {dlss.FEEDER: {"worked": 103, "failed": 94}}},
+                     "b.exe": {"routes": {dlss.BRIDGE: {"worked": 3, "failed": 2}}}},
+           "by_driver": {"616.64": {dlss.FEEDER: {"worked": 4, "failed": 14}}}}
+_rk206d = community.rank_routes(_drv206, _FakeGame("nobody.exe"), [dlss.FEEDER, dlss.BRIDGE], "", "616.64")
+_rk206n = community.rank_routes(_drv206, _FakeGame("nobody.exe"), [dlss.FEEDER, dlss.BRIDGE], "", "")
+check("rank_routes: a route clearly worse on this driver drops below one with clean results",
+      [n for n, _ in _rk206d] == [dlss.BRIDGE, dlss.FEEDER]
+      and "on driver 616.64: 4 of 18" in dict(_rk206d)[dlss.FEEDER], _rk206d)
+check("...and with no driver the order is the plain one",
+      [n for n, _ in _rk206n] == [dlss.FEEDER, dlss.BRIDGE]
+      and "on driver" not in dict(_rk206n)[dlss.FEEDER], _rk206n)
+
 # F6: the driver, inside the route. Across all routes 616.64 was 7 of 28 and
 # 617.14 16 of 22 - but 22 of 616.64's results were feeder ones and 5 of
 # 617.14's; the comparison was the route mix.
@@ -17107,8 +17245,9 @@ check("...the window runs it a few seconds after it is up, off the Tk thread",
       "root.after(3000, self._settle_update)" in src_of(__import__("core.ui.app", fromlist=["x"]))
       and "threading.Thread(target=work" in src_of(__import__("core.ui.app", fromlist=["x"]).App._settle_update))
 check("...and the update question says how long the old build is kept",
-      "removed when the new version starts a second time" in src_of(__import__("core.ui.app", fromlist=["x"]))
-      and "so you can go back.\"" not in src_of(__import__("core.ui.app", fromlist=["x"])))
+      # the words live in lang/ since 3.0 (i18n); app.py asks for the key
+      "removed when the new version starts a second time" in (SRC_DIR / "lang" / "en.json").read_text(encoding="utf-8")
+      and "ask.update_restart.body" in src_of(__import__("core.ui.app", fromlist=["x"])))
 
 # #427: the value is shared with Windows' own switches; only our token moves.
 _m427 = _gp427.Memory()
@@ -17783,8 +17922,13 @@ try:
         _ml207 = str(_x207)
     check("a fresh install stopped by a locked file is taken back out whole - the game's own file back",
           (_dl207 / "dinput8.dll").read_bytes() == b"MZ the game's own"
-          and not (_dl207 / installer.MANIFEST).exists()
-          and sorted(p.name for p in _dl207.iterdir()) == ["Game.exe", "dinput8.dll"],
+          # the record holding only the reason stays (rollback-record, 2026-12-13):
+          # without it the next uninstall cleans by known names
+          and json.loads((_dl207 / installer.MANIFEST).read_text(encoding="utf8")).get("files") == []
+          and net.ROLLED_BACK_NOTE in json.loads(
+              (_dl207 / installer.MANIFEST).read_text(encoding="utf8")).get("notes", [])
+          and sorted(p.name for p in _dl207.iterdir()) == sorted(
+              ["Game.exe", "dinput8.dll", installer.MANIFEST]),
           sorted(p.name for p in _dl207.iterdir()))
     check("...and the message says so first and the cause last, where the result card reads it",
           _ml207.startswith("Nothing of it was left in the game folder")
@@ -18831,7 +18975,7 @@ try:
     _dg = Path(tempfile.mkdtemp(prefix="dlss5m2g_"))
     check("...and another game does not get it",
           _ri10.enable_renodx_dlss_nr(_dg, "Game.exe") == ""
-          and "HookStage" not in (_dg / "ReShade.ini").read_text(encoding="utf8"))
+          and not (_dg / "ReShade.ini").is_file())
     (_dm / "ReShade.ini").write_text("[RENODX-DLSS]\nDirectNeuralRenderingHookStage=2\n", encoding="utf8")
     _kept10 = _ri10.enable_renodx_dlss_nr(_dm, "Mafia II Definitive Edition.exe")
     check("...and a stage the person set is left alone, and said to be (gate 2.1.0)",
@@ -19283,10 +19427,25 @@ try:
         "GITC-Uplift's helper did not run": _reg13 + "12:00:01:000 [1] | ERROR | [Uplift] error: Uplift's 64-bit helper stopped\n",
         # 2.1.1: the switch is read, not guessed (gate 2.1.0 ORTA)
         "Switched on, but no frame got NR": _reg13 + "12:00:02:000 [1] | INFO  | [Uplift] Enabled set to 1 in ReShade.ini\n",
+        # #1001: 1.8.0/2.0.0 lines, copied from the reporter's logs and the binaries
+        "Working.\x00run": _reg13 + "12:01:00:000 [1] | INFO  | [Uplift] NR running: 3548 frames with Launchpad's motion "
+        "vectors in 59 s, of a 60 s run; private 9172 MiB, VRAM 5529 MiB\n",
+        "Working.\x00diag": "12:00:00:000 [1] | INFO  | [Uplift] Uplift 2.0.0 registered (build 12, ReShade API 20, Dear ImGui "
+        "1.92, ReShade 6.8.0)\n12:00:09:000 [1] | INFO  | [Uplift] NR diagnostic: enabled D3D12 evaluation recorded (NGX "
+        "0x00000001, handle 0x1d962fc0910, style 2, mask mode 1, intensity 1, character mask true, motion true, native "
+        "control mask false); runtime network: CC_Control_History_Blend\n",
+        "Working.\x00helper": _reg13 + "12:02:00:000 [1] | INFO  | [Uplift] helper: NR running: 6685 frames with no motion "
+        "vectors in 120 s, of a 120 s run; private 1 MiB, VRAM 2 MiB\n",
+        "Loaded and set up; no neural frame yet\x00zero": _reg13 + "12:01:00:000 [1] | INFO  | [Uplift] NR running: 0 frames "
+        "with no motion vectors in 60 s, of a 60 s run; private 1 MiB, VRAM 2 MiB\n",
+        "the game's device was lost": _reg13 + "12:01:00:000 [1] | INFO  | [Uplift] NR running: 900 frames with no motion "
+        "vectors in 60 s, of a 60 s run; private 1 MiB, VRAM 2 MiB\n12:01:30:000 [1] | ERROR | [Uplift] error: The game's "
+        "device was removed (0x887a0005) soon after NR ran inside its frame: the DLSS placements stay off from the next "
+        "start (Clear latch to try again)\n",
     }
     _got13 = {k: _rt13._analyse_uplift(_Rep13(route="uplift"), v).verdict for k, v in _cases13.items()}
     check("GITC-Uplift's own ReShade.log lines decide the answer, worst first",
-          all(k in v for k, v in _got13.items()), _got13)
+          all(k.split("\x00")[0] in v for k, v in _got13.items()), _got13)
     check("...and every one of those answers is staged",
           not any(_vd13.stage(v)[0].startswith("unmapped") for v in _got13.values()),
           {v: _vd13.stage(v)[0] for v in _got13.values()})
@@ -19495,6 +19654,4147 @@ try:
 except Exception as _e14:
     import traceback as _tb14
     check("the 2.1.1 section ran to its end", False, "".join(_tb14.format_exception(_e14))[-900:])
+
+
+section("2.1.2: archives refused before the first write (#1025), GITC-Uplift 2.0.0 (#1001)")
+try:
+    import zipfile as _zf15
+    _d15 = Path(tempfile.mkdtemp())
+
+    def _mk15(name, members, link=False):
+        _p = _d15 / name
+        with _zf15.ZipFile(_p, "w") as _z:
+            for _m in members:
+                _zi = _zf15.ZipInfo(_m)
+                if link:
+                    _zi.external_attr = 0o120777 << 16
+                _z.writestr(_zi, "x")
+        return _p
+
+    _res15 = {}
+    for _n15, _mem15, _lk15 in (("ok", ["top/OptiScaler.dll", "top/a/b.txt"], False),
+                                ("parent", ["../x"], False), ("nested", ["a/../../x"], False),
+                                ("absolute", ["C:/x"], False), ("rooted", ["/x"], False),
+                                ("link", ["l"], True)):
+        try:
+            net.unzip_inside(_mk15(_n15 + ".zip", _mem15, _lk15), _d15 / ("out_" + _n15))
+            _res15[_n15] = "extracted"
+        except net.OutsideError:
+            _res15[_n15] = "refused" if not (_d15 / ("out_" + _n15)).exists() else "refused after writing"
+    check("a downloaded zip with .., an absolute name or a link member is refused before anything is written",
+          _res15 == {"ok": "extracted", "parent": "refused", "nested": "refused", "absolute": "refused",
+                     "rooted": "refused", "link": "refused"}, _res15)
+    (_d15 / "tree" / "real").mkdir(parents=True)
+    net.refuse_links(_d15 / "tree")
+    _j15 = subprocess.run(["cmd", "/c", "mklink", "/J", str(_d15 / "tree" / "j"), str(_d15)],
+                          capture_output=True, text=True)
+    try:
+        net.refuse_links(_d15 / "tree")
+        _jr15 = "passed"
+    except net.OutsideError:
+        _jr15 = "refused"
+    check("a junction left by 7-Zip or tar.exe is refused, a plain tree is not",
+          _j15.returncode != 0 or _jr15 == "refused", (_j15.returncode, _jr15))
+    os.rmdir(_d15 / "tree" / "j") if (_d15 / "tree" / "j").exists() else None
+    shutil.rmtree(_d15, ignore_errors=True)
+    from core.diagnose import model as _md15
+    check("the report excerpt keeps GITC-Uplift 2.0.0's registered line and its NR lines",
+          all(k in _md15._RESHADE_KEEP for k in ("registered (build ", "NR running: ", "NR diagnostic: enabled "))
+          and "registered (build " in _md15._RESHADE_DECIDES)
+except Exception as _e15:
+    import traceback as _tb15
+    check("the 2.1.2 section ran to its end", False, "".join(_tb15.format_exception(_e15))[-900:])
+
+
+section("2.1.2: the December reports (#963 #1038 #1070 #1086 #1088)")
+try:
+    from core import community as _cm16, games as _g16, pe as _pe16
+    from core.diagnose import evidence as _ev16
+    _b16 = ('**Resident Evil 3** worked on the `bridge` route.\n\n<!-- autopilot-report\n'
+            '{"api":"DX12","build":"","driver":"621.01","exe":"re3.exe","game":"Resident Evil 3",'
+            '"gpu":"NVIDIA GeForce RTX 5070","result":"worked","route":"bridge","sm":"sm_120",'
+            '"tool":"2.1.0","up":"none","v":1}\n\n')
+    check("#963: a result whose closing line is gone is still read",
+          (_cm16.parse(_b16) or {}).get("route") == "bridge")
+    check("#963: ...but not when other words follow the block",
+          _cm16.parse(_b16 + "I edited this") is None)
+    check("#1038: Resident Evil 4's Bin32 folder is not the game's name",
+          _g16.display_name(Path(r"D:/Games/Resident Evil 4/Bin32")) == "Resident Evil 4")
+    check("#1070: UnrealLightmass.exe and the other Unreal tools are never the game",
+          not any(_pe16.looks_like_game(Path(n)) for n in (
+              "UnrealLightmass.exe", "ShaderCompileWorker.exe", "UnrealFrontend.exe",
+              "SwarmAgent.exe", "UnrealPak.exe"))
+          and _pe16.looks_like_game(Path("Enslaved.exe")))
+    _d16 = Path(tempfile.mkdtemp())
+    (_d16 / "reshade-shaders" / "Shaders").mkdir(parents=True)
+    (_d16 / "reshade-shaders" / "Shaders" / "DLSS5_Feed.fx").write_text("x")
+    _m16 = {"provider": 3, "files": ["reshade-shaders/Shaders/DLSS5_Feed.fx",
+                                     "reshade-shaders/Shaders/lumenite_Kernel.fx"]}
+    check("#1086: the feeder's recorded provider shader that is gone is named",
+          _ev16._feeder_shaders_gone(_d16, _m16) == ["lumenite_Kernel.fx"])
+    check("#1086: a shader nothing recorded is never called gone",
+          _ev16._feeder_shaders_gone(_d16, {"provider": 3, "files": []}) == [])
+    shutil.rmtree(_d16, ignore_errors=True)
+except Exception as _e16:
+    import traceback as _tb16
+    check("the December section ran to its end", False, "".join(_tb16.format_exception(_e16))[-900:])
+
+
+section("2.1.2: GITC-Uplift 2.x switches NR off at start without [Uplift] StartEnabled=1")
+# GITC-Uplift 2.0.0 "NR starts disabled in every session" unless
+# StartEnabled=1 is under [Uplift] (src/addon/host_common.hpp); before this
+# the install never wrote it and a tick in its tab lasted one session.
+try:
+    from core import reshade_ini as _ri17
+    from core.diagnose import routes as _rt17, model as _md17
+    from core import verdicts as _vd17
+    _res17 = {}
+    for _pre17 in ("", "[GENERAL]\nMine=1\n", "[Uplift]\nStartEnabled=0\n"):
+        _d17 = Path(tempfile.mkdtemp(prefix="upl17_"))
+        shutil.copyfile(X64, _d17 / "Game.exe")
+        if _pre17:
+            (_d17 / "ReShade.ini").write_text(_pre17, encoding="utf8")
+        _b17 = (_d17 / "ReShade.ini").read_bytes() if _pre17 else None
+        _g17 = games.manual(_d17)
+        try:
+            _r17 = installer.install(_g17, installer.Options(path=dlss.UPLIFT), on_log=lambda t: None)
+            _ini17 = _g17.install_dir / "ReShade.ini"
+            _st17 = _ri17.Ini.load(_ini17).get("Uplift", "StartEnabled")
+            installer.uninstall(_g17, on_log=lambda t: None)
+            _res17[_pre17] = (_st17, (_ini17.read_bytes() if _ini17.is_file() else None) == _b17,
+                              any("StartEnabled is already set" in n for n in _r17.notes))
+        finally:
+            shutil.rmtree(_d17, ignore_errors=True)
+    check("the uplift install writes [Uplift] StartEnabled=1, beside the person's own ReShade.ini too",
+          _res17[""][0] == "1" and _res17["[GENERAL]\nMine=1\n"][0] == "1", _res17)
+    check("...uninstall takes it out: no ReShade.ini left, or the person's own back byte for byte",
+          all(v[1] for v in _res17.values()), _res17)
+    check("...and a StartEnabled the person set is left as it is, and the notes say so",
+          _res17["[Uplift]\nStartEnabled=0\n"][0] == "0" and _res17["[Uplift]\nStartEnabled=0\n"][2]
+          and not _res17[""][2], _res17)
+    _reg17 = "12:00:00:000 [1] | INFO  | [Uplift] Uplift 2.1.0 registered (build 5, ReShade API 1)\n"
+    _held17 = ("12:00:00:500 [1] | INFO  | [Uplift] NR starts disabled: Enabled was 1 in ReShade.ini "
+               "and StartEnabled is off\n")
+    _ud17 = Path(tempfile.mkdtemp())
+
+    def _v17(text, ini=None):
+        if ini is not None:
+            (_ud17 / "ReShade.ini").write_text(ini, encoding="utf8")
+        return _rt17._analyse_uplift(_md17.Report(route="uplift"), text, _ud17 if ini is not None else None).verdict
+
+    _off17 = _v17(_reg17 + _held17)
+    _back17 = _v17(_reg17 + _held17 + "12:00:09:000 [1] | INFO  | [Uplift] Hotkey: NR enabled\n")
+    _miss17 = _v17(_reg17, "[Uplift]\nEnabled=0\n")
+    _have17 = _v17(_reg17, "[Uplift]\nEnabled=0\nStartEnabled=1\n")
+    _old17 = _v17(_reg17.replace("2.1.0", "1.8.0"), "[Uplift]\nEnabled=0\n")
+    shutil.rmtree(_ud17, ignore_errors=True)
+    check("a 2.x log where NR was switched off at start names StartEnabled, not 'switched on, no frame'",
+          "StartEnabled" in _off17 and not _off17.startswith("Switched on") and "tick Enable" in _off17, _off17)
+    check("...turned back on by the hotkey later is 'switched on'", _back17.startswith("Switched on"), _back17)
+    check("...a 2.x install with no StartEnabled=1 says so; with it, or on 1.x, the plain 'tick Enable'",
+          "StartEnabled=1" in _miss17 and "StartEnabled" not in _have17 and "StartEnabled" not in _old17,
+          (_miss17, _have17, _old17))
+    check("...every one of them is staged, as 'set up, not switched on'",
+          all(_vd17.stage(v)[0].startswith("6") for v in (_off17, _miss17)),
+          [_vd17.stage(v) for v in (_off17, _miss17)])
+    check("...and the report excerpt keeps the line it decides on",
+          "NR starts disabled: " in _md17._RESHADE_KEEP and "Hotkey: NR " in _md17._RESHADE_KEEP)
+except Exception as _e17:
+    import traceback as _tb17
+    check("the GITC-Uplift StartEnabled section ran to its end", False,
+          "".join(_tb17.format_exception(_e17))[-900:])
+
+
+section("2.1.2: what to do after an answer, where the answer is (autopilot, did it work?, before / after, menu keys)")
+# An audit: people did not find autopilot after a failure, the watcher's
+# 'open' did not say it checks, compare was two links away from a working
+# answer, and the menus never named the keys that exist. Real clicks only.
+from types import SimpleNamespace as _faNS  # noqa: E402
+_fa = {}
+_fa_ui = _UiLive()
+try:
+    if not _fa_ui.ok:
+        check("2.1.2 answers: the window opened", False, _fa_ui.error)
+        raise RuntimeError
+    _faa = _fa_ui.app
+    _fa_sup = _ui_support([dlss.FEEDER, dlss.OPTI, dlss.BRIDGE], dlss.FEEDER)
+
+    def _fa_result(r, last=None):
+        _faa.result, _faa._last_diag = r, last
+        _faa.refresh("game")
+        _fa_ui.settle(200)
+
+    def _fa_buttons():
+        return _fa_ui.labels("button")
+
+    # 1. a verdict another route could change: autopilot over the routes not had yet
+    _fag1 = _ui_game(name="Rest Game", api="DX11", installed=True)
+    _fa_ui.enter(_fag1, _fa_sup)
+    _fa_result({"kind": "diagnosis", "ok": False, "ran": True, "findings": [],
+                "title": "It started, then the game crashed - see below"}, _faNS(route=dlss.FEEDER))
+    _fa["crash_buttons"] = _fa_buttons()
+    _fa["crash_links"] = _fa_ui.labels("link")
+    _fa_asked = []
+    with patch.object(_faa.shell, "ask", lambda *a_, **k: _fa_asked.append(a_[1]) or False):
+        _fa["rest_clicked"] = _fa_ui.press("let autopilot try the rest", "button")
+        _fa_ui.until(lambda: _fa_asked, 3.0)
+    _fa["rest_asked"] = _fa_asked[:1]
+    # 4. ...and the same crash with the work area above 50%: one click sets and writes 50
+    _fa["work_before"] = _faa.settings.get("workres")
+    _fa["work_clicked"] = _fa_ui.press("try work area 50%", "button")
+    _fa_ui.settle(200)
+    _fa["work_after"] = _faa.settings.get("workres")
+    _fa_cfg = _fag1.install_dir / "dlss5-feed.cfg"
+    _fa["work_file"] = _fa_cfg.read_text(encoding="utf8", errors="replace") if _fa_cfg.is_file() else ""
+    _fa["work_gone"] = "try work area 50%" not in _fa_buttons()
+    # a verdict no other route changes offers no pass
+    _fa_result({"kind": "diagnosis", "ok": False, "ran": True, "findings": [],
+                "title": "Inconclusive - the feed did not get far enough to tell"}, _faNS(route=dlss.FEEDER))
+    _fa["inconclusive_buttons"] = _fa_buttons()
+
+    # 3. working: before / after beside share the result
+    _fa_shown = []
+    from core import compareui as _fa_cmp
+    with patch.object(_fa_cmp, "show", lambda *a_, **k: _fa_shown.append(a_[1:])):
+        _fa_result({"kind": "diagnosis", "ok": True, "ran": True, "findings": [], "title": "Working."},
+                   _faNS(route=dlss.FEEDER))
+        _fa["ok_buttons"] = _fa_buttons()
+        _fa["ok_links"] = _fa_ui.labels("link")
+        _fa["compare_clicked"] = _fa_ui.press("before / after", "button")
+        _fa_ui.until(lambda: _fa_shown, 3.0)
+    _fa["compare_shown"] = [str(x[0]) for x in _fa_shown]
+
+    # 1. an install that stopped on a game with nothing in
+    _fag2 = _ui_game(name="Stopped Game", api="DX12")
+    _fa_ui.enter(_fag2, _fa_sup)
+    _fa_result({"kind": "failed", "title": "it stopped", "detail": "the download was refused"})
+    _fa["failed_buttons"] = _fa_buttons()
+    _fa_result({"kind": "diagnosis", "ok": True, "ran": True, "findings": [], "title": "Working."})
+    _fa["ok_not_installed"] = _fa_buttons()
+
+    # 2. the watcher's toast: 'did it work?' opens the game and reads its logs
+    _fag3 = _ui_game(name="Toast Game", api="DX12", installed=True)
+    _faa.all_games = [_fag3, _fag1, _fag2]
+    _faa.shell.show("library")
+    _fa_ui.settle(150)
+    _faa.plans.pop(str(_fag3.install_dir), None)
+    _fa_rep = _faNS(ran=True, never_ran=False, route=dlss.FEEDER, findings=[], log_time="",
+                    verdict="Not started since the install - run the game once, then check again.")
+    _faa._on_lookdiag((str(_fag3.install_dir), _fa_rep, [dlss.FEEDER, dlss.OPTI, dlss.BRIDGE]))
+    _fa_ui.settle(500)
+    _fa["toast3"] = _fa_buttons()
+    _fa_tt = next((x.tag for x in _fa_ui.kit.layers if x.tag.startswith("toast")), None)
+    _fa_card = _fa_ui.canvas.coords(_fa_ui.canvas.find_withtag(_fa_tt)[0]) if _fa_tt else [0, 0, 0, 0]
+    _fa["toast_fit"] = [(lab, _fa_ui.canvas.bbox(_fa_ui.kit.find(lab, "button"))[2] <= _fa_card[2])
+                        for lab in ("let autopilot try the rest", "did it work?")]
+    _faa.plans.pop(str(_fag3.install_dir), None)
+    _faa._on_lookdiag((str(_fag3.install_dir), _fa_rep, [dlss.FEEDER, dlss.OPTI]))
+    _fa_ui.settle(500)
+    _fa["toast2"] = _fa_buttons()
+    _fa_diag = []
+    with patch.object(dlss, "detect", lambda *a_, **k: _fa_sup), \
+            patch.object(_faa, "diagnose", lambda: _fa_diag.append(_faa.game)):
+        _fa["check_clicked"] = _fa_ui.press("did it work?", "button")
+        _fa_ui.until(lambda: _fa_diag, 6.0)
+    _fa["check_ran"] = [getattr(x, "name", None) for x in _fa_diag]
+    _fa["check_page"] = getattr(_faa.shell.page, "name", None)
+
+    # 5. the keys the menus name are the keys that work
+    _faa.shell.show("library")
+    _fa_ui.settle(250)
+    _fa_lp = _faa.shell.page
+    _fa_ui.press("scan", "button")
+    _fa_ui.settle(150)
+
+    def _fa_menu():
+        top = _fa_ui.kit.top()
+        c = _fa_ui.canvas
+        return [str(c.itemcget(i, "text")) for i in c.find_withtag(top.tag) if c.type(i) == "text"] if top else []
+    _fa["scan_menu"] = _fa_menu()
+    _fa_ui.pick("search  ctrl+f")
+    _fa["search_focus"] = _fa_ui.until(lambda: _faa.root.focus_get() is getattr(_fa_lp.field, "entry", None), 3.0)
+    _faa.root.focus_set()
+    _fa_ui.canvas.focus_force()
+    _fa_ui.settle(60)
+    _fa_picked = []
+    with patch.object(_faa, "pick_folder", lambda: _fa_picked.append(1)):
+        _fa_ui.canvas.event_generate("<KeyPress>", keysym="o", state=0x4)
+        _fa_ui.until(lambda: _fa_picked, 3.0)
+    _fa["ctrl_o"] = bool(_fa_picked)
+    _fa_ui.canvas.focus_force()
+    _fa_ui.canvas.event_generate("<KeyPress>", keysym="f", state=0x4)
+    _fa["ctrl_f"] = _fa_ui.until(lambda: _faa.root.focus_get() is getattr(_fa_lp.field, "entry", None), 3.0)
+    _faa.shell.show("library")
+    _fa_ui.settle(150)
+    _fa_card = next((cd["tag"] for cd in _fa_lp.cards if cd["g"] is _fag2), None)
+    _fa_ui.click(_fa_card, button=3)
+    _fa["card_menu"] = _fa_menu()
+    _fa_ui.canvas.event_generate("<Escape>")
+    _fa_ui.settle(100)
+    _fa_lp.sel = next((i for i, cd in enumerate(_fa_lp.cards) if cd["g"] is _fag2), None)
+    _fa_ui.canvas.focus_force()
+    _fa_ui.canvas.event_generate("<KeyPress>", keysym="Return")
+    _fa_ui.settle(150)
+    _fa["enter_opened"] = getattr(_faa.game, "name", None)
+except Exception as _fa_e:
+    import traceback as _fa_tb
+    _fa["error"] = "".join(_fa_tb.format_exception(_fa_e))[-900:]
+finally:
+    _fa_ui.close()
+    _ui_cleanup()
+check("2.1.2 answers: the section ran to its end", "error" not in _fa, _fa.get("error", "")[-300:])
+check("a crash another route could change offers 'let autopilot try the rest' first, and a real click asks "
+      "about the routes this game has not had",
+      "let autopilot try the rest" in _fa.get("crash_buttons", []) and _fa.get("rest_clicked")
+      and _fa["crash_buttons"].index("let autopilot try the rest") < _fa["crash_buttons"].index("share the result")
+      and len(_fa.get("rest_asked", [])) == 1 and "install the feeder route" not in _fa["rest_asked"][0]
+      and "optiscaler" in _fa["rest_asked"][0], (_fa.get("crash_buttons"), _fa.get("rest_asked")))
+check("...and 'try work area 50%' beside it sets 50 and writes it into the game, then goes",
+      "try work area 50%" in _fa.get("crash_buttons", []) and _fa.get("work_clicked")
+      and _fa.get("work_before") == 100 and _fa.get("work_after") == 50
+      and "work_resolution" in _fa.get("work_file", "") and "50" in _fa.get("work_file", "")
+      and _fa.get("work_gone"), {k: _fa.get(k) for k in ("work_before", "work_after", "work_file", "work_gone")})
+check("...an inconclusive answer offers neither", not {"let autopilot try the rest", "try work area 50%"}
+      & set(_fa.get("inconclusive_buttons", [])), _fa.get("inconclusive_buttons"))
+check("a working answer offers 'before / after' beside 'share the result', and a real click opens the comparison",
+      _fa.get("compare_clicked") and _fa.get("compare_shown") == [str(_fag1.install_dir)]
+      and "before / after" in _fa.get("ok_buttons", [])
+      and "before / after" not in _fa.get("ok_not_installed", ["before / after"]),
+      (_fa.get("ok_buttons"), _fa.get("compare_shown"), _fa.get("ok_not_installed")))
+check("...and 'before / after' shows once: the strip's link steps aside while the working row has it, "
+      "and is back under a failed answer",
+      (_fa.get("ok_buttons", []) + _fa.get("ok_links", [])).count("before / after") == 1
+      and "before / after" in _fa.get("crash_links", []),
+      (_fa.get("ok_links"), _fa.get("crash_links")))
+check("an install that stopped on a game with nothing in offers 'let autopilot try the rest'",
+      "let autopilot try the rest" in _fa.get("failed_buttons", []), _fa.get("failed_buttons"))
+check("the watcher's toast: 'let autopilot try the rest' with two routes left, 'try <route>' with one, "
+      "and 'did it work?' in place of 'open'",
+      "let autopilot try the rest" in _fa.get("toast3", []) and "did it work?" in _fa.get("toast3", [])
+      and "try optiscaler" in _fa.get("toast2", []) and "open" not in _fa.get("toast2", ["open"]),
+      (_fa.get("toast3"), _fa.get("toast2")))
+check("...and the toast is wide enough for both buttons", _fa.get("toast_fit") == [
+    ("let autopilot try the rest", True), ("did it work?", True)], _fa.get("toast_fit"))
+check("...and a real click on 'did it work?' opens the game and reads its logs",
+      _fa.get("check_clicked") and _fa.get("check_ran") == ["Toast Game"] and _fa.get("check_page") == "game",
+      (_fa.get("check_ran"), _fa.get("check_page")))
+check("the scan menu names ctrl+o and ctrl+f, its 'search' focuses the box, and both keys do what it says",
+      "add a game  ctrl+o" in _fa.get("scan_menu", []) and "search  ctrl+f" in _fa.get("scan_menu", [])
+      and _fa.get("search_focus") and _fa.get("ctrl_o") and _fa.get("ctrl_f"),
+      {k: _fa.get(k) for k in ("scan_menu", "search_focus", "ctrl_o", "ctrl_f")})
+check("a card's menu names enter for 'open', and enter on the selected card opens it",
+      "open  enter" in _fa.get("card_menu", []) and _fa.get("enter_opened") == "Stopped Game",
+      (_fa.get("card_menu"), _fa.get("enter_opened")))
+
+
+section("2.1.2: before/after clip - toggle key, timeline, ffmpeg command, request file")
+from core import clip as _clip
+check("the clip reads ReShade's effect key: default Scroll Lock, modifiers, 0 = unbound, junk = default",
+      _clip.effect_key(None) == (145, False, False, False)
+      and _clip.effect_key("35,1,0,1") == (35, True, False, True)
+      and _clip.effect_key("0,0,0,0")[0] == 0
+      and _clip.effect_key("x,1") == (145, False, False, False)
+      and _clip.effect_key("999,0,0,0") == (145, False, False, False))
+_ct = Path(tempfile.mkdtemp(prefix="dlss5-clip-"))
+(_ct / "ReShade.ini").write_text("[INPUT]\nKeyEffects=36,0,1,0\n")
+check("the key comes from the game's own ReShade.ini [INPUT] KeyEffects",
+      _clip.read_effect_key(_ct) == (36, False, True, False))
+_tl = _clip.timeline(_clip.DEFAULT_SECONDS)
+check("a 20 s clip is on 0-6.67, off 6.67-13.33, on 13.33-20; toggles at the two switches",
+      _clip.DEFAULT_SECONDS == 20 and [x[2] for x in _tl] == [True, False, True]
+      and _clip.toggles(20) == [_tl[1][0], _tl[2][0]] and _tl[2][1] == 20.0)
+_bad = []
+for _s in (2, 121, float("nan"), True, "10"):
+    try:
+        _clip.timeline(_s)
+        _bad.append(_s)
+    except ValueError:
+        pass
+check("clip lengths outside 3-120 s, NaN, bools and strings are refused", not _bad, _bad)
+_lf = _clip.label_filter(9)
+check("the labels switch with gte/lt (never both on one frame), the last runs to the end",
+      _lf.count("drawtext=") == 3 and "between(" not in _lf and "'DLSS 5 off'" in _lf
+      and "enable='gte(t,3.000)*lt(t,6.000)'" in _lf and _lf.endswith("enable='gte(t,6.000)'"))
+_cmd = _clip.ffmpeg_command("ff", "o.mp4", 10, region=(8, 30, 1280, 720), output_idx=1)
+_cmd_cpu = _clip.ffmpeg_command("ff", "o.mp4", 10, dda=False, nvenc=False, region=(8, 30, 1280, 720))
+check("ddagrab crops on the GPU, bgra goes straight into NVENC; the fallback is gdigrab + libx264 yuv420p",
+      "ddagrab=output_idx=1:framerate=60:dup_frames=1:offset_x=8:offset_y=30:video_size=1280x720,"
+      "hwdownload,format=bgra" in _cmd and "h264_nvenc" in _cmd and _cmd[-1] == "o.mp4"
+      and "gdigrab" in _cmd_cpu and "libx264" in _cmd_cpu
+      and _cmd_cpu[_cmd_cpu.index("-vf") + 1].endswith(",format=yuv420p")
+      and "-progress" in _cmd and _cmd[_cmd.index("-t") + 1] == "10.000")
+check("a window's region is cut to its monitor and made even; gdigrab counts from the virtual desktop",
+      _clip.region_for((-8, -8, 1929, 1089), [(0, 0, 1920, 1080)]) == (0, (0, 0, 1920, 1080))
+      and _clip.region_for((-1900, 300, -100, 901), [(0, 0, 2560, 1440), (-1920, 200, 0, 1280)], gdi=True)
+      == (1, (20, 300, 1800, 600))
+      and _clip.region_for((5000, 5000, 6000, 6000), [(0, 0, 1920, 1080)]) is None)
+check("ffmpeg's -progress clock is read from out_time_us only",
+      _clip.progress_time("out_time_us=1500000\n") == 1.5 and _clip.progress_time("out_time_us=N/A") is None
+      and _clip.progress_time("out_time_ms=5") is None)
+check("the clip lands in Videos\\DLSS5-Autopilot as <game>-<UTC>Z.mp4",
+      _clip.out_path(Path("C:/V"), "Cyber punk:2077", 1_700_000_000)
+      == Path("C:/V/DLSS5-Autopilot/Cyber_punk_2077-20231114-221320Z.mp4"))
+_now = 1_765_571_609
+check("a request file asks for its length; stale, future, bad JSON and bad lengths ask for nothing",
+      _clip.parse_request('{"seconds":15,"utc":%d}' % _now, _now) == 15.0
+      and _clip.parse_request('\ufeff{"utc":%d}' % (_now - 60), _now) == 20.0
+      and _clip.parse_request('{"utc":%d}' % (_now - 121), _now) is None
+      and _clip.parse_request('{"utc":%d}' % (_now + 6), _now) is None
+      and _clip.parse_request('{"seconds":200,"utc":%d}' % _now, _now) is None
+      and _clip.parse_request('{"utc":', _now) is None and _clip.parse_request("[1]", _now) is None)
+(_ct / _clip.REQUEST).write_text('{"seconds":8,"utc":%d}' % int(time.time()))
+_tk1 = _clip.take_request(_ct)
+check("take_request consumes the file: read once, then gone",
+      _tk1 == 8.0 and not (_ct / _clip.REQUEST).exists() and _clip.take_request(_ct) is None, _tk1)
+shutil.rmtree(_ct, ignore_errors=True)
+
+
+section("3.0.0: driver-change notice")
+from core import drivernote as _dn
+_dnd = {"games": {"a.exe": {"routes": {"feeder": {"worked": 103, "failed": 94},
+                                       "standalone": {"worked": 40, "failed": 10}}}},
+        "by_driver": {"616.64": {"feeder": {"worked": 4, "failed": 14}}}}
+_dnr = [{"name": "Game A", "exe": "a.exe", "route": "feeder", "klass": "DX11/none",
+         "renodx": "4.70", "offer": ["feeder", "standalone"]},
+        {"name": "Game B", "exe": "b.exe", "route": "optiscaler", "klass": "DX12/dlss",
+         "renodx": "", "offer": None},
+        {"name": "Game C", "exe": "c.exe", "route": "feeder", "klass": "", "renodx": "4.55",
+         "offer": None}]
+_dnn = _dn.driver_change_notes("616.56", "616.64", _dnr, _dnd)
+check("a driver update names the stale renodx-dlss5 builds, the bad route's counts and the better route",
+      len(_dnn) == 3 and "Installed with another build: Game A." in _dnn[0]
+      and "'dlss5 add-on' on auto" in _dnn[0]
+      and _dnn[1].startswith("Game A: the feeder route worked in 4 of 18 shared results on 616.64, against 103 of 197")
+      and "The standalone-dlssnr route ranks first" in _dnn[1] and "route dropdown" in _dnn[1]
+      and _dnn[2].startswith("Game C: the feeder route") and "ranks first" not in _dnn[2], _dnn)
+check("no change, no first driver and a driver outside the fault range with no finding say nothing",
+      _dn.driver_change_notes("616.64", "616.64", _dnr, _dnd) == []
+      and _dn.driver_change_notes("", "616.64", _dnr, _dnd) == []
+      and _dn.driver_change_notes("600.10", "616.56", _dnr, _dnd) == [])
+check("crossing into the fault range with nothing stale says what installs take from now on",
+      _dn.driver_change_notes("616.56", "616.70", _dnr[1:2], {}) ==
+      ["Driver 616.70 is one of the 616.64+ drivers, where renodx-dlss5 builds after 4.55 fault "
+       "inside the driver on every evaluate: installs from now on take 4.55."])
+_dnt = Path(tempfile.mkdtemp(prefix="dlss5-drivernote-"))
+_dng = _dnt / "GameA"
+_dng.mkdir()
+(_dng / "dlss5-autopilot.json").write_text(json.dumps(
+    {"exe": "a.exe", "api": "DX11", "bitness": 64, "path": "feeder", "files": ["x"],
+     "native_dlss": False, "upscaler": "", "components": {"renodx": "4.70"}}))
+with patch.object(prefs, "FILE", _dnt / "settings.json"):
+    prefs.set_("installs", [str(_dng), str(_dnt / "gone")])
+    _dn1 = _dn.check_driver_change(data=_dnd, driver="616.56")
+    _dn2 = _dn.check_driver_change(data=_dnd, driver="616.56")
+    _dn3 = _dn.check_driver_change(data=_dnd, driver="616.64")
+    _dnp = prefs.get(_dn.PREF_KEY)
+check("the first start records the driver, the same one says nothing, a new one reads the install records",
+      _dn1 == [] and _dn2 == [] and len(_dn3) == 2 and "GameA" not in _dn3[1]
+      and _dn3[1].startswith("a: the feeder route") and _dnp == "616.64", _dn3)
+shutil.rmtree(_dnt, ignore_errors=True)
+
+# ...and through the window's own start (App.__init__ -> _driver_note_tick ->
+# the worker -> _on_drivernote), not drivernote called by hand
+_dnw = Path(tempfile.mkdtemp(prefix="dlss5-drivernote-win-"))
+(_dnw / "GameA").mkdir()
+(_dnw / "GameA" / "dlss5-autopilot.json").write_text(json.dumps(
+    {"exe": "a.exe", "api": "DX11", "bitness": 64, "path": "feeder", "files": ["x"],
+     "native_dlss": False, "upscaler": "", "components": {"renodx": "4.70"}}))
+from core import gpu as _gpu_dn  # noqa: E402
+with patch.object(_gpu_dn, "driver_version", lambda *a, **k: "616.64"):
+    _uiDN = _UiLive(prefs_={"installs": [str(_dnw / "GameA")], "last_driver": "616.56"},
+                    shared=_dnd, driver_note=True)
+    try:
+        _dn_seen = _uiDN.ok and _uiDN.until(lambda: "the NVIDIA driver changed" in _uiDN.texts(), 15)
+        _dn_log = _uiDN.log()
+        from core import prefs as _p_dn  # noqa: E402
+        _dn_rec = _p_dn.get(_dn.PREF_KEY)
+        check("a changed driver with a bad route shows the notice at start: the toast, the lines in the log",
+              _dn_seen and "show it" in _uiDN.labels()
+              and "a: the feeder route worked in 4 of 18 shared results on 616.64" in _dn_log
+              and _dn_rec == "616.64",
+              (_uiDN.error or "")[-400:] or [_dn_seen, _dn_log[-400:], _dn_rec])
+    finally:
+        _uiDN.close()
+shutil.rmtree(_dnw, ignore_errors=True)
+
+
+section("3.0.0: autotune starts from the shared results for this game")
+from core import autotune as _at300  # noqa: E402
+
+_m300 = _at300.Measured("feeder", 100, fps=50.0, frames=3000,
+                        source="the feed's frame-rate line")
+_one300 = [{"resolution": 100, "fps": 50.0, "route": "feeder"}]
+_two300 = _one300 + [{"resolution": 70, "fps": 62.0, "route": "feeder"}]
+_e300 = {"name": "x", "measured": {"feeder": {"n": 4, "res": 70, "fps": 70.0}}}
+_s300 = _at300.suggest(_one300, 60, 100, "feeder", _m300, _e300)
+check("one session and a shared row for this game and route solve the frame",
+      _s300 is not None and _s300.exact and _s300.resolution == 84
+      and "4 shared results for this game" in _s300.lines[1]
+      and "on other people's cards" in _s300.lines[1], _s300)
+check("...and the person is told a second own session replaces them",
+      _s300 is not None and "replaces the shared results" in _s300.lines[-1], _s300)
+check("two own sessions: the shared row is not read",
+      _at300.suggest(_two300, 60, 100, "feeder", _m300, _e300)
+      == _at300.suggest(_two300, 60, 100, "feeder", _m300), _two300)
+_plain300 = _at300.suggest(_one300, 60, 100, "feeder", _m300)
+check("no shared row: one session is still a step, as before",
+      _plain300 is not None and not _plain300.exact and _plain300.resolution == 85,
+      _plain300)
+for _why300, _ent300 in (
+        ("fewer than community.MIN_MEASURED results",
+         {"measured": {"feeder": {"n": 2, "res": 70, "fps": 70.0}}}),
+        ("another route's row", {"measured": {"optiscaler": {"n": 9, "res": 70, "fps": 70.0}}}),
+        ("an OptiScaler-shaped row with no frame rate",
+         {"measured": {"feeder": {"n": 9, "res": 75, "ms": 6.1}}}),
+        ("junk", {"measured": {"feeder": {"n": "4", "res": 70.0, "fps": True}}}),
+        ("the same work area as the session", {"measured": {"feeder": {"n": 4, "res": 100, "fps": 55.0}}}),
+        ("a solve whose fixed part exceeds the target frame",
+         {"measured": {"feeder": {"n": 4, "res": 25, "fps": 51.0}}})):
+    check(f"...{_why300} changes nothing",
+          _at300.suggest(_one300, 60, 100, "feeder", _m300, _ent300) == _plain300, _why300)
+check("the shared row agrees with the published median",
+      _at300.shared_point(_e300, "feeder") == (70, 70.0, 4)
+      and _at300.SHARED_MIN == community.MIN_MEASURED)
+
+section("3.0.0: apply what worked, and the routes nobody has tried in a stuck game")
+from types import SimpleNamespace as _NS300s  # noqa: E402
+from urllib.parse import unquote as _unq300s  # noqa: E402
+from core.diagnose import body as _body300s  # noqa: E402
+import importlib.util as _ilu300s  # noqa: E402
+
+_g300s = _NS300s(exe=Path("Game.exe"), name="Game", api="DX12")
+_man300s = {"path": "optiscaler", "nr": {"WorkingScale": 0.75, "Passes": 2, "Style": 1},
+            "opti_build": "wilsjo2", "fg": True, "provider": 3, "feed_cfg": {"preset": 5},
+            "components": {"dlssnr": "310.8.0-RTX40"}, "files": ["C:/Users/x/secret.dll"],
+            "gpu_pref": [{"exe": "C:/Users/x/game.exe"}]}
+_set300s = community.settings_of(_man300s)
+check("the settings come from the install record, whitelisted, never the whole record",
+      _set300s == {"fg": True, "nr": "310.8.0-RTX40", "ob": "wilsjo2", "pa": 2, "pr": 0, "st": 1, "wa": 75}
+      and "secret" not in json.dumps(_set300s) and "Users" not in json.dumps(_set300s), _set300s)
+check("...the feeder's work area and preset are what it runs at when the key is absent",
+      community.settings_of({"path": "feeder", "provider": 3, "feed_cfg": {}})
+      == {"fg": False, "mv": 3, "pr": 0, "wa": 100})
+_rec300s = community.record(_g300s, "optiscaler", "worked", settings=dict(_set300s, extra="x", files=[1]))
+check("record() carries them under 'set' and nothing beyond SET_KEYS",
+      _rec300s.get("set") == _set300s, _rec300s.get("set"))
+check("a record without settings has no 'set' key (2.x shape unchanged)",
+      "set" not in community.record(_g300s, "feeder", "worked")
+      and "set" not in community.record(_g300s, "feeder", "worked", settings={"zz": 1}))
+_old300s = community.parse(community.block({"v": 1, "result": "worked", "exe": "game.exe", "route": "feeder"}))
+check("an old-format record still parses, and has no settings",
+      _old300s is not None and "set" not in _old300s, _old300s)
+_bad300s = community.parse(community.block({"v": 1, "result": "worked", "set": {
+    "pa": 99, "wa": float("nan"), "ob": "x-->y", "nr": "ok", "zz": 1, "fg": 1}}))
+check("parse() keeps only checked keys and values out of a hand-written block",
+      _bad300s is not None and _bad300s.get("set") == {"nr": "ok"}, _bad300s)
+check("...and drops a 'set' with nothing usable in it",
+      "set" not in community.parse(community.block({"v": 1, "result": "worked", "set": {"zz": 1}})))
+
+# the URL cap: the longest record the tool can write, settings at their widest
+_big300s = {"fg": True, "mv": 15, "nr": "N" * community.TAG_MAX, "ob": "O" * community.TAG_MAX,
+            "pa": 10, "pr": 63, "st": 15, "wa": 100}
+_long300s = community.record(
+    _NS300s(exe=Path("\u00e9" * 60 + ".exe"), name="\u4e2d" * 80), "standalone", "failed", api="UNKNOWN",
+    build="b" * 60, gpu_sm=120, gpu_name="\u00e9" * 40, driver="999.99", version="3.0.0",
+    measured={"res": 100, "ms": 9999.99, "fps": 9999.99}, said_by="person", upscaler="none", settings=_big300s)
+_u300s = community.issue_url(_long300s, "n" * 600)
+check("the longest shared result with settings stays under the issue URL cap",
+      len(_u300s) < _body300s.URL_MAX, (len(_u300s), _body300s.URL_MAX))
+check("...and the settings arrive intact through the link",
+      community.parse(_unq300s(_u300s)).get("set") == _big300s)
+
+_row300s = community.settings_row([{"pa": 2, "wa": 75}] * 3 + [{"pa": 3}, {"zz": 1}, "x"])
+check("the build adds up the most common working combination with its count",
+      _row300s == {"n": 3, "of": 4, "set": {"pa": 2, "wa": 75}}, _row300s)
+check("...a tie goes to the same row every rebuild",
+      community.settings_row([{"pa": 3}, {"pa": 2}]) == community.settings_row([{"pa": 2}, {"pa": 3}]))
+
+
+def _data300s(row, routes=None):
+    e = {"settings": {"optiscaler": row}}
+    if routes is not None:
+        e["routes"] = routes
+    return {"games": {"game.exe": e}}
+
+
+check("worked_settings returns (settings, N, M) from MIN_SETTINGS agreeing on",
+      community.worked_settings(_data300s(_row300s), _g300s, "optiscaler") == ({"pa": 2, "wa": 75}, 3, 4))
+check("...nothing below MIN_SETTINGS, on another route, or from a hostile row",
+      community.worked_settings(_data300s({"n": 2, "of": 2, "set": {"pa": 2}}), _g300s, "optiscaler") == ({}, 0, 0)
+      and community.worked_settings(_data300s(_row300s), _g300s, "feeder") == ({}, 0, 0)
+      and community.worked_settings(_data300s({"n": 5, "of": 4, "set": {"pa": 2}}), _g300s, "optiscaler")
+      == ({}, 0, 0)
+      and community.worked_settings(_data300s({"n": True, "of": 9, "set": {"pa": 2}}), _g300s, "optiscaler")
+      == ({}, 0, 0)
+      and community.worked_settings({"games": [1]}, _g300s, "optiscaler") == ({}, 0, 0)
+      and community.worked_settings(None, _g300s, "optiscaler") == ({}, 0, 0))
+check("...an old list without settings rows offers nothing",
+      community.worked_settings({"games": {"game.exe": {"routes": {"optiscaler": {"worked": 9, "failed": 0}}}}},
+                                _g300s, "optiscaler") == ({}, 0, 0))
+check("page_settings names the page's own settings (passes 1 is auto)",
+      community.page_settings({"pa": 1, "wa": 75, "st": 1, "ob": "wilsjo2", "mv": 3}, "optiscaler")
+      == {"nr_style": 1, "workres": 75, "opti_build": "wilsjo2", "nr_passes": 0}
+      and community.page_settings({"pr": 5, "wa": 66, "mv": 4, "fg": True, "pa": 2}, "feeder")
+      == {"mfg": True, "provider": 4, "preset": 5, "workres": 66})
+
+# the build script reads settings the same way
+_spec300s = _ilu300s.spec_from_file_location("_compat300s", SRC_DIR / ".github" / "scripts" / "compatibility.py")
+_cmod300s = _ilu300s.module_from_spec(_spec300s)
+_spec300s.loader.exec_module(_cmod300s)
+_iss300s = [{"number": 10 + i, "created_at": "2026-12-13T00:00:00Z", "body": community.issue_url(
+    community.record(_g300s, "optiscaler", res, settings=st), "")} for i, (res, st) in enumerate(
+    [("worked", {"pa": 2, "wa": 75})] * 3 + [("worked", {"pa": 3})] + [("failed", {"pa": 3})] * 4
+    + [("worked", None)])]
+for _i300s in _iss300s:
+    _i300s["body"] = _unq300s(_i300s["body"].split("&body=", 1)[1])
+_tmp300s = Path(tempfile.mkdtemp())
+with patch.object(_cmod300s, "issues", lambda *a: _iss300s), patch.object(_cmod300s, "OUT", _tmp300s / "c.json"):
+    _cmod300s.main()
+_pub300s = json.loads((_tmp300s / "c.json").read_text(encoding="utf8"))
+shutil.rmtree(_tmp300s, ignore_errors=True)
+check("the compatibility build publishes the working combination, failures and old records left out",
+      _pub300s["games"]["game.exe"].get("settings") == {"optiscaler": {"n": 3, "of": 4,
+                                                                      "set": {"pa": 2, "wa": 75}}}
+      and community.worked_settings(_pub300s, _g300s, "optiscaler") == ({"pa": 2, "wa": 75}, 3, 4),
+      _pub300s["games"]["game.exe"].get("settings"))
+
+_stuck300s = {"games": {"game.exe": {"routes": {"feeder": {"worked": 0, "failed": 3},
+                                                 "optiscaler": {"worked": 0, "failed": 1}}}},
+              "by_class": {}, "by_driver": {}}
+_un300s = community.untried_routes(_stuck300s, _g300s, ["feeder", "bridge", "uplift", "optiscaler",
+                                                         "renodx", "bridge", ""])
+check("untried routes: offered, nobody reported them here, each once, in rank order",
+      _un300s == [n for n, _w in community.rank_routes(_stuck300s, _g300s, ["bridge", "renodx"])], _un300s)
+check("...a NEVER_AUTO route is never in that list",
+      not set(_un300s) & set(dlss.NEVER_AUTO) and "uplift" in dlss.NEVER_AUTO)
+check("the sentence is said when every reported route failed",
+      community.untried_note(_stuck300s, _g300s, "bridge")
+      == f"Nobody has shared a result for {community.route_name('bridge')} in this game yet.")
+check("...and not for a tried route, a game where something worked, or a game nobody reported",
+      community.untried_note(_stuck300s, _g300s, "feeder") == ""
+      and community.untried_note({"games": {"game.exe": {"routes": {"feeder": {"worked": 1, "failed": 3}}}}},
+                                 _g300s, "bridge") == ""
+      and community.untried_note({"games": {}}, _g300s, "bridge") == "")
+
+
+section("3.0.0: the amd route - DLSSNR-AMD on a Radeon card")
+try:
+    import dataclasses as _dc6
+    import json as _js6
+    import struct as _st6
+    import tempfile as _tf6
+    import time as _ti6
+    from pathlib import Path as _P6
+    from core import amdnr as _am6, diagnose as _dg6, dlss as _dl6, games as _ga6, gpu as _gp6
+    from core import installer as _in6, pe as _pe6
+    _real6 = _gp6._adapters
+    check("Radeon names read as RDNA4 / RDNA3 / old, and a nameless iGPU as unknown",
+          [_gp6.amd_arch(n) for n in ("AMD Radeon RX 9070 XT", "AMD Radeon RX 7900 XTX",
+                                      "AMD Radeon 780M Graphics", "AMD Radeon 890M",
+                                      "AMD Radeon RX 6800", "AMD Radeon(TM) Graphics",
+                                      "NVIDIA GeForce RTX 4060 Ti")]
+          == ["rdna4", "rdna3", "rdna3", "rdna3", "old", None, None])
+    check("a Radeon beside an RTX card is not the amd route's card",
+          _gp6.amd_card_from(["AMD Radeon 780M Graphics", "NVIDIA GeForce RTX 4060 Laptop GPU"]) == (None, None))
+    check("gate 3.0: an NVIDIA card whose model is unread (GTX 970, MX450) beside a Ryzen iGPU is "
+          "still NVIDIA - the amd route is not its answer",
+          _gp6.amd_card_from(["NVIDIA GeForce GTX 970", "AMD Radeon(TM) Graphics"]) == (None, None)
+          and _gp6.amd_card_from(["AMD Radeon 780M Graphics", "NVIDIA GeForce MX450"]) == (None, None)
+          and _gp6.amd_card_from(["AMD Radeon 780M Graphics"])[0] == "AMD Radeon 780M Graphics")
+    check("an RX 6000 is refused by name, an RX 9000 is not",
+          bool(_gp6.amd_refusal("AMD Radeon RX 6800", "old"))
+          and _gp6.amd_refusal("AMD Radeon RX 9070 XT", "rdna4") is None)
+    _d6 = _P6(_tf6.mkdtemp(prefix="amd_"))
+    shutil.copyfile(sys.executable, _d6 / "Game.exe")
+    try:
+        _gp6._adapters = lambda: ["AMD Radeon RX 9070 XT"]
+        _s6 = _dl6.detect(_d6, _d6, "DX11", 64)
+        check("on a Radeon PC the amd route is the one option and the recommendation",
+              _s6.options == ["amd"] and _s6.recommended == "amd" and _s6.supported, _s6)
+        _s6 = _dl6.detect(_d6, _d6, "DX9", 32)
+        check("...and a DirectX 9 game gets no route, with DLSSNR-AMD's reason",
+              _s6.options == [] and not _s6.supported and "DXVK" in _s6.why_not, _s6)
+        check("a 64-bit game with an upscaler option takes the OptiScaler plugin, others ReShade",
+              _am6.sub_route("DX12", 64, True, "") == "optiscaler"
+              and _am6.sub_route("DX12", 64, False, "") == "reshade-feeder"
+              and _am6.sub_route("DX11", 32, False, "") == "reshade-feeder"
+              and _am6.sub_route("Vulkan", 64, False, "") is None)
+        _g6 = _dc6.replace(_ga6.manual(_d6), api="DX11", bitness=64)
+        (_d6 / _am6.HAND_RECORD).write_text("x")
+        _pv6 = _in6.preview(_g6, _in6.Options(path="amd"))
+        check("a DLSSNR-AMD install made by its own installer is refused before the first write",
+              any(_am6.HAND_RECORD in b for b in _pv6.blockers), _pv6.blockers)
+        (_d6 / _am6.HAND_RECORD).unlink()
+        _gp6._adapters = lambda: ["AMD Radeon RX 6800 XT"]
+        try:
+            _in6.install(_g6, _in6.Options(path="amd"))
+            _r6 = "installed"
+        except _in6.InstallError as _e:
+            _r6 = str(_e)
+        check("an old Radeon is refused and nothing is written",
+              "older than RDNA3" in _r6 and sorted(p.name for p in _d6.iterdir()) == ["Game.exe"], _r6)
+        _gp6._adapters = lambda: ["NVIDIA GeForce RTX 4060 Ti"]
+        _s6 = _dl6.detect(_d6, _d6, "DX11", 64)
+        check("on an NVIDIA PC the amd route is never offered", "amd" not in _s6.options, _s6.options)
+        _pv6 = _in6.preview(_g6, _in6.Options(path="amd"))
+        check("...and picking it anyway is a preview blocker", any("Radeon" in b for b in _pv6.blockers))
+    finally:
+        _gp6._adapters = _real6
+    _src6 = src_of(_in6.install)
+    check("the amd refusal and the download come before the previous route is taken out",
+          0 < _src6.index("why_amd = _amd_refusal(g, opt)") < _src6.index("amdnr.prepare(")
+          < _src6.index("previous = _previous_route(root)"))
+    _w6 = b"\x01\x02\x03\x04"
+    _hdr6 = 16 + 4 + 2 + 16
+    _base6 = b"NRMODEL1" + _st6.pack("<I", 1) + b"\0" * 4 + _st6.pack("<I", 2) + b"w0" \
+        + _st6.pack("<QQ", _hdr6, 4) + _w6
+    _diff6 = b"NRXDIFF1" + _st6.pack("<I", 1) + _st6.pack("<I", 2) + b"w0" + _st6.pack("<Q", 4) + b"\xff" * 4
+    check("the weights difference XORs an entry in place",
+          _am6.delta(_base6, _diff6)[-4:] == bytes(x ^ 0xff for x in _w6))
+    check("dlssnr-amd.log: loaded, ran (the binaries' own count line), and its own reason",
+          _am6.read_log("[nr] ReShade add-on loaded from x\n[nr] session: 600 evaluations ran NR, 0 passed")
+          == {"loaded": True, "ran": True, "why": ""}
+          and _am6.read_log("Cannot run: no device\n")["why"] == "Cannot run: no device")
+    check("the overlay's 'NR on WxH, network' and 'Frames: N with NR' are not log lines",
+          not _am6.read_log("NR on 1920x1080, network 960x544, 2 passes\nFrames: 9 with NR")["ran"])
+    check("a reason quoted inside or before the proof NR ran does not beat it",
+          _am6.read_log("Cannot run: a\n[nr] last 10 s: 600 evaluations ran NR, 3 passed "
+                        "the frame through (3 x Cannot run: b); c\n") == {"loaded": False, "ran": True, "why": ""}
+          and _am6.read_log("[nr] session: 5 evaluations ran NR\nNot running: d\n")["why"] == "Not running: d")
+    check("a huge count and a non-ASCII digit read the same in both twins",
+          _am6.read_log("[nr] session: 99999999999999999999999 evaluations ran NR")["ran"]
+          and not _am6.read_log("[nr] session: ٣ evaluations ran NR")["ran"])
+    check("the build list's NVIDIA 310.9.16 is picked, not the patched one",
+          _am6.dlssnr_entry([{"label": "310.9.16"}, {"label": "310.9.16-nvidia"}])["label"] == "310.9.16-nvidia")
+    # did it work?, uninstall and the folder scan over a hand-built install
+    _m6 = {"path": "amd", "proxy": "dxgi.dll", "exe": "Game.exe", "bitness": 64, "complete": True,
+           "files": ["dxgi.dll", "dlssnr_amd.addon64", "dlssnr-amd.ini", "dlssnr-amd/CC_SMALL_FP8.bin"]}
+    (_d6 / "dlss5-autopilot.json").write_text(_js6.dumps(_m6), encoding="utf8")
+    _t6 = _ti6.time() - 100
+    os.utime(_d6 / "dlss5-autopilot.json", (_t6, _t6))
+    for _f in _m6["files"]:
+        (_d6 / _f).parent.mkdir(parents=True, exist_ok=True)
+        (_d6 / _f).write_bytes(b"MZ")
+    (_d6 / "dlssnr-amd" / _am6.PROBE).write_bytes(b"MZ")
+    check("did it work? before a start: nothing to read yet",
+          _dg6.analyse(_d6).verdict.startswith("Nothing to read yet"), _dg6.analyse(_d6).verdict)
+    (_d6 / _am6.LOG).write_text("[nr] ReShade add-on loaded\n[nr] last 10 s: 600 evaluations ran NR, "
+                                "3 passed the frame through (3 x Cannot run: x); ok\n")
+    check("...and after a run that delivered NR frames: working",
+          _dg6.analyse(_d6).verdict.startswith("Working"), _dg6.analyse(_d6).verdict)
+    check("the NR Control probe under dlssnr-amd\\ is never the game",
+          not any("nr_present_probe" in str(p).lower() for p in _pe6._walk_exes(_d6)))
+    (_d6 / "dlssnr-amd" / "nr-cache.bin").write_bytes(b"x")
+    list(_in6.uninstall(_dc6.replace(_ga6.manual(_d6), api="DX11", bitness=64), on_log=lambda s: None))
+    check("uninstall removes what was written and the runtime folder with what it built",
+          sorted(p.name for p in _d6.iterdir()) == ["Game.exe"], sorted(p.name for p in _d6.iterdir()))
+    shutil.rmtree(_d6, ignore_errors=True)
+except Exception as _e6:
+    import traceback as _tb6
+    check("the amd route section ran to its end", False, "".join(_tb6.format_exception(_e6))[-600:])
+
+
+section("3.0 gate: the amd report, headset mode and the diagnosis's texts")
+try:
+    import json as _jsG
+    import zipfile as _zfG
+    from core import diagnose as _dgG, reportout as _roG, ownfg as _ofG, net as _ntG
+    from core import probe as _prG
+    from datetime import datetime as _dtG, timezone as _tzG
+
+    def _mkG(files, man):
+        _d = Path(tempfile.mkdtemp(prefix="gate30_"))
+        _at = time.time() - 100
+        (_d / "dlss5-autopilot.json").write_text(_jsG.dumps(man), encoding="utf8")
+        os.utime(_d / "dlss5-autopilot.json", (_at, _at))
+        for _f, _b in files.items():
+            (_d / _f).parent.mkdir(parents=True, exist_ok=True)
+            (_d / _f).write_text(_b, encoding="utf8")
+        return _d
+
+    def _bodyG(d, route):
+        return _dgG.issue_body("3.0", "x", None, "?", None, route, _dgG.analyse(d), "",
+                               Path("C:/x/autopilot.log"), d)
+    # finding 4: the amd route's log is quoted and zipped; no ReShade.ini on the plugin route
+    _amG = {"path": "amd", "proxy": "dxgi.dll", "exe": "Game.exe", "bitness": 64, "files": ["dxgi.dll"]}
+    _logG = "[nr] OptiScaler plugin up\n[nr] session: 12 evaluations ran NR, 0 passed\n"
+    _dG = _mkG({"dxgi.dll": "x", "OptiScaler.ini": "x", "dlssnr-amd.log": _logG}, _amG)
+    _bG = _bodyG(_dG, "amd")
+    check("amd report: dlssnr-amd.log has its own excerpt with the line that proved NR ran",
+          "**dlssnr-amd.log**" in _bG and "evaluations ran NR" in _bG, _bG[-1500:])
+    check("amd via the OptiScaler plugin: no ReShade.ini in the file list (it installs no ReShade)",
+          "ReShade.ini" not in _bG)
+    _keepG = _roG.reports_dir
+    try:
+        _roG.reports_dir = lambda: _dG / "reports"
+        _zG = _roG.save_zip(_bG, _dG, "Game")
+        _nG = _zfG.ZipFile(_zG).namelist() if _zG else []
+        check("amd report zip: dlssnr-amd.log is in it", "dlssnr-amd.log" in _nG, str(_nG))
+    finally:
+        _roG.reports_dir = _keepG
+    shutil.rmtree(_dG, ignore_errors=True)
+    _dG = _mkG({"dxgi.dll": "x", "dlssnr_amd.addon64": "x"}, _amG)
+    _bG = _bodyG(_dG, "amd")
+    check("amd via the ReShade add-on: ReShade.ini still listed, and a missing log is said",
+          "ReShade.ini" in _bG and "(no dlssnr-amd.log beside the game)" in _bG)
+    shutil.rmtree(_dG, ignore_errors=True)
+    # a replayed amd report reads the log back out of its excerpt
+    sys.path.insert(0, str(SRC_DIR / "_tools"))
+    import verdict_check as _vcG  # noqa: E402
+    _amG2 = dict(_amG, api="DX12", files=["dxgi.dll", "dlssnr_amd.addon64", "dlssnr-amd.ini"])
+    _rtG = []
+    for _lgG in ("[nr] ReShade add-on loaded from C:\\g (build 7)\n[nr] session: 600 evaluations ran NR, 0 passed\n",
+                 "[nr] vulkan-1.dll is loaded: x\nthis GPU (RDNA3) runs NR as ACO's machine code only, and ACO Mode is off\n",
+                 "something nobody reads\n"):
+        _dG = _mkG({"dxgi.dll": "x", "dlssnr_amd.addon64": "x", "dlssnr-amd.ini": "x", "dlssnr-amd.log": _lgG}, _amG2)
+        _rG = _dgG.analyse(_dG)
+        _pG = _dG / "report.md"
+        _pG.write_text(_dgG.issue_body("3.0", "AMD Radeon RX 7800 XT", None, "?", None, "amd", _rG, "",
+                                       Path("C:/x/autopilot.log"), _dG), encoding="utf8")
+        _aG = _vcG._answer(_pG)
+        _rtG.append((_rG.verdict, _aG.get("verdict") if isinstance(_aG, dict) else _aG))
+        shutil.rmtree(_dG, ignore_errors=True)
+    check("a replayed amd report reproduces its verdict (Working, a reason, an unread log)",
+          all(a == b for a, b in _rtG), str(_rtG))
+    # finding 5: headset mode is said, in the verdict and the report
+    _hsG = {"path": "feeder", "proxy": "", "exe": "Game.exe", "bitness": 64, "api": "DX11",
+            "vr": True, "vr_headset": True, "files": ["dlss5-feed.addon64"]}
+    _dG = _mkG({"dlss5-feed.addon64": "x"}, _hsG)
+    _vG = _dgG.analyse(_dG).verdict
+    _bG = _bodyG(_dG, "feeder")
+    check("headset mode with no log: the verdict says headset mode, not 'the proxy name or the executable'",
+          _vG.startswith("VR headset mode is on") and "proxy name" not in _bG, _vG)
+    check("...the report says headset mode is on, and the advice names the real control",
+          "- VR headset mode: on" in _bG
+          and any("'headset mode (no proxy DLL)'" in (f.detail or "") for f in _dgG.analyse(_dG).findings))
+    shutil.rmtree(_dG, ignore_errors=True)
+    _dG = _mkG({"dlss5-feed.addon64": "x", "dxgi.dll": "x"}, dict(_hsG, proxy="dxgi.dll"))
+    check("...a desktop install (a proxy on the record) is not called headset mode",
+          not _dgG.analyse(_dG).verdict.startswith("VR headset"), _dgG.analyse(_dG).verdict)
+    shutil.rmtree(_dG, ignore_errors=True)
+
+    # finding 6: "never" only after a shutdown; 'work area' only where it is shown
+    def _hbG(**kw):
+        _s = time.time() - 30
+        _iso = lambda t: _dtG.fromtimestamp(t, _tzG.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+        _h = {"probe": "dlss5-probe", "probe_version": "0.4.0", "reason": "shutdown", "api": "d3d11",
+              "presents": 500, "reshade_presents": 500, "effect_frames": 480,
+              "techniques_enabled": ["DLSS5_Feed.fx:DLSS5_Feed"], "started_utc": _iso(_s),
+              "last_present_utc": _iso(_s + 20)}
+        _h.update(kw)
+        return _jsG.dumps(_h)
+    _natG = {"path": "native", "proxy": "dxgi.dll", "exe": "Game.exe", "files": ["dxgi.dll"]}
+
+    def _titlesG(body, man):
+        _d = _mkG({"dxgi.dll": "x", _prG.HEARTBEAT: body}, man)
+        _r = _dgG.analyse(_d)
+        shutil.rmtree(_d, ignore_errors=True)
+        return [(f.title if hasattr(f, "title") else str(f)) + " | " + (getattr(f, "detail", "") or "")
+                for f in _r.findings]
+    _tG = "\n".join(_titlesG(_hbG(presents=0, effect_frames=0, reason="tick"), _natG))
+    check("a probe still running with no frame: 'not ... yet', never 'never presented'",
+          "has not presented a frame through ReShade yet" in _tG and "never presented" not in _tG, _tG)
+    _tG = "\n".join(_titlesG(_hbG(presents=0, effect_frames=0), _natG))
+    check("...after a shutdown with no frame: 'never presented', with 'did it work?' quoted",
+          "never presented a frame" in _tG and "press 'did it work?' again" in _tG, _tG)
+    _tG = "\n".join(_titlesG(_hbG(vram_used_mb=7400, vram_budget_mb=8000), _natG))
+    check("VRAM advice on a route with no work-area control does not offer it",
+          "near the VRAM limit" in _tG and "work area" not in _tG, _tG)
+    _tG = "\n".join(_titlesG(_hbG(vram_used_mb=7400, vram_budget_mb=8000),
+                             {"path": "feeder", "proxy": "dxgi.dll", "exe": "Game.exe", "api": "DX11",
+                              "bitness": 64, "files": ["dxgi.dll"]}))
+    check("...and on the 64-bit D3D11 feeder, where it is shown, it does", "'work area'" in _tG, _tG)
+    # the disk-full advice names the drive
+    _dG = _mkG({}, {"complete": False, "notes": [_ntG.DISK_FULL_NOTE]})
+    _dvG = os.path.splitroot(str(_dG))[0].upper()
+    _tG = "\n".join(getattr(f, "detail", "") or "" for f in _dgG.analyse(_dG).findings)
+    check("disk full: the advice names the drive", f"drive {_dvG}" in _tG, _tG)
+    shutil.rmtree(_dG, ignore_errors=True)
+    # texts that over-claimed or rot, in both twins
+    _srcG = "".join((SRC_DIR / p).read_text(encoding="utf8") for p in (
+        "core/diagnose/chain.py", "core/diagnose/routes.py", "core/diagnose/process.py",
+        "rust/crates/diagnose/src/chain.rs", "rust/crates/diagnose/src/routes.rs",
+        "rust/crates/diagnose/src/process.rs", "rust/crates/ownfg/src/lib.rs"))
+    _badG = [w for w in ("Since 2.0.0", "the stable release is", "Set the build back", "press did it work?",
+                         "has Clear latch to", "press Clear latch in", "not run on this project's own card")
+             if w in _srcG]
+    check("no rotting or unnamed-control wording left in the diagnosis (both twins)", not _badG, str(_badG))
+    check("GITC-Uplift's button is named as the add-on labels it, in both twins",
+          _srcG.count("'Clear latch for next launch'") >= 4)
+    check("a list of gone shaders is 'them', not 'it' (both twins)",
+          _srcG.count("The install wrote them there") == 4)
+    check("own frame generation: 'experimental - please share the result', no 'not run here' wording",
+          _ofG.UNTRIED == "experimental - please share the result")
+except Exception as _eG:
+    import traceback as _tbG
+    check("the 3.0 gate diagnosis section ran to its end", False, "".join(_tbG.format_exception(_eG))[-900:])
+
+
+section("NR on a second GPU: listed, and honestly not possible")
+try:
+    from core import gpu as _g2
+    _a2 = _g2.list_adapters()
+    check("list_adapters lists this machine's hardware GPUs with a LUID each",
+          bool(_a2) and all(len(a["luid"]) == 17 and a["name"] for a in _a2), _a2)
+    _e2 = _g2.adapter_entry({"name": "NVIDIA GeForce RTX 4060 Ti", "vendor_id": 0x10DE, "vram": 8 << 30,
+                             "luid_high": -1, "luid_low": 0x125FC})
+    check("an NVIDIA entry carries arch, VRAM and the feeder's LUID format",
+          (_e2["sm"], _e2["arch"], _e2["vram_mb"], _e2["luid"], _e2["dlss"])
+          == (89, "RTX 40 (Ada Lovelace)", 8192, "FFFFFFFF:000125FC", True), _e2)
+    _i2 = _g2.adapter_entry({"name": "AMD Radeon(TM) Graphics", "vendor_id": 0x1002})
+    _s2 = _g2.second_gpu_nr([_e2, _i2])
+    check("two GPUs: never possible, and the reason names the components",
+          _s2["possible"] is False and _s2["state"] == "no_component" and "feeder" in _s2["why"]
+          and _s2["dlss_cards"] == 1, _s2)
+    check("one GPU says so", _g2.second_gpu_nr([_e2])["why"] == _g2.ONE_GPU_WHY)
+    _l2 = ("[host] device adapter: AMD Radeon(TM) Graphics  LUID 00000000:00016043  PCI 1002:13C0\n"
+           "[feed] about to create the private device on DXGI's default adapter: X  LUID 00000000:00000001\n"
+           "[feed] adapter: NVIDIA GeForce RTX 4060 Ti  LUID 00000000:000125FC  vram=7949 MB\n")
+    check("the feeder log's adapter lines are read, the 'about to create' line is not",
+          [a["who"] for a in _g2.log_adapters(_l2)] == ["helper", "game"], _g2.log_adapters(_l2))
+    check("a helper on another GPU than the game is named (feeder #100)",
+          "two GPUs" in (_g2.adapter_split(_l2) or ""), _g2.adapter_split(_l2))
+    _w2 = Path(__file__).resolve().parent.parent / "_research" / "mirror" / "dlss5-feed.log"
+    if _w2.is_file():
+        check("a working session's log (one GPU) gives no split line",
+              _g2.adapter_split(_w2.read_text(encoding="utf-8", errors="replace")) is None)
+except Exception as _e2x:
+    import traceback as _tb2
+    check("the second-GPU section ran to its end", False, "".join(_tb2.format_exception(_e2x))[-600:])
+
+
+section("3.0.0: wave B - own files, HUD untouched, look, test without DLSS, crash protection, proxy names")
+try:
+    import json as _jsB
+    import time as _tiB
+    import zipfile as _zfB
+    from core import installer as _inB, reshade_ini as _riB, net as _ntB, watch as _waB
+    from core import components as _coB, games as _gaB, optiscaler as _opB
+
+    _tmpB = Path(tempfile.mkdtemp(prefix="dlss5waveB_"))
+    _realB = (_inB.LAUNCH_CRASHES, _waB.RECORD)
+    _inB.LAUNCH_CRASHES = _tmpB / "launch-crashes.json"
+    _waB.RECORD = _tmpB / "sightings.json"
+
+    def _gameB(name):
+        d = _tmpB / name
+        d.mkdir()
+        shutil.copyfile(X64, d / "Game.exe")
+        import dataclasses as _dcB
+        return _dcB.replace(_gaB.manual(d), api="DX11", bitness=64), d
+
+    def _filesB(d):
+        return sorted(p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file())
+
+    def _iniB(d):
+        return (d / "ReShade.ini").read_text(encoding="utf8") if (d / "ReShade.ini").is_file() else ""
+
+    def _offB(*a, **k):
+        return _inB.install(*a, on_log=lambda s: None, **k)
+
+    # the person's own files, taken out of the download cache
+    _ownB = _tmpB / "own"
+    _ownB.mkdir()
+    _ntB.extract_one(_ntB.CACHE / "dlssnr-310.9.16.zip", "nvngx_dlssnr.dll", _ownB / "nvngx_dlssnr.dll")
+    _ntB.extract_one(next(_ntB.CACHE.glob("ReShade_Setup_*_Addon.exe")), "ReShade64.dll", _ownB / "ReShade64.dll")
+    _ntB.extract_one(next(_ntB.CACHE.glob("v2.0.0-DLSS5-Feeder-*.zip")), "dlss5-feed.addon64", _ownB / "my-feed.addon64")
+    shutil.copyfile(_ntB.CACHE / "OptiScaler-DLSSNR-v0.7.6.zip", _ownB / "OptiScaler.zip")
+    shutil.copyfile(_ntB.CACHE / "OptiScaler-DLSSNR-v0.8.8-OptiScaler-NR-v0.8.8-rtx40-mfg.zip",
+                    _ownB / "OptiScaler-new.zip")
+
+    # --- 1. own files: install -> install -> uninstall, bytes compared ----
+    _g, _d = _gameB("own_native")
+    _o = _inB.Options(path="native", native_dlss=True,
+                      own_files={"dlssnr": str(_ownB / "nvngx_dlssnr.dll"),
+                                 "reshade": str(_ownB / "ReShade64.dll")})
+    _r = _offB(_g, _o)
+    check("own files: the person's nvngx_dlssnr.dll and ReShade go in byte for byte",
+          (_d / "nvngx_dlssnr.dll").read_bytes() == (_ownB / "nvngx_dlssnr.dll").read_bytes()
+          and (_d / "dxgi.dll").read_bytes() == (_ownB / "ReShade64.dll").read_bytes())
+    _m = _jsB.loads((_d / "dlss5-autopilot.json").read_text(encoding="utf8"))
+    check("...recorded as own, with the path, not as a version",
+          _m["components"]["dlssnr"].startswith("own:") and _m["components"]["reshade"].startswith("own:")
+          and _m["own_files"]["dlssnr"].endswith("nvngx_dlssnr.dll"), _m.get("components"))
+    check("...and the update check does not call them behind",
+          not [i for i in _coB.check(_d) if i.name.lower().startswith(("nvngx_dlssnr", "reshade"))])
+    _o2 = _inB.options_from_manifest(_d)
+    check("...update all carries the own files", _o2.own_files == _o.own_files, _o2.own_files)
+    _offB(_g, _o2)
+    _inB.uninstall(_g, on_log=lambda s: None)
+    check("...install -> install -> uninstall leaves the game folder as it was",
+          _filesB(_d) == ["Game.exe"], _filesB(_d))
+
+    _g, _d = _gameB("own_feeder")
+    _o = _inB.Options(path="feeder", own_files={"feeder": str(_ownB / "my-feed.addon64")})
+    _offB(_g, _o)
+    check("own files: the feeder add-on is the person's, the shader the release's",
+          (_d / "dlss5-feed.addon64").read_bytes() == (_ownB / "my-feed.addon64").read_bytes()
+          and (_d / "reshade-shaders/Shaders/DLSS5_Feed.fx").is_file())
+    _inB.uninstall(_g, on_log=lambda s: None)
+    check("...and uninstall takes it out", _filesB(_d) == ["Game.exe"], _filesB(_d))
+
+    _g, _d = _gameB("own_refuse")
+    (_d / "keep.txt").write_text("x")
+    for _kind, _file, _route, _word in (
+            ("reshade", _ownB / "nvngx_dlssnr.dll", "native", "not ReShade"),
+            ("feeder", _ownB / "ReShade64.dll", "native", "does not install"),
+            ("dlssnr", _ownB / "missing.dll", "native", "not there"),
+            ("optiscaler", _ownB / "my-feed.addon64", "optiscaler", "not a .zip")):
+        try:
+            _offB(_g, _inB.Options(path=_route, native_dlss=True, own_files={_kind: str(_file)}))
+            _why = "installed"
+        except _inB.InstallError as _e:
+            _why = str(_e)
+        check(f"own files: a wrong {_kind} file is refused before the first write",
+              _word in _why and _filesB(_d) == ["Game.exe", "keep.txt"], _why[:120])
+    _src = src_of(_inB.install)
+    check("...the own-file and test-without-DLSS refusals come before the previous route is taken out",
+          0 < _src.index("why_own = own_files_problem(g, opt)") < _src.index("previous = _previous_route(root)")
+          and _src.index("why_off = nr_off_problem(opt)") < _src.index("previous = _previous_route(root)"))
+
+    # --- 7. the old forwarder goes when the new package carries none -------
+    _g, _d = _gameB("forwarder")
+    _offB(_g, _inB.Options(path="optiscaler", native_dlss=True,
+                           own_files={"optiscaler": str(_ownB / "OptiScaler.zip")}))
+    _had = (_d / _opB.FORWARDER).is_file()
+    _offB(_g, _inB.Options(path="optiscaler", native_dlss=True,
+                           own_files={"optiscaler": str(_ownB / "OptiScaler-new.zip")}))
+    _m = _jsB.loads((_d / "dlss5-autopilot.json").read_text(encoding="utf8"))
+    check("an upgrade to a package without nvngx.dll_dlssnr.dll removes the old one, and the record does not list it",
+          _had and not (_d / _opB.FORWARDER).exists() and _opB.FORWARDER not in _m["files"])
+    _inB.uninstall(_g, on_log=lambda s: None)
+    check("...and uninstall is clean", _filesB(_d) == ["Game.exe"], _filesB(_d))
+
+    # --- 2. HUD untouched ------------------------------------------------
+    _g, _d = _gameB("hud")
+    _r = _offB(_g, _inB.Options(path="optiscaler", native_dlss=True, opti_build=_opB.JANBLADE,
+                                hud_untouched=True, nr={"RunBeforeSR": False},
+                                own_files={"optiscaler": str(_ownB / "OptiScaler-new.zip")}))
+    check("HUD untouched on a pre-SR build: RunBeforeSR=true wins over a dial that said false",
+          "RunBeforeSR=true" in (_d / "OptiScaler.ini").read_text(encoding="utf8", errors="replace"))
+    _inB.uninstall(_g, on_log=lambda s: None)
+    _r = _offB(_g, _inB.Options(path="optiscaler", native_dlss=True, hud_untouched=True,
+                                own_files={"optiscaler": str(_ownB / "OptiScaler.zip")}))
+    check("...on the default build it is said not to apply, not silently dropped",
+          any("HUD untouched" in w for w in _r.warnings), _r.warnings)
+    _inB.uninstall(_g, on_log=lambda s: None)
+    _amdini = ("[Network]\r\nModel = X\r\n[RenoDX]\r\nEnabled = 1\r\nNeuralUplift = 1\r\n"
+               "NRHookPoint = 2\r\n[Log]\r\nEnabled = 1\r\n")
+    _t, _lost = _inB._amd_switches(_amdini, True, True)
+    check("amd route: HUD untouched is [RenoDX] NRHookPoint = 1, test without DLSS NeuralUplift = 0",
+          "NRHookPoint = 1\r\n" in _t and "NeuralUplift = 0\r\n" in _t and not _lost
+          and "[Log]\r\nEnabled = 1" in _t, _t)
+    check("...and a key the file no longer has is named, not invented",
+          _inB._amd_switches("[RenoDX]\nEnabled = 1\n", True, False) == ("[RenoDX]\nEnabled = 1\n", ["NRHookPoint"]))
+
+    # --- 3. look ---------------------------------------------------------
+    _g, _d = _gameB("look")
+    _offB(_g, _inB.Options(path="renodx", native_dlss=True,
+                           look={"LocalToneStrength": 80, "SkinStructureStrength": 150,
+                                 "AutoMask": 1, "GlobalToneStrength": 50, "Bogus": 3}))
+    _ini = _iniB(_d)
+    check("look: tone and character intensity as 0-1, Character Mask a switch, under [RENODX-DLSS]",
+          "DirectNeuralRenderingLocalToneStrength=0.80" in _ini
+          and "DirectNeuralRenderingSkinStructureStrength=1.00" in _ini
+          and "DirectNeuralRenderingAutoMask=1" in _ini, _ini)
+    check("...a key the pinned build does not read is never written (GlobalToneStrength is SF 0.51 only)",
+          "GlobalTone" not in _ini and "Bogus" not in _ini)
+    check("...and NeuralRenderingEnabled is gone (no build reads it, P1)", "NeuralRenderingEnabled" not in _ini)
+    _inB.uninstall(_g, on_log=lambda s: None)
+    check("...uninstall is clean", _filesB(_d) == ["Game.exe"], _filesB(_d))
+
+    # --- 4. test without DLSS, per route, and back on --------------------
+    for _route, _want_off, _want_on in (
+            ("native", "NeuralUplift=0", "NeuralUplift=1"),
+            ("feeder", "NeuralUplift=0", "NeuralUplift=1"),
+            ("renodx", "DirectNeuralRenderingHookStage=0", None),
+            ("uplift", "StartEnabled=0", "StartEnabled=1")):
+        _g, _d = _gameB(f"off_{_route}")
+        _r = _offB(_g, _inB.Options(path=_route, native_dlss=_route != "feeder", nr_off=True))
+        _ini = _iniB(_d)
+        _files = _filesB(_d)
+        check(f"test without DLSS, {_route}: ReShade and the add-on are in, the add-on's own switch is off",
+              _want_off in _ini and "dxgi.dll" in _files
+              and any("Test without DLSS" in n for n in _r.notes), _ini[-200:])
+        check(f"...{_route}: the record says so, and update all keeps it",
+              _inB.options_from_manifest(_d).nr_off is True)
+        _offB(_g, _inB.Options(path=_route, native_dlss=_route != "feeder"))
+        _ini = _iniB(_d)
+        check(f"...{_route}: the next normal install switches it back on",
+              (_want_on in _ini) if _want_on else ("HookStage" not in _ini), _ini[-200:])
+        _inB.uninstall(_g, on_log=lambda s: None)
+        check(f"...{_route}: install -> install -> uninstall is clean", _filesB(_d) == ["Game.exe"], _filesB(_d))
+    _g, _d = _gameB("off_opti")
+    _offB(_g, _inB.Options(path="optiscaler", native_dlss=True, nr_off=True,
+                           own_files={"optiscaler": str(_ownB / "OptiScaler.zip")}))
+    _oi = (_d / "OptiScaler.ini").read_text(encoding="utf8", errors="replace")
+    check("test without DLSS, optiscaler: [DlssNr] Enabled=false",
+          _opB._ini_get(_oi, _opB.NR_SECTION, "Enabled") == "false")
+    _offB(_g, _inB.Options(path="optiscaler", native_dlss=True,
+                           own_files={"optiscaler": str(_ownB / "OptiScaler.zip")}))
+    _oi = (_d / "OptiScaler.ini").read_text(encoding="utf8", errors="replace")
+    check("...and back on", _opB._ini_get(_oi, _opB.NR_SECTION, "Enabled") == "true")
+    _inB.uninstall(_g, on_log=lambda s: None)
+    check("...uninstall is clean", _filesB(_d) == ["Game.exe"], _filesB(_d))
+    _g, _d = _gameB("off_refuse")
+    try:
+        _offB(_g, _inB.Options(path="standalone", native_dlss=True, nr_off=True))
+        _why = "installed"
+    except _inB.InstallError as _e:
+        _why = str(_e)
+    check("test without DLSS where no switch exists is refused before the first write",
+          "not available" in _why and _filesB(_d) == ["Game.exe"], _why[:100])
+    check("...and the preview says the same",
+          any("not available" in b for b in _inB.preview(_g, _inB.Options(path="standalone", nr_off=True)).blockers))
+
+    # --- 5. crash protection ---------------------------------------------
+    _g, _d = _gameB("crash")
+    _offB(_g, _inB.Options(path="native", native_dlss=True))
+    check("crash protection: nothing recorded, nothing offered", _inB.crash_offer(_g) == {"offer": False, "text": ""})
+    _inB.remember_launch_crash(_d, _tiB.time() + 1, "dxgi.dll", "0xc0000005")
+    check("...a crash on launch after the install is offered",
+          _inB.crash_offer(_g)["offer"] is True and "switched off" in _inB.crash_offer(_g)["text"])
+    _r = _offB(_g, _inB.Options(path="native", native_dlss=True, crash_guard=True))
+    check("...with the flag on, the next install switches the pass off and says why",
+          "NeuralUplift=0" in _iniB(_d) and any("Crash protection" in n for n in _r.notes))
+    check("...after that install the old crash is history", _inB.launch_crash(_d) == {})
+    _inB.remember_launch_crash(_d, _tiB.time() + 1)
+    check("...a crash with the pass already off is named as not DLSS 5, and not offered again",
+          _inB.crash_offer(_g)["offer"] is False and "not the neural pass" in _inB.crash_offer(_g)["text"])
+    _inB.uninstall(_g, on_log=lambda s: None)
+    check("...uninstall is clean", _filesB(_d) == ["Game.exe"], _filesB(_d))
+
+    # --- 6. another proxy name when the record says it never loaded --------
+    _g, _d = _gameB("proxy")
+    _offB(_g, _inB.Options(path="native", native_dlss=True))
+    check("proxy: no sighting, no new name", _inB.alternate_proxy(_g) == ("", ""))
+    _since = (_d / "dlss5-autopilot.json").stat().st_mtime
+    _waB.RECORD.write_text(_jsB.dumps({os.path.normcase(str(_d)): {
+        "at": _since + 5, "exe": str(_d / "Game.exe"), "name": "Game.exe",
+        "ours": [], "missing": ["dxgi.dll"]}}), encoding="utf8")
+    _alt = _inB.alternate_proxy(_g)
+    check("...the game ran and never loaded dxgi.dll: d3d11.dll is next on a DX11 game",
+          _alt[0] == "d3d11.dll" and "never loaded dxgi.dll" in _alt[1], _alt)
+    _offB(_g, _inB.Options(path="native", native_dlss=True, reshade_proxy=_alt[0]))
+    _m = _jsB.loads((_d / "dlss5-autopilot.json").read_text(encoding="utf8"))
+    check("...installed under it, the record keeps the name already tried",
+          _m["proxy"] == "d3d11.dll" and _m["proxies_tried"] == ["dxgi.dll"], _m.get("proxies_tried"))
+    _waB.RECORD.write_text(_jsB.dumps({os.path.normcase(str(_d)): {
+        "at": _tiB.time() + 5, "missing": ["d3d11.dll"]}}), encoding="utf8")
+    check("...and when that never loads either, nothing tried is offered again",
+          _inB.alternate_proxy(_g) == ("", ""), _inB.alternate_proxy(_g))
+    _inB.uninstall(_g, on_log=lambda s: None)
+    check("...uninstall is clean", _filesB(_d) == ["Game.exe"], _filesB(_d))
+    check("OptiScaler's names come from its own list",
+          _inB._proxy_choices("optiscaler", "DX12") == tuple(_opB.PROXY_NAMES)
+          and _inB._proxy_choices("native", "DX9") == ())
+
+    # --- the feeder's devices on two GPUs is the headline -----------------
+    sys.path.insert(0, str(SRC_DIR / "_tools"))
+    import replay_report as _rrB  # noqa: E402
+    from core import diagnose as _dgB
+    _feedB = ("[feed] DLSS5-Feeder 2.0.0 loaded\n"
+              "[feed] adapter: NVIDIA GeForce RTX 4060 Ti  LUID 00000000:000125FC  vram=7949 MB\n"
+              "[feed] CreateFeature failed\n")
+    _hostB = "[host] device adapter: AMD Radeon(TM) Graphics  LUID 00000000:00016043  PCI 1002:13C0\n"
+    _dB = _rrB.build("feeder", "DX11", "Game.exe", {"feed": _feedB, "host": _hostB}, 64,
+                     extra_manifest={"feed_helper": True})
+    _vB = _dgB.analyse(_dB).verdict
+    check("feeder: the game and the helper on two GPUs is the verdict, not a finding under another headline",
+          _vB.startswith("The feeder's devices are on two GPUs"), _vB)
+    shutil.rmtree(_dB, ignore_errors=True)
+    _dB = _rrB.build("feeder", "DX11", "Game.exe", {"feed": _feedB, "host": _hostB}, 64,
+                     extra_manifest={"feed_helper": True})
+    _old = time.time() - 3 * 86400
+    for _hp in _dB.rglob("dlss5-feed-host*.log"):
+        os.utime(_hp, (_old, _old))
+    check("...a helper log from another launch names no GPU split (gated like the helper verdict)",
+          "two GPUs" not in _dgB.analyse(_dB).verdict, _dgB.analyse(_dB).verdict)
+    shutil.rmtree(_dB, ignore_errors=True)
+    _dB = _rrB.build("feeder", "DX11", "Game.exe", {"feed": _feedB}, 64)
+    check("...one GPU in the log says nothing of the kind",
+          "two GPUs" not in _dgB.analyse(_dB).verdict, _dgB.analyse(_dB).verdict)
+    shutil.rmtree(_dB, ignore_errors=True)
+
+    # --- 8. P3: the VR texts say what is known ---------------------------
+    _isrc = (SRC_DIR / "core" / "installer.py").read_text(encoding="utf8")
+    check("VR texts: no 'the pass reaches the headset' promise, the known limit said instead",
+          "pass reaches the headset" not in _isrc and "not been tried with a headset" not in _isrc
+          and _isrc.count("VR: ReShade loads into the headset image") == 2)
+except Exception as _eB:
+    import traceback as _tbB
+    check("the wave B section ran to its end", False, "".join(_tbB.format_exception(_eB))[-900:])
+finally:
+    try:
+        _inB.LAUNCH_CRASHES, _waB.RECORD = _realB
+    except NameError:
+        pass
+    shutil.rmtree(_tmpB, ignore_errors=True)
+
+
+section("3.0: the deck and captures pages (rail, streaming, captures), real events")
+# The owner's 2026-12-13 rail: games, dlss, video, remix, vr, deck, captures.
+# Every control on the two pages is pressed here through the canvas.
+from core import stream as _stD
+from core.ui import capturespage as _cpD, ctl_media as _cmD, deckpage as _dpD
+import zlib as _zD
+import struct as _sD
+import webbrowser
+
+_tmpD = Path(tempfile.mkdtemp(prefix="deckcap_"))
+_envD = {k: os.environ.get(k) for k in ("DLSS5_CAPTURE_ROOT", "DLSS5_DECK")}
+os.environ["DLSS5_CAPTURE_ROOT"] = str(_tmpD / "home")
+os.environ["DLSS5_DECK"] = "0"
+
+
+def _pngD(path, w=64, h=32):
+    raw = b"".join(b"\x00" + bytes([200, 120, 40]) * w for _ in range(h))
+
+    def chunk(t, d):
+        return _sD.pack(">I", len(d)) + t + d + _sD.pack(">I", _zD.crc32(t + d) & 0xffffffff)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", _sD.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", _zD.compress(raw)) + chunk(b"IEND", b""))
+
+
+_gdD = _tmpD / "Deck Game"
+_gdD.mkdir()
+(_gdD / "DeckGame.exe").write_bytes(b"MZ")
+_gD = games.Game(name="Deck Game", folder=_gdD, exe=_gdD / "DeckGame.exe", bitness=64, api="dx12",
+                 api_detected="dx12", source="Manual", candidates=[_gdD / "DeckGame.exe"])
+_appsD = _tmpD / "apps.json"
+_appsD.write_text(json.dumps({"apps": [{"name": "Deck Game", _stD.MARK: str(_gdD)}]}), encoding="utf8")
+_srvD = _stD.Server("Apollo", str(_tmpD), str(_tmpD / "sunshine.exe"), str(_tmpD), str(_appsD), "", "0.4.6",
+                    True, True)
+_calledD: list = []
+_uiD = _UiLive()
+try:
+    if not _uiD.ok:
+        check("3.0 deck window: the window opened", False, _uiD.error)
+        raise RuntimeError
+    _shD = _uiD.app.shell
+    _railD = _shD.rail_c
+
+    def _yD(tag):
+        b = _railD.bbox(tag)
+        return b[1] if b else None
+    _orderD = [_yD(f"nav_{p}") for p in ("vr", "deck", "captures")]
+    check("the rail shows deck and captures after vr, in that order",
+          None not in _orderD and _orderD == sorted(_orderD), _orderD)
+
+    # --- deck: no streaming server on this PC
+    with patch.object(_stD, "detect", lambda *a, **k: []):
+        _uiD.click("nav_deck", canvas=_railD)
+        _uiD.until(lambda: _shD.page.name == "deck" and _uiD.app.deck_page.server is not None, 4)
+        _uiD.settle(100)
+    check("rail: deck opens the deck page", _shD.page.name == "deck", _shD.page.name)
+    _tD = _uiD.texts()
+    check("deck: the estimate is in frames per second, from the README roadmap",
+          all(v in _tD for v in ("24-26 fps", "30-32 fps", "61-63 fps", "33-34 fps", "66-68 fps"))
+          and all(v in (SRC_DIR / "README.md").read_text(encoding="utf8")
+                  for v in ("24-26 fps", "30-32", "61-63", "33-34", "66-68")), _tD[:12])
+    check("deck: TheAutomatic's DLSSNR-AMD is credited with its branch, and what is ours is named",
+          any("TheAutomatic's DLSSNR-AMD" in t and "dlssnr_rdna2_port_evaluation" in t and "added here" in t
+              for t in _tD))
+    check("deck: no server on this PC says so and offers both", "no Sunshine or Apollo on this PC" in _tD
+          and "get Apollo" in _uiD.labels() and "get Sunshine" in _uiD.labels(), _uiD.labels())
+    with patch.object(webbrowser, "open", lambda u, *a, **k: _calledD.append(("url", u))):
+        _uiD.press("results and fps: #1099")
+        _uiD.settle(60)
+    check("deck: the tracking issue link opens #1099", ("url", _dpD.TRACKING) in _calledD
+          and _dpD.TRACKING.endswith("/issues/1099"), _calledD)
+    _uiD.root.clipboard_clear()
+    _uiD.press("copy", "button")
+    _uiD.settle(80)
+    try:
+        _clipD = _uiD.root.clipboard_get()
+    except Exception as _e:
+        _clipD = repr(_e)
+    check("deck: 'copy' puts the install command on the clipboard", _clipD == _dpD.COMMAND, _clipD)
+
+    # --- deck: Apollo running, the game listed by us
+    _uiD.app.all_games = [_gD]
+    _infoD: list = []
+    with patch.object(_stD, "detect", lambda *a, **k: [_srvD]), \
+            patch.object(_shD, "info", lambda title, text: _infoD.append(text)), \
+            patch.object(_stD, "add_game", lambda g, s, *a, **k: (_calledD.append(("add", g.name, s.kind)),
+                         _stD.Change(False, "admin", "Windows lets only an administrator change it.",
+                                     steps=["Run DLSS5-Autopilot as administrator once", "Open the web UI"]))[1]), \
+            patch.object(_stD, "remove_game", lambda g, s, *a, **k: (_calledD.append(("remove", g.name)),
+                         _stD.Change(True, "removed", "Removed the game from Apollo's app list."))[1]):
+        _uiD.app.deck_page.read()
+        _uiD.until(lambda: _uiD.app.deck_page.server and _uiD.app.deck_page.server[1] is not None, 4)
+        _uiD.settle(100)
+        _tD = _uiD.texts()
+        check("deck: the running server is named with its version", "Apollo 0.4.6" in _tD and "running" in _tD,
+              [t for t in _tD if "Apollo" in t])
+        check("deck: the game our entry in apps.json names is listed with a remove link",
+              "Deck Game" in _tD and "remove" in _uiD.labels("link"), _uiD.labels("link"))
+        check("deck: the Deck-side steps are shown, numbered", "1." in _tD and any("Moonlight" in t for t in _tD))
+        _uiD.press("add to Apollo", "button")
+        _uiD.until(lambda: _infoD, 4)
+        check("deck: 'add to Apollo' adds the picked game", ("add", "Deck Game", "Apollo") in _calledD, _calledD)
+        check("deck: an 'admin' answer shows its message and the numbered steps",
+              bool(_infoD) and "administrator" in _infoD[0] and "1. Run DLSS5-Autopilot" in _infoD[0], _infoD)
+        _uiD.press("remove", "link")
+        _uiD.until(lambda: ("remove", "Deck Game") in _calledD, 4)
+        check("deck: 'remove' takes the game out", ("remove", "Deck Game") in _calledD, _calledD)
+
+    # --- captures: every empty state, then real files
+    _uiD.click("nav_captures", canvas=_railD)
+    _uiD.until(lambda: _shD.page.name == "captures" and _uiD.app.captures_page.read is not None, 4)
+    _uiD.settle(80)
+    check("rail: captures opens the captures page", _shD.page.name == "captures", _shD.page.name)
+    check("captures: nothing saved yet says so", "no captures yet" in _uiD.texts(), _uiD.texts()[:6])
+    _picD = _tmpD / "home" / "Pictures" / "DLSS5-Autopilot"
+    _vidD = _tmpD / "home" / "Videos" / "DLSS5-Autopilot"
+    _picD.mkdir(parents=True)
+    _cpD_page = _uiD.app.captures_page
+    _cpD_page.look()
+    _uiD.until(lambda: not _cpD_page.reading, 4)
+    _uiD.settle(80)
+    check("captures: an empty folder is its own state, with the folder link",
+          "the capture folders hold no captures yet" in _uiD.texts()
+          and "open pictures folder" in _uiD.labels("link"), _uiD.texts()[:6])
+    _vidD.mkdir(parents=True)
+    for _iD in range(10):
+        _pngD(_picD / f"DeckGame-2026121{_iD % 10}T10000{_iD}Z.png")
+    (_vidD / "Deck_Game-20261213-120000Z.mp4").write_bytes(b"\x00" * 2048)
+    _pngD(_picD / "DeckGame-benchmark-20261213T130000Z.png")
+    _pngD(_picD / "Somebody_Else_With_A_Very_Long_Name_That_Goes_On-20261201T000000Z.png")
+    (_picD / "notes.txt").write_text("x")
+    _cpD_page.look()
+    _uiD.until(lambda: not _cpD_page.reading and _cpD_page.read and _cpD_page.read[0], 4)
+    _uiD.until(lambda: any(v is not None for v in _cpD_page.thumbs.values()), 6)
+    _uiD.settle(120)
+    _tD = _uiD.texts()
+    check("captures: the game's captures are grouped under its library name",
+          "Deck Game" in _tD and "12" in _tD, [t for t in _tD if "Deck" in t or t.isdigit()])
+    check("captures: a capture no game claims is a group under its own name, cut to fit",
+          any(t.startswith("Somebody_Else") for t in _tD))
+    check("captures: clip, benchmark and on / off cards are labelled",
+          all(x in _tD for x in ("clip", "benchmark", "on / off")))
+    check("captures: the screenshots' thumbnails were decoded off the Tk thread",
+          sum(1 for v in _cpD_page.thumbs.values() if v is not None) >= 3, len(_cpD_page.thumbs))
+    check("captures: a game with more than 8 shows 8 and offers the rest",
+          "show all 12" in _uiD.labels("link"), _uiD.labels("link"))
+    _uiD.press("show all 12", "link")
+    _uiD.settle(80)
+    check("captures: 'show all' shows them all", "show all 12" not in _uiD.labels("link")
+          and sum(1 for lab in _uiD.labels("link") if lab.startswith("open DeckGame")) == 11,
+          sum(1 for lab in _uiD.labels("link") if lab.startswith("open DeckGame")))
+    with patch.object(os, "startfile", lambda p, *a: _calledD.append(("start", str(p))), create=True), \
+            patch.object(_cpD.subprocess, "Popen", lambda cmd, *a, **k: _calledD.append(("popen", list(cmd)))):
+        _uiD.press("open Deck_Game-20261213-120000Z.mp4", "link")
+        _uiD.settle(60)
+        _uiD.press("folder", "link")
+        _uiD.settle(60)
+        _uiD.press("open videos folder", "link")
+        _uiD.settle(60)
+    check("captures: a card opens its file", ("start", str(_vidD / "Deck_Game-20261213-120000Z.mp4")) in _calledD,
+          _calledD[-3:])
+    check("captures: 'folder' shows the file in Explorer",
+          any(c[0] == "popen" and c[1][:2] == ["explorer", "/select,"] for c in _calledD), _calledD[-3:])
+    check("captures: 'open videos folder' opens it", ("start", str(_vidD)) in _calledD, _calledD[-3:])
+    _cpD_page.show_game("Nobody")
+    _uiD.settle(80)
+    check("captures: a game with no captures says so and offers every game",
+          "no captures of Nobody yet" in _uiD.texts() and "all games" in _uiD.labels("link"))
+    _uiD.press("all games", "link")
+    _uiD.settle(80)
+    check("captures: 'all games' goes back to every game", "Deck Game" in _uiD.texts()
+          and _cpD_page.only is None)
+
+    # --- the rail item menu: both can be hidden like video, remix and vr (#293)
+    _uiD.click("nav_deck", button=3, canvas=_railD)
+    _uiD.settle(60)
+    _uiD.pick("hide deck")
+    _uiD.settle(60)
+    check("deck can be hidden from the sidebar", not _railD.find_withtag("nav_deck")
+          and prefs.get("rail_hidden") == ["deck"], prefs.get("rail_hidden"))
+    prefs.set_("rail_hidden", [])
+    _shD.draw_rail()
+except Exception as _eD:
+    import traceback as _tbD
+    check("the deck/captures section ran to its end", False, "".join(_tbD.format_exception(_eD))[-900:])
+finally:
+    _uiD.close()
+
+# on a Steam Deck the window opens on the deck page
+os.environ["DLSS5_DECK"] = "1"
+_uiD2 = _UiLive()
+try:
+    with patch.object(_stD, "detect", lambda *a, **k: []):
+        _uiD2.settle(150)
+        check("on a Steam Deck the window opens on the deck page",
+              _uiD2.ok and _uiD2.app.shell.page.name == "deck", _uiD2.ok and _uiD2.app.shell.page.name)
+finally:
+    _uiD2.close()
+check("a Steam Deck is known by its board or product name",
+      _cmD.is_deck("Jupiter", "") and _cmD.is_deck("", "Galileo") and not _cmD.is_deck("ROG Ally", "RC71L"))
+for _kD, _vD in _envD.items():
+    if _vD is None:
+        os.environ.pop(_kD, None)
+    else:
+        os.environ[_kD] = _vD
+shutil.rmtree(_tmpD, ignore_errors=True)
+
+
+section("3.0: the in-game probe - install, uninstall, update, reader, diagnosis")
+# The dlss5-probe add-on goes in beside ReShade on every route where
+# ReShade loads, the game's architecture, on the record; switched off it
+# comes back out; uninstall takes it and the files it writes while the game
+# runs; an update keeps the choice. The heartbeat is another program's file:
+# read by whitelist, tied to the launch, and its evidence lands in the
+# diagnosis as findings (the verdict stays the logs').
+try:
+    import dataclasses as _dcP
+    import json as _jsP
+    from datetime import datetime as _dtP, timezone as _tzP
+    from core import installer as _inP, probe as _prP, games as _gaP, pe as _peP, watch as _waP
+    from core import diagnose as _dgP
+
+    _tmpP = Path(tempfile.mkdtemp(prefix="dlss5probe_"))
+    _srcP = _tmpP / "addons"
+    _srcP.mkdir()
+    (_srcP / _prP.ADDON64).write_bytes(b"MZ probe 64")
+    (_srcP / _prP.ADDON32).write_bytes(b"MZ probe 32")
+    _realP = _inP.PROBE_DIR
+    _inP.PROBE_DIR = _srcP
+
+    def _gameP(name, bits=64, api="DX11"):
+        d = _tmpP / name
+        d.mkdir()
+        shutil.copyfile(X64, d / "Game.exe")
+        return _dcP.replace(_gaP.manual(d), api=api, bitness=bits), d
+
+    def _manP(d):
+        return _jsP.loads((d / _inP.MANIFEST).read_text(encoding="utf-8"))
+
+    def _isoP(t):
+        return _dtP.fromtimestamp(t, _tzP.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+    _quietP = {"on_log": lambda s: None}
+
+    # every ReShade route: the 64-bit add-on, recorded, gone after uninstall
+    for _route in (dlss.NATIVE, dlss.FEEDER, dlss.BRIDGE):
+        _g, _d = _gameP(f"r_{_route}")
+        _inP.install(_g, _inP.Options(path=_route, native_dlss=_route != dlss.FEEDER), **_quietP)
+        _m = _manP(_d)
+        check(f"probe: {_route} puts {_prP.ADDON64} beside ReShade",
+              (_d / _prP.ADDON64).read_bytes() == b"MZ probe 64" and not (_d / _prP.ADDON32).exists())
+        check(f"probe: {_route} records it and the choice",
+              _prP.ADDON64 in _m["files"] and _m.get("probe") is True, str(_m.get("files")))
+        check(f"probe: {_route} tells the person where the tab is",
+              any("'DLSS 5 Autopilot' tab" in n for n in _m.get("notes", [])))
+        (_d / _prP.HEARTBEAT).write_text("{}", encoding="utf-8")
+        (_d / _prP.BENCH).write_text("{}", encoding="utf-8")
+        (_d / _prP.CLIP_REQUEST).write_text("{}", encoding="utf-8")
+        _inP.uninstall(_g, **_quietP)
+        _left = sorted(p.name for p in _d.rglob("*") if p.is_file())
+        check(f"probe: {_route} uninstall takes the add-on and its runtime files", _left == ["Game.exe"],
+              str(_left))
+
+    # a 32-bit game gets the 32-bit build
+    _g, _d = _gameP("bits32", bits=32)
+    _inP.install(_g, _inP.Options(path=dlss.NATIVE, native_dlss=True), **_quietP)
+    check("probe: a 32-bit game gets dlss5-probe.addon32",
+          (_d / _prP.ADDON32).is_file() and not (_d / _prP.ADDON64).exists())
+    _inP.uninstall(_g, **_quietP)
+
+    # the game's own file of that name is backed up and put back
+    _g, _d = _gameP("own")
+    (_d / _prP.ADDON64).write_bytes(b"THE GAME'S OWN")
+    _inP.install(_g, _inP.Options(path=dlss.NATIVE, native_dlss=True), **_quietP)
+    check("probe: a file of that name that was there first is backed up",
+          (_d / (_prP.ADDON64 + _inP.BACKUP_SUFFIX)).read_bytes() == b"THE GAME'S OWN")
+    _inP.install(_g, _inP.Options(path=dlss.NATIVE, native_dlss=True), **_quietP)
+    check("probe: a reinstall keeps that backup on the record",
+          _prP.ADDON64 + _inP.BACKUP_SUFFIX in _manP(_d)["files"])
+    _inP.uninstall(_g, **_quietP)
+    check("probe: uninstall puts the game's own file back",
+          (_d / _prP.ADDON64).read_bytes() == b"THE GAME'S OWN")
+
+    # switched off: the earlier copy comes out; update all carries the choice
+    _g, _d = _gameP("off")
+    _inP.install(_g, _inP.Options(path=dlss.NATIVE, native_dlss=True), **_quietP)
+    _pv = _inP.preview(_g, _inP.Options(path=dlss.NATIVE, native_dlss=True, probe=False))
+    check("probe: preview says the copy comes out when it is switched off",
+          any(r.startswith(_prP.ADDON64) for r in _pv.removes), str(_pv.removes))
+    _inP.install(_g, _inP.Options(path=dlss.NATIVE, native_dlss=True, probe=False), **_quietP)
+    check("probe: switched off, the earlier copy is gone and off the record",
+          not (_d / _prP.ADDON64).exists() and _prP.ADDON64 not in _manP(_d)["files"])
+    _o = _inP.options_from_manifest(_d)
+    check("probe: update keeps 'off'", _o is not None and _o.probe is False)
+    _pv = _inP.preview(_g, _inP.Options(path=dlss.NATIVE, native_dlss=True))
+    check("probe: preview lists it when it is on", _prP.ADDON64 in _pv.writes, str(_pv.writes))
+    _m = _manP(_d)
+    _m.pop("probe", None)
+    (_d / _inP.MANIFEST).write_text(_jsP.dumps(_m), encoding="utf-8")
+    _o = _inP.options_from_manifest(_d)
+    check("probe: a record from before 3.0 updates with the probe on", _o is not None and _o.probe is True)
+    _inP.install(_g, _o, **_quietP)
+    check("probe: that update puts it in", (_d / _prP.ADDON64).is_file())
+    _inP.uninstall(_g, **_quietP)
+
+    # a route without ReShade: never installed there
+    _g, _d = _gameP("opti", api="DX12")
+    _pv = _inP.preview(_g, _inP.Options(path=dlss.OPTI, native_dlss=True))
+    check("probe: not on the OptiScaler route (no ReShade there)", _prP.ADDON64 not in _pv.writes)
+
+    # a build that carries none: skipped, nothing recorded
+    _inP.PROBE_DIR = _tmpP / "nothing-here"
+    _g, _d = _gameP("nobuild")
+    _inP.install(_g, _inP.Options(path=dlss.NATIVE, native_dlss=True), **_quietP)
+    check("probe: a build without it installs without it", not (_d / _prP.ADDON64).exists()
+          and _prP.ADDON64 not in _manP(_d)["files"])
+    _inP.uninstall(_g, **_quietP)
+    _inP.PROBE_DIR = _srcP
+
+    # our own files are never game evidence, and not a route fault when absent
+    check("probe: pe.py counts the add-ons as ours",
+          all(n in _peP._OUR_ADDONS for n in _prP.ADDONS))
+    check("probe: another DLSS hook warning does not name it",
+          _prP.ADDON64 not in _inP.other_ngx_hooks(_srcP))
+    check("probe: not loading is not a missing file of the route",
+          not _waP.essential(_prP.ADDON64) and _waP.essential("renodx-dlss5.addon64"))
+
+    # the reader: whitelist, launch tie, garbage
+    _now = time.time()
+    _hb = {"probe": "dlss5-probe", "probe_version": "0.4.0", "pid": 7, "reason": "tick", "api": "d3d11",
+           "presents": 900, "effect_frames": 880, "techniques_enabled": ["DLSS5_Feed.fx:DLSS5_Feed"],
+           "started_utc": _isoP(_now - 60), "last_present_utc": _isoP(_now - 1),
+           "vram_used_mb": 7500, "vram_budget_mb": 8192, "evil": "x" * 10,
+           "user_verdict": "not_working", "user_verdict_utc": _isoP(_now - 5), "user_note": "flicker"}
+    _rd = _tmpP / "reader"
+    _rd.mkdir()
+    (_rd / _prP.HEARTBEAT).write_text(_jsP.dumps(_hb), encoding="utf-8")
+    _r = _prP.read(_rd, since=_now - 120)
+    check("probe reader: reads a heartbeat, drops fields it does not know",
+          _r is not None and _r["presents"] == 900 and "evil" not in _r, str(_r))
+    check("probe reader: drawing on the feeder route", _r is not None and _prP.state(_r, "feeder") == "drawing")
+    check("probe reader: a heartbeat that stopped coming is stalled",
+          _r is not None and _prP.state(_r, "feeder", now=_now + 30) == "stalled")
+    check("probe reader: the person's answer", _prP.user_answer(_r) == (False, "flicker"))
+    check("probe reader: the VRAM line and the 90 % warning",
+          _prP.vram_line(_r) == "VRAM: 7.3 of 8.0 GB budget" and _prP.vram_tight(_r))
+    check("probe reader: an earlier launch's file is not this one's", _prP.read(_rd, since=_now) is None)
+    check("probe reader: another process's file is not this one's", _prP.read(_rd, pid=8) is None)
+    for _bad in (b"", b"{bad", b"\xff\xfe{}", b"[1]", _jsP.dumps({"probe": "other"}).encode(),
+                 _jsP.dumps(dict(_hb, presents=True, effect_frames=1.5, api="d3d13")).encode()):
+        (_rd / _prP.HEARTBEAT).write_bytes(_bad)
+        _r = _prP.read(_rd)
+        check(f"probe reader: garbage never raises ({_bad[:20]!r})",
+              _r is None or ("presents" not in _r and "effect_frames" not in _r and "api" not in _r))
+    check("probe reader: zero frames is 'no-frames'", _prP.state({"presents": 0}) == "no-frames")
+    check("probe reader: frames without the feed on the feeder route",
+          _prP.state({"presents": 5, "effect_frames": 5, "techniques_enabled": ["SMAA.fx:SMAA"]}, "feeder")
+          == "frames-no-feed")
+
+    # the diagnosis: the probe's evidence as findings, the verdict untouched
+    _g, _d = _gameP("diag")
+    _inP.install(_g, _inP.Options(path=dlss.NATIVE, native_dlss=True), **_quietP)
+    _before = _dgP.analyse(_d)
+    _t0 = (_d / _inP.MANIFEST).stat().st_mtime
+    (_d / _prP.HEARTBEAT).write_text(_jsP.dumps(dict(_hb, presents=0, started_utc=_isoP(_t0 + 5))),
+                                     encoding="utf-8")
+    _after = _dgP.analyse(_d)
+    _titles = [f.title for f in _after.findings]
+    # a "tick" heartbeat is a launch still running: "not yet", never "never"
+    check("probe in the diagnosis: zero frames is said",
+          "The game has not presented a frame through ReShade yet." in _titles, str(_titles))
+    check("probe in the diagnosis: the in-game answer is said",
+          "In the game you answered: it does not work." in _titles)
+    # ...except "not started": the heartbeat proves the game started (gate 3.0)
+    check("probe in the diagnosis: a 'not started' verdict is reprinted, not left beside the proof",
+          _before.verdict.startswith("Not started since the install")
+          and _after.verdict.startswith("Started since the install - the in-game probe")
+          and not any("has not been started since the install" in f.title for f in _after.findings)
+          and not any(f.title.startswith("If you DID start it") for f in _after.findings),
+          f"{_before.verdict} -> {_after.verdict}")
+    (_d / _prP.HEARTBEAT).write_text(_jsP.dumps(dict(_hb, started_utc=_isoP(_t0 - 600))), encoding="utf-8")
+    check("probe in the diagnosis: a heartbeat from before the install says nothing",
+          [f.title for f in _dgP.analyse(_d).findings] == [f.title for f in _before.findings])
+    _inP.uninstall(_g, **_quietP)
+except Exception as _eP:
+    import traceback as _tbP
+    check("the probe section ran to its end", False, "".join(_tbP.format_exception(_eP))[-900:])
+finally:
+    try:
+        _inP.PROBE_DIR = _realP
+        shutil.rmtree(_tmpP, ignore_errors=True)
+    except NameError:
+        pass
+
+# gate 3.0: the add-on's source (probe/test/run_test.bat runs it; the
+# release workflow's probe job builds and runs that before anything else)
+_cppP = (SRC_DIR / "probe" / "probe.cpp").read_text(encoding="utf8")
+_hbP = _cppP[_cppP.index("void write_heartbeat("):_cppP.index("void maybe_write(")]
+check("probe: the heartbeat is handed to its own writer thread, never written or flushed on the render thread",
+      "hb_post(std::move(o));" in _hbP and "write_atomic" not in _hbP
+      and "MOVEFILE_WRITE_THROUGH" not in _cppP[_cppP.index("bool write_atomic("):_cppP.index("void hb_flush(")]
+      and "CreateThread(nullptr, 0, hb_thread" in _cppP)
+_ovP = _cppP[_cppP.index("void on_overlay("):_cppP.index("void setup_paths(")]
+check("probe: overlay labels lower case, the benchmark button only while a DLSS 5 feed technique is enabled",
+      all(f'ImGui::Button("{b}")' in _ovP for b in ("works", "does not work", "on/off screenshot", "record 20 s clip",
+                                                         "benchmark 60 s"))
+      and 'ImGui::InputText("note (optional)"' in _ovP
+      and _ovP.index("if (!feeds.empty())") < _ovP.index('ImGui::Button("benchmark 60 s")'))
+
+
+section("i18n: the window's words in five languages")
+# lang/*.json against each other and against every t()/tn() in core/ and
+# rust/ (i18n_check.py), and the loader's own checks (test_i18n.py); both
+# run in their own process so a language switch cannot leak into this one
+for _i18n_cmd in (["test_i18n.py"], ["_tools/i18n_check.py"]):
+    _i18n_r = subprocess.run([sys.executable, *_i18n_cmd], cwd=SRC_DIR, capture_output=True,
+                             text=True, encoding="utf-8", errors="replace", timeout=300)
+    check(f"{_i18n_cmd[0]} exits 0", _i18n_r.returncode == 0,
+          ((_i18n_r.stdout or "") + (_i18n_r.stderr or ""))[-900:])
+# A function that calls t() while a local (or an enclosing function's local)
+# is named t raises UnboundLocalError or calls a widget: the log's 'pop out'
+# died that way when its Text widget was named t.
+import ast as _ast_i18n  # noqa: E402
+import symtable as _st_i18n  # noqa: E402
+
+
+def _own_calls_i18n(fn, name):
+    """Does `fn` call `name(...)` in its own scope (not in a nested def)?"""
+    todo = list(_ast_i18n.iter_child_nodes(fn))
+    while todo:
+        n = todo.pop()
+        if isinstance(n, (_ast_i18n.FunctionDef, _ast_i18n.AsyncFunctionDef, _ast_i18n.Lambda,
+                          _ast_i18n.ClassDef)):
+            continue
+        if isinstance(n, _ast_i18n.Call) and isinstance(n.func, _ast_i18n.Name) and n.func.id == name:
+            return True
+        todo.extend(_ast_i18n.iter_child_nodes(n))
+    return False
+
+
+_shadow_i18n = []
+for _p_i18n in sorted((SRC_DIR / "core").rglob("*.py")):
+    _s_i18n = _p_i18n.read_text(encoding="utf-8")
+    _tree_i18n = _ast_i18n.parse(_s_i18n)
+    _names_i18n = {a.asname or a.name for n in _ast_i18n.walk(_tree_i18n)
+                   if isinstance(n, _ast_i18n.ImportFrom) and (n.module or "").endswith("i18n")
+                   for a in n.names} & {"t", "tn", "t_or"}
+    if not _names_i18n:
+        continue
+    _fns_i18n = {(n.lineno, n.name): n for n in _ast_i18n.walk(_tree_i18n)
+                 if isinstance(n, (_ast_i18n.FunctionDef, _ast_i18n.AsyncFunctionDef))}
+    _todo_i18n = [_st_i18n.symtable(_s_i18n, str(_p_i18n), "exec")]
+    while _todo_i18n:
+        _tab = _todo_i18n.pop()
+        _todo_i18n.extend(_tab.get_children())
+        _fn = _fns_i18n.get((_tab.get_lineno(), _tab.get_name()))
+        if _tab.get_type() != "function" or _fn is None:
+            continue
+        for _nm in _names_i18n:
+            try:
+                _sym = _tab.lookup(_nm)
+            except KeyError:
+                continue
+            if (_sym.is_local() or _sym.is_free()) and _own_calls_i18n(_fn, _nm):
+                _shadow_i18n.append(f"{_p_i18n.name}:{_fn.lineno} {_fn.name}() calls {_nm}() "
+                                    f"but {_nm} is a local there")
+check("no function that calls t()/tn() has a local of the same name", not _shadow_i18n, _shadow_i18n)
+
+
+section("3.0: benchmark reader, share card, settings code, benchmarks by card")
+# The backend of three 3.0 features (PLAN-3.0 Dalga E). The probe's result
+# is a foreign writer's file; the code and the shared record are read back
+# from text anybody can type; the card is a file in the person's pictures.
+import json as _jsB  # noqa: E402
+import math as _mathB  # noqa: E402
+import tempfile as _tfB  # noqa: E402
+import time as _tmB  # noqa: E402
+from pathlib import Path as _PB  # noqa: E402
+from unittest.mock import patch as _patchB  # noqa: E402
+from core import benchmark as _bmB, community as _cmB, setcode as _scB, sharecard as _shB  # noqa: E402
+
+_nowB = int(_tmB.time())
+
+
+def _raisesB(fn) -> bool:
+    try:
+        fn()
+    except Exception:
+        return True
+    return False
+
+
+def _runB(**kw):
+    d = {"probe": "dlss5-probe", "probe_version": "0.4.0", "utc": _nowB - 30, "api": "d3d12",
+         "width": 2560, "height": 1440, "seconds": 60,
+         "on": {"frames": 3480, "avg_ms": 17.2, "p1_low_ms": 24.1},
+         "off": {"frames": 4320, "avg_ms": 13.9, "p1_low_ms": 19.0},
+         "feed_technique": "DLSS5_AIO_Feed.fx:DLSS5_AIO_Feed", "exe": "Game.exe", "work_area": 75,
+         "evil": "x" * 50}
+    d.update(kw)
+    return _jsB.dumps(d)
+
+
+_tdB = _PB(_tfB.mkdtemp(prefix="dlss5-bench-test-"))
+try:
+    # -- the reader: whitelist, ranges, stale, garbage
+    _stB, _rB, _ = _bmB.parse(_runB(), _nowB, None, "game.exe")
+    check("benchmark: a probe run reads, unknown keys dropped",
+          _stB == "ok" and "evil" not in _rB and _rB["on"]["frames"] == 3480 and _rB["work_area"] == 75, str(_rB))
+    check("benchmark: older than the request is stale, not shown as new",
+          _bmB.parse(_runB(), _nowB, _nowB - 10, "")[0] == "stale")
+    check("benchmark: dated in the future, or not the probe's, is bad",
+          _bmB.parse(_runB(utc=_nowB + 60), _nowB)[0] == "bad"
+          and _bmB.parse(_runB(probe="other"), _nowB)[0] == "bad"
+          and _bmB.parse("[" * 50000, _nowB)[0] == "bad" and _bmB.parse("", _nowB)[0] == "bad")
+    check("benchmark: another exe's run in the folder is said to be so",
+          _bmB.parse(_runB(exe="Launcher.exe"), _nowB, None, "game.exe")[0] == "other")
+    check("benchmark: an average out of range or NaN refuses the run",
+          _bmB.parse(_runB(on={"frames": 100, "avg_ms": float("nan")}), _nowB)[0] == "bad"
+          and _bmB.parse(_runB(off={"frames": 5, "avg_ms": 10}), _nowB)[0] == "bad")
+    _sB = _bmB.summary(_rB)
+    check("benchmark: the summary speaks frame rates, one cost in ms",
+          _sB["on_fps"] == 58.1 and _sB["off_fps"] == 71.9 and _sB["cost_ms"] == 3.3
+          and _sB["lines"][0].startswith("DLSS 5 on: 58.1 fps"), str(_sB))
+    check("benchmark: summary of junk is {}", _bmB.summary({"on": "x"}) == {} and _bmB.summary(None) == {})
+    # -- request / state on a real folder
+    _gB = _tdB / "game"
+    (_gB / "bin").mkdir(parents=True)
+    _exeB = _gB / "bin" / "Game.exe"
+    check("benchmark: nothing asked, nothing there -> none", _bmB.state(_gB, _exeB)[0] == "none")
+    _tB = _bmB.request(_gB, _exeB, 60, now=_nowB)
+    _reqB = _gB / "bin" / _bmB.REQUEST
+    check("benchmark: the request lands next to the exe, whole, no temp left",
+          _jsB.loads(_reqB.read_text()) == {"seconds": 60, "utc": _nowB}
+          and not (_gB / "bin" / (_bmB.REQUEST + ".tmp")).exists())
+    check("benchmark: a fresh request is pending, an old one is lost",
+          _bmB.state(_gB, _exeB, now=_nowB + 5)[0] == "pending"
+          and _bmB.state(_gB, _exeB, now=_nowB + 60 + _bmB.LOST_AFTER + 1)[0] == "lost")
+    (_gB / "bin" / _bmB.RESULT).write_text(_runB(utc=_nowB - 500), encoding="utf-8")
+    check("benchmark: last run's result while a request waits stays pending",
+          _bmB.state(_gB, _exeB, now=_nowB + 5)[0] == "pending")
+    (_gB / "bin" / _bmB.RESULT).write_text(_runB(utc=_nowB + 70), encoding="utf-8")
+    check("benchmark: the answer to the request reads ok",
+          _bmB.read(_gB, _exeB, since=_tB, now=_nowB + 80) is not None)
+    check("benchmark: cancel takes the request back", _bmB.cancel(_gB, _exeB) and not _reqB.exists())
+    try:
+        _bmB.request(_tdB / "missing" / "x", None, 60, now=_nowB)
+        _okB = False
+    except _bmB.BenchError as _e:
+        _okB = "cannot be written to" in str(_e)
+    check("benchmark: a folder that cannot be written is a BenchError with a sentence", _okB)
+    check("benchmark: a length out of range is refused", _raisesB(lambda: _bmB.request(_gB, None, 5)))
+    # -- autotune sample
+    with _patchB("core.autotune.remember") as _remB:
+        check("benchmark: a run with a work area becomes an autotune sample",
+              _bmB.remember(_gB, _rB, "feeder") and _remB.call_args[0][1].resolution == 75
+              and _remB.call_args[0][1].fps == 58.1)
+        _r2B = dict(_rB)
+        _r2B.pop("work_area")
+        check("benchmark: without a work area it is not one", not _bmB.remember(_gB, _r2B, "feeder"))
+    # -- the shared record, the issue, the workflow, the page
+    _fB = _bmB.share_fields(_rB)
+    check("share: the record's bench is frame rates and size",
+          _fB == {"on": 58.1, "off": 71.9, "w": 2560, "h": 1440, "s": 60}, str(_fB))
+    from types import SimpleNamespace as _NSB
+    _recB = _cmB.record(_NSB(exe=_PB("C:/g/Game.exe"), name="Game", api="DX12"), "feeder", "worked",
+                        gpu_name="NVIDIA GeForce RTX 4060 Ti", bench=_fB)
+    check("share: community.record carries it under bench", _recB.get("bench") == _fB)
+    check("share: bench_words is the consent sentence's part",
+          _cmB.bench_words(_fB) == "58.1 fps with DLSS 5 on, 71.9 fps off, at 2560x1440, 60 s run")
+    import urllib.parse as _upB
+    _bodyB = _upB.unquote(_cmB.issue_url(_recB).split("&body=", 1)[1])
+    check("share: the issue lists the benchmark and parses back",
+          "- benchmark: 58.1 fps with DLSS 5 on" in _bodyB and _cmB.parse(_bodyB)["bench"] == _fB)
+    check("share: a hand-edited bench is dropped, not published",
+          "bench" not in _cmB.parse('<!-- autopilot-report\n{"v": 1, "result": "worked", '
+                                    '"bench": {"on": 1e9, "off": 60}}\nautopilot-report -->'))
+    _rowsB = _cmB.bench_rows([{"gpu": "NVIDIA GeForce RTX 4060 Ti", "route": "feeder", "bench": _fB}] * 2
+                             + [{"gpu": "RTX 4060 Ti", "route": "feeder", "bench": dict(_fB, on=60.0)},
+                                {"gpu": "<script>", "route": "feeder", "bench": _fB},
+                                {"gpu": "RTX 4090", "route": "Feeder", "bench": _fB}])
+    check("compat: benchmarks by card - one row per card/route/size, the middle value",
+          len(_rowsB) == 2 and _rowsB[0]["gpu"] == "<script>" and _rowsB[1]["n"] == 3
+          and _rowsB[1]["on"] == 58.1, str(_rowsB))
+    sys.path.insert(0, str(SRC_DIR / ".github" / "scripts"))
+    import compat_page as _cpB
+    _pageB = _cpB.render({"games": {"game.exe": {"name": "Game", "routes": {"feeder": {"worked": 3, "failed": 0}},
+                                                 "bench": _rowsB + [{"gpu": "x", "route": "y", "n": 1,
+                                                                     "on": _mathB.inf, "off": 1}]}}}, [])
+    check("compat: the page carries the table and never Infinity",
+          "benchmarks by graphics card" in _pageB and "Infinity" not in _pageB
+          and _pageB.count("</script>") == 2)
+    # -- the settings code
+    _setB = {"fg": False, "nr": "310.8.0", "ob": "wilsjo2", "pa": 2, "pr": 0, "st": 0, "wa": 75}
+    _codeB = _scB.encode("optiscaler", _setB)
+    check("code: round trip, short, URL-safe", _scB.decode(_codeB) == ("optiscaler", _setB)
+          and len(_codeB) < 24 and _upB.quote(_codeB) == _codeB, _codeB)
+    check("code: every route has one", all(_scB.decode(_scB.encode(r, {"wa": 80}))[0] == r for r in _scB.ROUTES))
+    _missB = 0
+    for _iB in range(3, len(_codeB)):
+        for _chB in _scB.ALPHABET:
+            if _chB != _codeB[_iB]:
+                try:
+                    _scB.decode(_codeB[:_iB] + _chB + _codeB[_iB + 1:])
+                    _missB += 1
+                except _scB.CodeError:
+                    pass
+    check("code: every one-character typo is caught", _missB == 0, f"{_missB} passed")
+    check("code: read loosely - case, O for 0, I/L for 1, hyphens",
+          _scB.decode(_codeB.lower().replace("0", "o").replace("1", "l")[:8] + "-" + _codeB[8:].lower())[0]
+          == "optiscaler")
+    check("code: not a code / no such route say so",
+          _raisesB(lambda: _scB.decode("hello")) and _raisesB(lambda: _scB.encode("nope", {})))
+    _bodyC = "1" + _scB._chars("00011" + "00000001" + "1111111")   # feeder, wa = 25 + 127
+    check("code: a value outside the whitelist is refused, not clipped",
+          _raisesB(lambda: _scB.decode("D5-" + _bodyC + _scB._check(_bodyC))))
+    check("code: decode gives only whitelisted keys",
+          set(_scB.decode(_scB.encode("feeder", dict(_setB, x=1, mv=3)))[1]) <= set(_cmB.SET_KEYS))
+    # -- the card
+    _picsB, _vidsB = _tdB / "Pictures" / "DLSS5-Autopilot", _tdB / "Videos" / "DLSS5-Autopilot"
+    _picsB.mkdir(parents=True)
+    _vidsB.mkdir(parents=True)
+    try:
+        from PIL import Image as _ImB
+        _ImB.new("RGB", (2560, 960), (40, 90, 160)).save(_picsB / "Game-20261212T202304Z.png")
+        _haveB = True
+    except ImportError:
+        _haveB = False
+    check("card: Pillow is there to draw with (the Python build needs it)", _haveB)
+    if _haveB:
+        _outB = _shB.make("Game", _exeB, route="feeder", gpu_name="RTX 4060 Ti", driver="616.64", bench=_rB,
+                          version="3.0.0", pictures=_picsB, videos=_vidsB, clip=False, now=_nowB)
+        with _ImB.open(_outB) as _cB:
+            check("card: a 1600x900 PNG named <exe stem>-card-<UTC>.png in the pictures folder",
+                  _cB.size == (1600, 900) and _PB(_outB).name.startswith("Game-card-")
+                  and _PB(_outB).parent == _picsB, _outB)
+        _out2B = _shB.make("Nothing", None, version="3.0.0", pictures=_picsB, videos=_vidsB, clip=False,
+                           now=_nowB)
+        check("card: a second card in the same folder does not replace the first",
+              _PB(_outB).is_file() and _PB(_out2B).is_file() and _outB != _out2B)
+    _pB = _shB.plan("Game", "Game", "", "", "", None, None, None, "3.0.0", _nowB)
+    _wordsB = " ".join(t["text"] for t in _pB["texts"])
+    check("card: what is missing is said on the card, with the button that makes it",
+          _pB["missing"] == ["screenshot", "benchmark"] and "no on/off screenshot" in _wordsB
+          and "DLSS 5 Autopilot tab" in _wordsB and "BENCHMARK" not in _wordsB
+          and "benchmark 60 s" in _wordsB and "graphics card unknown" in _wordsB)
+    _pB = _shB.plan("Game", "Game", "RTX", "616.64", "feeder", _rB, ["a.png", 2560, 960], None, "3", _nowB)
+    check("card: with a run and a shot nothing is missing, fps on the card",
+          _pB["missing"] == [] and any(t["text"] == "58.1 fps" for t in _pB["texts"])
+          and _pB["images"][0]["w"] == 1024)
+finally:
+    shutil.rmtree(_tdB, ignore_errors=True)
+
+
+section("3.0: one page per game - /games/, sitemap, settings code, links")
+# The compatibility site as a search engine and a person see it: built from
+# fixture issues through the workflow's own script, then read back as files.
+import importlib.util as _ilGS  # noqa: E402
+import json as _jsGS  # noqa: E402
+import re as _reGS  # noqa: E402
+import tempfile as _tfGS  # noqa: E402
+from pathlib import Path as _PGS  # noqa: E402
+from core import community as _cmGS, setcode as _scGS  # noqa: E402
+
+_specGS = _ilGS.spec_from_file_location("_aggGS", SRC_DIR / ".github" / "scripts" / "compatibility.py")
+_aggGS = _ilGS.module_from_spec(_specGS)
+_specGS.loader.exec_module(_aggGS)
+sys.path.insert(0, str(SRC_DIR / ".github" / "scripts"))
+import compat_page as _cpGS  # noqa: E402
+
+_setGS = {"fg": False, "ob": "wilsjo2", "pa": 2, "pr": 0, "st": 0, "wa": 75}
+
+
+def _issueGS(exe, game, route, result, day, verdict="", **kw):
+    rec = dict({"v": 1, "exe": exe, "game": game, "route": route, "result": result,
+                "sm": "sm_89", "gpu": "NVIDIA GeForce RTX 4060 Ti", "driver": "617.14",
+                "tool": "3.0.0", "by": "person"}, **kw)
+    body = f"**{game}** {result}.\n\n" + (verdict + "\n\n" if verdict else "") + "- api: DX12\n" + _cmGS.block(rec)
+    return {"body": body, "created_at": f"{day}T10:00:00Z", "user": {"login": "secretuserGS"},
+            "number": 990000}
+
+
+_fixGS = ([_issueGS("big.exe", "Big Game", "optiscaler", "worked", f"2026-11-0{i}", set=_setGS,
+                    bench={"on": 58.0 + i, "off": 72.0, "w": 2560, "h": 1440, "s": 60}) for i in (1, 2, 3)]
+          + [_issueGS("big.exe", "Big Game", "feeder", "failed", "2026-11-05",
+                      "The feed crashed after starting - a feeder bug; try another feeder build.", sm="sm_86"),
+             _issueGS("big.exe", "Big Game", "feeder", "failed", "2026-11-06",
+                      "Could not read C:\\Users\\bobGS\\Games\\big.exe - Errno 13", driver="616.64"),
+             _issueGS("small.exe", "Small Game", "optiscaler", "worked", "2026-10-01"),
+             _issueGS("small.exe", "Small Game", "feeder", "failed", "2026-10-02"),
+             _issueGS("small2.exe", "Small Game", "feeder", "worked", "2026-10-09"),
+             _issueGS("evil.exe", "</script><script>alert(1)</script>", "feeder", "worked", "2026-10-03")])
+with _tfGS.TemporaryDirectory() as _tdGS:
+    _tdGS = _PGS(_tdGS)
+    _aggGS.issues = lambda repo, token: _fixGS
+    _aggGS.OUT = _tdGS / "compatibility.json"
+    os.environ["PAGE_DIR"] = str(_tdGS / "site")
+    try:
+        _aggGS.main()
+    finally:
+        os.environ.pop("PAGE_DIR", None)
+    _siteGS = _tdGS / "site"
+    _pagesGS = sorted((_siteGS / "games").glob("*/index.html"))
+    _slugsGS = sorted(p.parent.name for p in _pagesGS)
+    check("games: one page per game with a result, two games of one name get two addresses",
+          len(_pagesGS) == 4 and "small-game" in _slugsGS and "small-game-small2" in _slugsGS, _slugsGS)
+    _readGS = {p.parent.name: p.read_text(encoding="utf8") for p in _pagesGS}
+    _smallGS = _readGS.get("small-game", "")
+    check("games: a small sample is labelled, never a verdict",
+          "2 results - too few to call" in _smallGS and "No route named yet" in _smallGS
+          and "worked great" not in _smallGS.lower())
+    _bigGS = _readGS.get("big-game", "")
+    _codeGS = _reGS.findall(r'class="code">(D5-[0-9A-Z]+)<', _bigGS)
+    check("games: the settings that worked carry a code that decodes back to them",
+          len(_codeGS) == 1 and _scGS.decode(_codeGS[0]) == ("optiscaler", _setGS)
+          and _cpGS.PASTE_LINE in _bigGS, _codeGS)
+    check("games: best route, benchmarks, card families, drivers, untried routes on the page",
+          "Most often worked: <b>optiscaler</b>, " in _bigGS and "Best route" not in _bigGS
+          and "Benchmarks by graphics card" in _bigGS
+          and "60.0 fps" in _bigGS and "RTX 30" in _bigGS and "616.64" in _bigGS
+          and "Routes nobody has tried here yet" in _bigGS, _bigGS[-1500:])
+    check("games: known problems from the diagnosis, a path into somebody's machine left out",
+          "The feed crashed after starting" in _bigGS and "bobGS" not in _bigGS)
+    # gate 3.0: only a line the diagnosis prints is a known problem - three
+    # shapes from real shared results (a mapped verdict, an exe name in
+    # front, one verdicts.py does not map) kept, the reporter's own words not
+    _hGS = lambda v: _aggGS.problem(f"**G** failed.\n\n{v}\n\n- api: DX12\n")  # noqa: E731
+    check("games: known problems are diagnosis lines only, a reporter's own sentence is dropped",
+          _hGS("Not started since the install - start the game once.")
+          and _hGS("RDR2.exe ran and loaded nothing from this folder - try another proxy name.")
+          and _hGS("Neural rendering never ran - the game's own upscaler has to be on for this route.")
+          and not _hGS("I USE MOD ORGANISER 2! Therefore the profile grab failed.")
+          and not _hGS("Game doesn't start anymore, a couple weeks ago was waorking fine")
+          and not _hGS("**Red Dead Redemption 2** did not work on the `upstream` route."))
+    _allGS = "".join(_readGS.values()) + (_siteGS / "games" / "index.html").read_text(encoding="utf8")
+    check("games: no account names, no issue numbers, and a name cannot close a script",
+          "secretuserGS" not in _allGS and "990000" not in _allGS and "<script>alert" not in _allGS)
+    check("games: title, description, canonical, Open Graph and JSON-LD per page",
+          all(p.count("<title>Does DLSS 5 work in ") == 1 and 'name="description"' in p
+              and 'rel="canonical"' in p and 'property="og:title"' in p
+              and "application/ld+json" in p and "aggregateRating" not in p for p in _readGS.values()))
+    _ldGS = _jsGS.loads(_reGS.search(r'ld\+json">(.*?)</script>', _bigGS).group(1))
+    check("games: the JSON-LD counts are the page's counts",
+          {v["name"]: v["value"] for n in _ldGS["@graph"] if n["@type"] == "Dataset"
+           for v in n["variableMeasured"]} == {"shared results": 5, "results that worked": 3}, _ldGS)
+    _smGS = (_siteGS / "sitemap.xml").read_text(encoding="utf8")
+    _locGS = _reGS.findall(r"<loc>(.*?)</loc>", _smGS)
+    check("games: the sitemap lists the list, the index, the doctor and every game page",
+          len(_locGS) == 3 + len(_pagesGS)
+          and all(any(l.endswith(f"/games/{s}/") for l in _locGS) for s in _slugsGS)
+          and "Sitemap:" in (_siteGS / "robots.txt").read_text(encoding="utf8"), _locGS)
+    _idxGS = _jsGS.loads((_siteGS / "games" / "index.json").read_text(encoding="utf8"))
+    check("games: the index's data has every game, its card families and last date",
+          len(_idxGS["games"]) == len(_pagesGS)
+          and any(g["s"] == "big-game" and g["f"].get("RTX 30") == [0, 1] and g["d"] == "2026-11-06"
+                  for g in _idxGS["games"]), _idxGS)
+    check("games: every internal link resolves (doctor left to its workflow)",
+          _cpGS.broken_links(_siteGS) == [], _cpGS.broken_links(_siteGS))
+    (_siteGS / "doctor").mkdir()
+    check("games: ...and the doctor link is checked once the doctor is there",
+          len(_cpGS.broken_links(_siteGS)) > 0)
+    (_siteGS / "doctor" / "index.html").write_text("<p>doctor</p>", encoding="utf8")
+    check("games: ...and resolves when it is",
+          _cpGS.broken_links(_siteGS) == [] and all('href="../../doctor/"' in p for p in _readGS.values()))
+
+
+section("3.0: Dalga G - Epic's new launcher (installations.jsonl)")
+# The Early Preview launcher (0.115, October 2026) writes no .item manifests;
+# its list is %LOCALAPPDATA%\com.epicgames.eglv2\installations.jsonl (BoilR
+# #641, Optiscaler-Client #134). Append-only: the last line of an
+# installationId is its state, complete:false is an install still running.
+from core import games as _gmEG
+_tdEG = Path(tempfile.mkdtemp(prefix="dlss5-eglv2-"))
+try:
+    _laEG = _tdEG / "la"
+    _pdEG = _tdEG / "pd"
+    _pdEG.mkdir(parents=True)
+    _gEG = _tdEG / "Epic Games"
+    (_gEG / "ManifoldGarden").mkdir(parents=True)
+    (_gEG / "ManifoldGarden" / "ManifoldGarden.exe").write_bytes(b"MZ")
+    (_gEG / "Halfway").mkdir(parents=True)
+    (_gEG / "Removed").mkdir(parents=True)
+
+    def _recEG(iid, d, complete=True, **kw):
+        return json.dumps(dict({"installationId": iid, "complete": complete, "dir": str(d)}, **kw))
+    _linesEG = [
+        json.dumps({"version": 1, "writtenAt": "2026-11-14T16:25:27Z", "entries": 0}),
+        _recEG("A", _gEG / "ManifoldGarden", False, launchExecutable="ManifoldGarden.exe"),
+        _recEG("A", _gEG / "ManifoldGarden", launchExecutable="ManifoldGarden.exe"),
+        _recEG("B", _gEG / "Halfway", False),
+        _recEG("C", _gEG / "Removed"),
+        _recEG("C", _gEG / "Removed", False),
+        _recEG("D", _gEG / "NotThere"),
+        '{"installationId": "E", "complete": true, "dir": ',
+        "[1, 2]",
+        "",
+    ]
+    (_laEG / "com.epicgames.eglv2").mkdir(parents=True)
+    (_laEG / "com.epicgames.eglv2" / "installations.jsonl").write_text(
+        "\n".join(_linesEG) + "\n", encoding="utf8")
+    with patch.dict(os.environ, {"LOCALAPPDATA": str(_laEG), "PROGRAMDATA": str(_pdEG)}):
+        _foundEG = _gmEG.scan_epic()
+    check("epic v2: a finished install is found, named after its folder, with its exe",
+          [(g.name, g.source, g.exe.name if g.exe else None) for g in _foundEG]
+          == [("ManifoldGarden", "Epic", "ManifoldGarden.exe")],
+          [(g.name, g.folder, g.exe) for g in _foundEG])
+    check("epic v2: the header, an install still running, a later complete:false, a gone folder "
+          "and broken lines are all skipped",
+          not any(g.folder.name in ("Halfway", "Removed", "NotThere") for g in _foundEG))
+    with patch.dict(os.environ, {"LOCALAPPDATA": str(_tdEG / "nothing"), "PROGRAMDATA": str(_pdEG)}):
+        check("epic v2: no installations.jsonl is no games, not an error", _gmEG.scan_epic() == [])
+    # the classic launcher's manifests still count, and both lists are read
+    _manEG = _pdEG / "Epic" / "EpicGamesLauncher" / "Data" / "Manifests"
+    _manEG.mkdir(parents=True)
+    (_gEG / "Classic").mkdir()
+    (_manEG / "c.item").write_text(json.dumps({"DisplayName": "Classic Game",
+                                               "InstallLocation": str(_gEG / "Classic")}), encoding="utf8")
+    with patch.dict(os.environ, {"LOCALAPPDATA": str(_laEG), "PROGRAMDATA": str(_pdEG)}):
+        _bothEG = [g.name for g in _gmEG.scan_epic()]
+    check("epic v2: the classic manifests and the new list are both read",
+          _bothEG == ["Classic Game", "ManifoldGarden"], _bothEG)
+finally:
+    shutil.rmtree(_tdEG, ignore_errors=True)
+
+section("3.0: Dalga G - untried routes on the site follow fit()")
+# The site's per-API route table is a mirror of core/dlss.py (the site cannot
+# run detection on a folder it has never seen). Rebuilt here from dlss itself:
+# _detect_routes on a game with its own DLSS, with an FSR runtime and with
+# neither, both bitnesses (DirectX 8 only 32-bit), plus uplift_fits, kept where
+# fit() says usable - so a route rule changed in dlss.py fails here.
+import tempfile as _tfDG  # noqa: E402
+from pathlib import Path as _PDG  # noqa: E402
+from core import dlss as _dlDG  # noqa: E402
+sys.path.insert(0, str(SRC_DIR / ".github" / "scripts"))
+import compat_page as _cpDG  # noqa: E402
+
+_dlAPI = {"VULKAN": "Vulkan", "OPENGL": "OpenGL"}
+with _tfDG.TemporaryDirectory() as _tdDG:
+    _kindsDG = {}
+    for _k, _f in (("none", None), ("dlss", "sl.interposer.dll"), ("fsr", "ffx_fsr2_api_x64.dll")):
+        _d = _PDG(_tdDG) / _k
+        _d.mkdir()
+        if _f:
+            (_d / _f).write_bytes(b"x")
+        _kindsDG[_k] = _d
+    _oracleDG = {}
+    for _a in _cpDG.ROUTES_BY_API:
+        _api = _dlAPI.get(_a, _a)
+        _got = set()
+        for _d in _kindsDG.values():
+            for _bits in ((32,) if _a == "DX8" else (32, 64)):
+                _s = _dlDG._detect_routes(_d, _d, _api, _bits)
+                # uplift and foveated join the list in detect(), after _detect_routes
+                for _r in (list(_s.options) + ([_dlDG.UPLIFT] if _dlDG.uplift_fits(_api, _bits) else [])
+                           + ([_dlDG.FOVEATED] if _dlDG.foveated_fits(_api, _bits, _s.native_dlss) else [])):
+                    if _dlDG.fit(_r, _api, _s.native_dlss, None, _s.upscaler)[0]:
+                        _got.add(_r)
+        _oracleDG[_a] = _got
+check("site: the per-API route table is core/dlss.py's detection + fit(), for every API",
+      {a: set(v) for a, v in _cpDG.ROUTES_BY_API.items()} == _oracleDG,
+      {a: sorted(set(v) ^ _oracleDG[a]) for a, v in _cpDG.ROUTES_BY_API.items()})
+check("site: the amd route's APIs are the ones fit() lets DLSSNR-AMD run on",
+      set(_cpDG.AMD_APIS) == {a for a in ("DX8", "DX9", "DX10", "DX11", "DX12", "VULKAN", "OPENGL")
+                              if _dlDG.fit(_dlDG.AMD, _dlAPI.get(a, a), False, None)[0]})
+check("site: every route the table names is one of the tool's",
+      set().union(*_cpDG.ROUTES_BY_API.values()) | {"remix", "amd"} <= set(_dlDG.ALL_ROUTES))
+
+_gDG = lambda apis, tried=(), radeon=False: {"apis": apis, "routes": {r: {} for r in tried}, "radeon": radeon}
+_u = _cpDG.untried_routes
+check("site: an OpenGL game lists only the feeder and GITC-Uplift",
+      _u(_gDG(["OPENGL"])) == [r for r in _dlDG.ALL_ROUTES if r in ("feeder", "uplift")], _u(_gDG(["OPENGL"])))
+check("site: a Vulkan game never lists native, OptiScaler, standalone, renodx or Remix",
+      not {"native", "optiscaler", "standalone", "renodx", "remix", "upstream"} & set(_u(_gDG(["VULKAN"]))))
+check("site: a DX9 game lists Remix, a DX12 game does not",
+      "remix" in _u(_gDG(["DX9"])) and "remix" not in _u(_gDG(["DX12"])))
+check("site: a tried route is not untried",
+      "feeder" not in _u(_gDG(["DX12"], ["feeder"])) and "bridge" in _u(_gDG(["DX12"], ["feeder"])))
+check("site: a game reported on DX11 and DX12 gets the routes of both",
+      set(_u(_gDG(["DX11", "DX12"]))) == set(_u(_gDG(["DX12"]))) | set(_u(_gDG(["DX11"]))))
+check("site: an unknown API (or a result without one) keeps every route",
+      _u(_gDG([""])) == list(_dlDG.ALL_ROUTES) and _u(_gDG(["DX11", ""])) == list(_dlDG.ALL_ROUTES)
+      and _u(_gDG(["DX7"])) == list(_dlDG.ALL_ROUTES) and _u({"routes": {}}) == list(_dlDG.ALL_ROUTES))
+check("site: amd only once a Radeon result is on the site, and only on its APIs",
+      "amd" not in _u(_gDG(["DX12"])) and "amd" in _u(_gDG(["DX12"], radeon=True))
+      and "amd" not in _u(_gDG(["OPENGL"], radeon=True)))
+
+_rowsDG = [{"exe": "gl.exe", "route": "feeder", "api": "OPENGL", "worked": 1, "failed": 0, "gpu": "RTX 4060 Ti"},
+           {"exe": "vk.exe", "route": "bridge", "api": "Vulkan", "worked": 0, "failed": 1, "gpu": "RTX 4060 Ti"}]
+_payDG = {"games": {"gl.exe": {"name": "GL Game", "routes": {"feeder": {"worked": 1, "failed": 0}}},
+                    "vk.exe": {"name": "VK Game", "routes": {"bridge": {"worked": 0, "failed": 1}}}}}
+_mDG = {g["exe"]: g for g in _cpDG.model(_payDG, _rowsDG)}
+_pgDG = _cpDG.game_page(_mDG["gl.exe"], "2026-12-13", "https://x/", False)
+check("site: the page of an OpenGL game lists GITC-Uplift alone and says why",
+      '<p class="untried">GITC-Uplift</p>' in _pgDG.replace(_cpDG.route_label("uplift"), "GITC-Uplift")
+      and "offers for OpenGL games" in _pgDG and "native" not in _pgDG.split("Routes nobody")[1], _pgDG[-800:])
+check("site: a Vulkan result's API is read whatever its case, no Radeon on the site, no amd",
+      _mDG["vk.exe"]["apis"] == ["VULKAN"] and _mDG["vk.exe"]["radeon"] is False
+      and _u(_mDG["vk.exe"]) == [r for r in _dlDG.ALL_ROUTES if r in ("feeder", "uplift", "foveated")])
+_mRDG = _cpDG.model(_payDG, _rowsDG + [{"exe": "vk.exe", "route": "feeder", "api": "VULKAN",
+                                        "gpu": "AMD Radeon RX 9070 XT", "worked": 1}])
+check("site: one Radeon result anywhere puts the amd route on every fitting game",
+      all(g["radeon"] for g in _mRDG) and "amd" in _u([g for g in _mRDG if g["exe"] == "vk.exe"][0]))
+check("site: per-game sums without rows know no API and keep every route",
+      _cpDG.model(_payDG, [])[0]["apis"] == [""])
+
+section("3.0: Dalga G - DLSS 5 built into the game, and CheekyFoveatedDLSS beside ours")
+# A game that ships NVIDIA's own DLSS 5 carries Streamline's sl.dlss_nr plugin
+# and nvngx_dlssnr.dll in its Streamline folder (Hogwarts Legacy: Engine\
+# Plugins\Runtime\Nvidia\StreamlineCore\Binaries\ThirdParty\Win64, GITC-Uplift
+# #14). Every NR mod - ours too - puts nvngx_dlssnr.dll beside the exe, so a
+# runtime counts only beside the game's Streamline and when no install
+# explains it. CheekyFoveatedDLSS (vetted CLEAN) is named before any write.
+from core import dlss as _dlBN, pe as _peBN, openxr as _xrBN, diagnose as _dgBN  # noqa: E402
+_tdBN = Path(tempfile.mkdtemp(prefix="dlss5-builtin-"))
+try:
+    def _mkBN(root, files):
+        for rel, body in files.items():
+            f = root / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(body if isinstance(body, bytes) else body.encode("utf8"))
+        return root
+    _slBN = "Engine/Plugins/Runtime/Nvidia/StreamlineCore/Binaries/ThirdParty/Win64"
+    _hogBN = _mkBN(_tdBN / "Hogwarts", {f"{_slBN}/sl.interposer.dll": "x", f"{_slBN}/sl.common.dll": "x",
+                                        f"{_slBN}/nvngx_dlssnr.dll": "x",
+                                        "Phoenix/Binaries/Win64/HogwartsLegacy.exe": "MZ"})
+    _hogExeBN = _hogBN / "Phoenix" / "Binaries" / "Win64"
+    _gotBN = _dlBN.built_in_nr(_hogExeBN, _hogBN)
+    check("built-in NR: Hogwarts' layout - the runtime in its StreamlineCore folder is the game's",
+          [x.replace("\\", "/") for x in _gotBN] == [f"{_slBN}/nvngx_dlssnr.dll"], _gotBN)
+    check("built-in NR: ...also when the caller passes the walk's evidence instead of walking",
+          _dlBN.built_in_nr(_hogExeBN, _hogBN, evidence=[]) == _gotBN)
+    _modBN = _mkBN(_tdBN / "Mod", {"sl.interposer.dll": "x", "nvngx_dlssnr.dll": "x", "ReShade.ini": "x",
+                                   "dxgi.dll": "x"})
+    _addBN = _mkBN(_tdBN / "Addon", {"sl.common.dll": "x", "nvngx_dlssnr.dll": "x", "renodx-dlss5.addon64": "x"})
+    _oursBN = _mkBN(_tdBN / "Ours", {"sl.interposer.dll": "x", "nvngx_dlssnr.dll": "x",
+                                     "dlss5-autopilot.json": json.dumps({"files": ["nvngx_dlssnr.dll"]})})
+    _loneBN = _mkBN(_tdBN / "Lone", {"nvngx_dlssnr.dll": "x"})
+    check("built-in NR: a mod's runtime beside the exe is never the game's (ReShade, an add-on, our record, "
+          "no Streamline)",
+          all(_dlBN.built_in_nr(d, d) == [] for d in (_modBN, _addBN, _oursBN, _loneBN)),
+          [_dlBN.built_in_nr(d, d) for d in (_modBN, _addBN, _oursBN, _loneBN)])
+    _plugBN = _mkBN(_tdBN / "Plugin", {"sl.dlss_nr.dll": "x", "nvngx_dlssnr.dll": "x", "ReShade.ini": "x"})
+    check("built-in NR: Streamline's sl.dlss_nr plugin counts on its own - no mod ships it",
+          _dlBN.built_in_nr(_plugBN, _plugBN) == ["sl.dlss_nr.dll"], _dlBN.built_in_nr(_plugBN, _plugBN))
+    _bakBN = _mkBN(_tdBN / "Bak", {"sl.interposer.dll": "x", "nvngx_dlssnr.dll": "x",
+                                   "nvngx_dlssnr.dll.dlss5-autopilot-backup": "x",
+                                   "dlss5-autopilot.json": json.dumps({"files": ["nvngx_dlssnr.dll"]})})
+    check("built-in NR: the game's own copy kept as our backup still proves the game ships it",
+          _dlBN.built_in_nr(_bakBN, _bakBN) == ["nvngx_dlssnr.dll"], _dlBN.built_in_nr(_bakBN, _bakBN))
+    check("built-in NR: the page line says where to turn it on, and that NVIDIA offers it on RTX 50",
+          _dlBN.built_in_nr_note(120) == _dlBN.BUILT_IN_NR_NOTE
+          and "RTX 50" in _dlBN.built_in_nr_note(89) and "graphics settings" in _dlBN.BUILT_IN_NR_NOTE
+          and "{files}" in _dlBN.BUILT_IN_NR_CONFIRM)
+
+    _ldrBN = b"MZ" + b"\0" * 64 + b"CheekyHost_Start\0CheekyBootstrap_Status\0"
+    _chBN = _mkBN(_tdBN / "Cheeky", {"dxgi.dll": _ldrBN, "dxgi2.dll": b"MZ ReShade",
+                                     "CheekyFoveatedDLSS/CheekyFoveatedDLSSHost.dll": b"MZ",
+                                     "CheekyFoveatedDLSS/CheekyFoveatedDLSS.ini":
+                                         "\ufeff[CheekyFoveatedDLSS]\r\nSchemaVersion=1\r\nNrEnabled = 1\r\n",
+                                     "CheekyVulkanLayer.dll": b"MZ"})
+    check("cheeky: found by its host, its ini, the loader's strings and its Vulkan layer",
+          _peBN.cheeky_files(_chBN) == ["CheekyFoveatedDLSS\\CheekyFoveatedDLSSHost.dll",
+                                        "CheekyFoveatedDLSS\\CheekyFoveatedDLSS.ini", "dxgi.dll",
+                                        "CheekyVulkanLayer.dll"], _peBN.cheeky_files(_chBN))
+    check("cheeky: its dxgi.dll and the dxgi2.dll it chains to are kept; a ReShade dxgi.dll is not its",
+          _peBN.cheeky_keep(_chBN) == ["dxgi.dll", "dxgi2.dll"] and _peBN.cheeky_keep(_modBN) == []
+          and _peBN.cheeky_files(_modBN) == [], _peBN.cheeky_keep(_chBN))
+    _warnBN = _peBN.cheeky_warning(_chBN)
+    check("cheeky: NrEnabled=1 is read from its own ini, and the warning says two NR passes",
+          _peBN.cheeky_nr(_chBN) == "on" and "two NR passes" in _warnBN and "dxgi2.dll" in _warnBN, _warnBN)
+    check("cheeky: an install writing dxgi.dll or removing dxgi2.dll is refused before it starts; "
+          "another name is not",
+          "CheekyFoveatedDLSS" in _peBN.cheeky_refusal(_chBN, ["DXGI.dll"])
+          and "chained" in _peBN.cheeky_refusal(_chBN, ["d3d11.dll", "dxgi2.dll"])
+          and _peBN.cheeky_refusal(_chBN, ["d3d11.dll", "version.dll"]) == "")
+    _verBN = _mkBN(_tdBN / "CheekyVer", {"version.dll": _ldrBN, "dxgi.dll": b"MZ ReShade",
+                                         "OptiScaler/plugins/CheekyFoveatedDLSS.asi": b"MZ"})
+    check("cheeky: the version.dll loader and the OptiScaler ASI; NR unsaid is not 'off'",
+          _peBN.cheeky_files(_verBN) == ["version.dll", "OptiScaler\\plugins\\CheekyFoveatedDLSS.asi"]
+          and _peBN.cheeky_keep(_verBN) == ["version.dll"] and _peBN.cheeky_nr(_verBN) == ""
+          and "if its NR is switched on" in _peBN.cheeky_warning(_verBN), _peBN.cheeky_files(_verBN))
+    check("cheeky: its files are never game evidence, its OpenXR installer never the game",
+          {"cheekyvulkanlayer.dll", "cheekyfoveateddlsshost.dll"} <= _peBN._NOT_THE_GAME
+          and not _peBN.looks_like_game(Path("CheekyOpenXRSetup.exe")))
+    check("cheeky: the machine-wide OpenXR layer has a reader of its own",
+          isinstance(_xrBN.cheeky_layers(), list) and _xrBN.CHEEKY_LAYER == "XR_APILAYER_CHEEKY_foveated_dlss")
+
+    # the diagnosis: said in the verdict, as a second hook is (#250)
+    _rlBN = ("10:00:00:000 [1] | INFO | Initializing crosire's ReShade version '6.4'\n"
+             "10:00:01:000 [1] | INFO | Registered add-on \"DLSS 5 Feed 1.18\" v1.0\n")
+    _manBN = json.dumps({"path": "feeder", "proxy": "dxgi.dll", "exe": "HogwartsLegacy.exe", "files": ["dxgi.dll"]})
+    _mkBN(_hogExeBN, {"dxgi.dll": "x", "ReShade.log": _rlBN, "dlss5-autopilot.json": _manBN})
+    _rBN = _dgBN.analyse(_hogExeBN)
+    check("diagnosis: a route on top of the game's own DLSS 5 gets it in the verdict and a finding",
+          _rBN.verdict.startswith("This game has DLSS 5 built in")
+          and any(f.title.startswith("This game has DLSS 5 built in:") for f in _rBN.findings),
+          (_rBN.verdict, [f.title for f in _rBN.findings]))
+    _mkBN(_chBN, {"ReShade.log": _rlBN, "dlss5-autopilot.json": _manBN})
+    _rcBN = _dgBN.analyse(_chBN)
+    check("diagnosis: CheekyFoveatedDLSS with its NR on beside ours - two NR passes, in the verdict",
+          "two NR passes" in _rcBN.verdict
+          and any(f.title == "CheekyFoveatedDLSS shares this folder." for f in _rcBN.findings),
+          (_rcBN.verdict, [f.title for f in _rcBN.findings]))
+    _mkBN(_modBN, {"ReShade.log": _rlBN, "dlss5-autopilot.json": _manBN})
+    _rmBN = _dgBN.analyse(_modBN)
+    check("diagnosis: ...and neither is said for a folder with only a mod's runtime",
+          "built in" not in _rmBN.verdict and "Cheeky" not in _rmBN.verdict, _rmBN.verdict)
+finally:
+    shutil.rmtree(_tdBN, ignore_errors=True)
+
+section("3.0: probe excerpt in the report, highlight protect, DLSS 5 on any window")
+# The report carries the probe's heartbeat by whitelist only (never the exe
+# path, pid or the typed note); the highlight-protect shader goes after the
+# NR pass with a copy of the frame before it; the mirror refuses while a
+# game runs and is labelled experimental.
+try:
+    import json as _jsL
+    import zipfile as _zfL
+    from core import reportout as _roL, reshade_ini as _riL, mirror as _miL, probe as _prL
+
+    _tmpL = Path(tempfile.mkdtemp(prefix="dlss5left_"))
+    _hbL = {"probe": "dlss5-probe", "probe_version": "0.4.0", "pid": 8900, "exe": "C:\\Games\\Secret\\game.exe",
+            "api": "d3d11", "presents": 5120, "user_note": "my private note", "user_verdict": "works",
+            "back_buffer": {"width": 1920, "height": 1080, "format": 87, "format_name": "b8g8r8a8_unorm"},
+            "techniques_enabled": ["DLSS5_Feed.fx:DLSS5_Feed"], "started_utc": "2026-12-12T20:14:33.189Z",
+            "written_utc": "2026-12-12T20:15:33.190Z"}
+    _gL = _tmpL / "Game"
+    _gL.mkdir()
+    (_gL / _prL.HEARTBEAT).write_text(_jsL.dumps(_hbL), encoding="utf-8")
+    _exL = _roL.probe_excerpt(_gL)
+    check("report: the probe excerpt carries the whitelisted fields",
+          "api: d3d11" in _exL and "presents: 5120" in _exL and "1920x1080" in _exL, _exL)
+    check("report: ...and never the exe path, the pid or the typed note",
+          "Secret" not in _exL and "8900" not in _exL and "private" not in _exL, _exL)
+    check("report: no heartbeat, no excerpt", _roL.probe_excerpt(_tmpL) == "" and _roL.probe_excerpt("") == "")
+    _realRD = _roL.reports_dir
+    _roL.reports_dir = lambda: _tmpL / "reports"
+    try:
+        _zpL = _roL.save_zip("# report", _gL, "Game")
+    finally:
+        _roL.reports_dir = _realRD
+    _namesL = _zfL.ZipFile(_zpL).namelist() if _zpL else []
+    check("report: the zip lists the excerpt beside report.md", _prL.EXCERPT in _namesL, _namesL)
+
+    _fxL = SRC_DIR / "shaders" / "DLSS5_HighlightProtect.fx"
+    _fxtL = _fxL.read_text(encoding="utf-8") if _fxL.is_file() else ""
+    check("highlight protect: the shader ships with our licence header and both techniques",
+          "SPDX-License-Identifier: MIT" in _fxtL and "technique DLSS5_HighlightProtect_Before" in _fxtL
+          and "technique DLSS5_HighlightProtect" in _fxtL and _fxtL.isascii(), _fxL)
+    _feedL = [_riL.FEED_TECHNIQUE, "SMAA@SMAA.fx"]
+    _ordL = _riL.highlight_protect_order(_feedL, True)
+    check("highlight protect: on the feeder the copy goes before the feed and the protect right after it",
+          _ordL == [_riL.HP_BEFORE, _riL.FEED_TECHNIQUE, _riL.HP_TECHNIQUE, "SMAA@SMAA.fx"], _ordL)
+    check("highlight protect: off takes both out and keeps the rest in order",
+          _riL.highlight_protect_order(_ordL, False) == _feedL)
+    check("highlight protect: elsewhere it goes last",
+          _riL.highlight_protect_order(["A@a.fx"], True) == ["A@a.fx", _riL.HP_TECHNIQUE])
+    (_gL / "ReShadePreset.ini").write_text("Techniques=" + ",".join(_feedL) + "\n", encoding="utf-8")
+    _wL = _riL.write_highlight_protect(_gL, True, {"strength": 40, "threshold": 85})
+    _iniL = (_gL / "ReShadePreset.ini").read_text(encoding="utf-8")
+    check("highlight protect: the writer puts it in, uses the pre-NR copy and writes the dials",
+          "DLSS5_HighlightProtect@" in _iniL and "HP_UseBefore=1" in _iniL and "HP_Strength=0.40" in _iniL
+          and "HP_Threshold=0.85" in _iniL and _wL, (_wL, _iniL))
+    check("highlight protect: a second identical write changes nothing",
+          _riL.write_highlight_protect(_gL, True, {"strength": 40, "threshold": 85}) == [])
+    _riL.write_highlight_protect(_gL, False)
+    check("highlight protect: off takes it out of the list again",
+          "DLSS5_HighlightProtect" not in _riL.Ini.load(_gL / "ReShadePreset.ini").get("", "Techniques"))
+    (_gL / "ReShadePreset.ini").write_text("Techniques=" + ",".join(_ordL) + "\n", encoding="utf-8")
+    _riL.remove_our_techniques(_gL)
+    _leftL = _riL.Ini.load(_gL / "ReShadePreset.ini").get("", "Techniques") or ""
+    check("highlight protect: a removal of our techniques takes the two with it",
+          "HighlightProtect" not in _leftL and "SMAA@SMAA.fx" in _leftL, _leftL)
+    _fxcL = subprocess.run([sys.executable, str(SRC_DIR / "_tools" / "fx_check.py"), str(_fxL)],
+                           capture_output=True, text=True, timeout=120)
+    check("highlight protect: the shader compiles in fxc (skipped where there is no fxc)",
+          _fxcL.returncode in (0, 2), _fxcL.stdout[-400:] + _fxcL.stderr[-400:])
+
+    check("mirror: a process out of a store's game library is a game",
+          _miL.game_running([("eldenring.exe", "D:/SteamLibrary/steamapps/common/ER/eldenring.exe")], [], [])
+          == "eldenring.exe")
+    check("mirror: ...the Epic launcher and plain programs are not",
+          _miL.game_running([("EpicGamesLauncher.exe",
+                              "C:\\Program Files (x86)\\Epic Games\\Launcher\\Portal\\x.exe"),
+                             ("explorer.exe", "C:\\Windows\\explorer.exe")], [], []) == "")
+    check("mirror: a folder the tool installed into counts, the mirror's own does not",
+          _miL.game_running([("g.exe", "E:\\Games\\G\\g.exe")], ["E:\\Games\\G"], []) == "g.exe"
+          and _miL.game_running([("m.exe", "C:\\m\\dlss5-mirror.exe")], ["C:\\m"], ["C:\\m"]) == "")
+    check("mirror: a screen becomes its rectangle, a window title its handle",
+          _miL.target_args("screen 2", [(0, 0, 1920, 1080), (-1920, 0, 0, 1080)], []) == ["--rect", "-1920,0,0,1080"]
+          and _miL.target_args("window: Notepad", [], [("Notepad", 77)]) == ["--window", "77"])
+    _realRG = _miL.running_game
+    _miL.running_game = lambda: "eldenring.exe"
+    try:
+        _startL = ""
+        try:
+            _miL.start(_tmpL, "screen 1")
+        except _miL.MirrorError as e:
+            _startL = str(e)
+    finally:
+        _miL.running_game = _realRG
+    check("mirror: start refuses while a game runs, and says to close it",
+          _startL.startswith("eldenring.exe is running.") and "close the game first" in _startL, _startL)
+    check("mirror: the label says experimental and it is never a route of its own",
+          "experimental" in _miL.LABEL and _miL.ROUTE == "feeder")
+    check("mirror: the helper's source and build script are in the repo",
+          (SRC_DIR / "mirror" / "mirror.cpp").is_file() and (SRC_DIR / "mirror" / "build.bat").is_file())
+    check("mirror: not ready until the feeder record is complete",
+          not _miL.ready(_tmpL))
+finally:
+    shutil.rmtree(_tmpL, ignore_errors=True)
+
+section("3.0 gate: installer - foveated switch, rollback pins, nr_off, update proof, cache, preview")
+# The 3.0.0 release gate's installer findings, each from the function the
+# window calls. Folder-level replays are in rust_diff installer.
+try:
+    import json as _jsQ
+    from core import installer as _inQ, games as _gaQ, pe as _peQ, sources as _soQ
+    from core import optiscaler as _osQ, net as _neQ
+    _tmpQ = Path(tempfile.mkdtemp(prefix="dlss5gateins_"))
+    _gdQ = _tmpQ / "Game"
+    _gdQ.mkdir()
+    (_gdQ / "Game.exe").write_bytes(b"MZ game")
+    _gQ = _gaQ.manual(_gdQ / "Game.exe")
+    _gQ.api, _gQ.bitness = "DX11", 64
+    _ldQ = b"MZ" + b"\0" * 64 + b"CheekyHost_Start"
+
+    # 1: away from a foveated install, its own Cheeky loader is no refusal
+    (_gdQ / "dxgi.dll").write_bytes(_ldQ)
+    (_gdQ / _inQ.MANIFEST).write_text(_jsQ.dumps(
+        {"path": "foveated", "complete": True, "proxy": "dxgi.dll", "exe_stamp": [0, 0],
+         "files": ["dxgi.dll"]}), encoding="utf-8")
+    for _rQ in ("feeder", "amd", "bridge"):
+        _nmQ = _inQ._cheeky_names(_gQ, _inQ.Options(path=_rQ))
+        check(f"gate 3.0: {_rQ} after a foveated install - our Cheeky loader is not refused",
+              "dxgi.dll" not in _nmQ and not _peQ.cheeky_refusal(_gdQ, _nmQ), str(_nmQ))
+    (_gdQ / _inQ.MANIFEST).write_text(_jsQ.dumps({"path": "feeder", "files": []}), encoding="utf-8")
+    check("gate 3.0: a Cheeky loader put there by hand still stops a feeder install",
+          bool(_peQ.cheeky_refusal(_gdQ, _inQ._cheeky_names(_gQ, _inQ.Options(path="feeder")))))
+
+    # 5: the update check knows what proves each route's proxy is ours
+    def _updQ(path, prox, body):
+        (_gdQ / prox).write_bytes(body)
+        (_gdQ / _inQ.MANIFEST).write_text(_jsQ.dumps(
+            {"path": path, "complete": True, "proxy": prox, "exe_stamp": [0, 0], "files": [prox]}),
+            encoding="utf-8")
+        return _inQ.game_updated(_gQ)
+    _big = b"x" * (1 << 20)
+    check("gate 3.0: update - the foveated route's own loader is not 'replaced'",
+          not _updQ("foveated", "dxgi.dll", _ldQ)["gone"])
+    check("gate 3.0: update - ...another dxgi.dll over it is",
+          _updQ("foveated", "dxgi.dll", b"MZ other")["offer"])
+    check("gate 3.0: update - the amd route's OptiScaler dxgi.dll is not 'replaced'",
+          not _updQ("amd", "dxgi.dll", "OptiScaler.dll".encode("utf-16-le") + _big)["gone"])
+    check("gate 3.0: update - the amd route's ReShade dxgi.dll is not 'replaced'",
+          not _updQ("amd", "dxgi.dll", b"ReShade" + _big)["gone"])
+    check("gate 3.0: update - something else as the amd dxgi.dll is",
+          _updQ("amd", "dxgi.dll", b"MZ other")["gone"] == ["dxgi.dll"])
+    (_gdQ / "dxgi.dll").unlink()
+
+    # 2/3/4: the versions that worked
+    _savedWQ = _inQ.WORKED
+    _inQ.WORKED = _tmpQ / "worked.json"
+    try:
+        (_gdQ / _inQ.MANIFEST).write_text(_jsQ.dumps(
+            {"path": "feeder", "complete": True, "nr_off": True, "files": [],
+             "components": {"reshade": "6.9.0"}}), encoding="utf-8")
+        check("gate 3.0: a 'test without DLSS' install is never remembered as working",
+              _inQ.remember_working(_gdQ, "did_it_work") == {} and not _inQ.worked_versions(_gdQ))
+        _oQ = _inQ.rollback_options(_gdQ, {"record": {"path": "renodx", "nr_off": True},
+                                           "versions": {"renodx_sf": "sf-1", "renodx": "4.55"}})
+        check("gate 3.0: rollback pins renodx-dlss SF on its route and turns the pass back on",
+              _oQ is not None and _oQ.renodx == "sf-1" and _oQ.nr_off is False)
+        _oQ = _inQ.rollback_options(_gdQ, {"record": {"path": "native"},
+                                           "versions": {"renodx_sf": "sf-1", "renodx": "4.55"}})
+        check("gate 3.0: rollback pins renodx-dlss5 on the native/bridge/feeder routes",
+              _oQ is not None and _oQ.renodx == "4.55")
+        (_gdQ / _inQ.MANIFEST).write_text(_jsQ.dumps(
+            {"path": "bridge", "complete": True, "files": [],
+             "components": {"reshade": "6.9.0", "bridge": "v1.0.30", "dlssnr-amd": "own:ab"}}),
+            encoding="utf-8")
+        _inQ.remember_working(_gdQ, "did_it_work")
+        _rcQ = _inQ.rollback_check(_gQ)
+        check("gate 3.0: rollback_check names what cannot be pinned, and only that",
+              _rcQ["ok"] and "reshade 6.9.0" in _rcQ["text"] and "bridge v1.0.30" in _rcQ["text"]
+              and "cannot be pinned" in _rcQ["text"] and "own:" not in _rcQ["text"], _rcQ["text"])
+        with patch.object(_neQ, "cache_dir", lambda: _tmpQ), \
+                patch.object(_soQ, "rhi_catalog", lambda *a, **k: {"dlssnr": [{"label": "1.0", "tag": "x"}]}):
+            (_tmpQ / "dlssnr-0.9.zip").write_bytes(b"PK")
+            check("gate 3.0: a cached build gone from the list is not a pin install() can keep",
+                  bool(_inQ._pin_missing("dlssnr", "0.9", "")) and not _inQ._pin_missing("dlssnr", "1.0", ""))
+    finally:
+        _inQ.WORKED = _savedWQ
+
+    # 6: the person's OptiScaler package reaches the cache whole or not at all
+    _srcQ = _tmpQ / "OptiScaler.zip"
+    _srcQ.write_bytes(b"PK package")
+    def _cutQ(a, b):
+        Path(b).write_bytes(b"PK")
+        raise OSError("cut short")
+    with patch.object(_neQ, "cache_dir", lambda: _tmpQ), patch.object(_inQ.shutil, "copyfile", _cutQ):
+        try:
+            _inQ._own_package(_srcQ)
+        except OSError:
+            pass
+    check("gate 3.0: an interrupted own-package copy leaves no cached file to reuse",
+          not [p for p in _tmpQ.glob("own-*-OptiScaler.zip")])
+    with patch.object(_neQ, "cache_dir", lambda: _tmpQ):
+        _pkQ = _inQ._own_package(_srcQ)
+    check("gate 3.0: ...and a whole copy is cached", _pkQ.read_bytes() == b"PK package")
+
+    # 7: the graphics preference on the foveated and amd routes
+    _srQ = src_of(_inQ.install)
+    _fvQ = _srQ[_srQ.index("_install_foveated(root"):]
+    _amQ = _srQ[_srQ.index("_install_amd(root"):]
+    check("gate 3.0: the foveated and amd routes set the graphics preference the preview promises",
+          _fvQ.index("_set_gpu_pref(") < _fvQ.index("_write_manifest(")
+          and _amQ.index("_set_gpu_pref(") < _amQ.index("_write_manifest("))
+
+    # 8: the preview names the highlight-protect shader and the preset
+    (_gdQ / _inQ.MANIFEST).unlink()
+    _pvQ = _inQ.preview(_gQ, _inQ.Options(path="bridge", highlight_protect=True))
+    check("gate 3.0: preview lists the highlight-protect shader and ReShadePreset.ini",
+          "reshade-shaders/Shaders/DLSS5_HighlightProtect.fx" in _pvQ.writes
+          and "ReShadePreset.ini" in _pvQ.writes, str(_pvQ.writes))
+    _pvQ = _inQ.preview(_gQ, _inQ.Options(path="native", highlight_protect=True))
+    check("gate 3.0: ...and not on a route that does not place it",
+          not any("HighlightProtect" in w for w in _pvQ.writes))
+
+    # 9: a cached OptiScaler archive of another variant is not the pin
+    (_tmpQ / "OptiScaler-DLSSNR-v1-OptiScaler_rtx40-mfg.zip").write_bytes(b"PK")
+    def _offQ(*a, **k):
+        raise OSError("offline")
+    with patch.object(_neQ, "cache_dir", lambda: _tmpQ), patch.object(_soQ, "json_or_html", _offQ):
+        check("gate 3.0: the cache does not hand the MFG variant to the standard build",
+              _inQ._opti_release(_osQ.PRESR, "v1") is None
+              and _inQ._opti_release(_osQ.PRESR_MFG, "v1") is not None)
+    _relQ = [{"tag_name": "v1", "assets": [{"name": "OptiScaler_v1.zip",
+                                            "browser_download_url": "https://x/OptiScaler_v1.zip"}]}]
+    (_tmpQ / "OptiScaler-DLSSNR-v1-beta-OptiScaler.zip").write_bytes(b"PK")
+    with patch.object(_neQ, "cache_dir", lambda: _tmpQ), \
+            patch.object(_soQ, "json_or_html", lambda *a, **k: _relQ):
+        check("gate 3.0: the release page names the exact archive before the cache",
+              _inQ._opti_release(_osQ.PRESR, "v1") == ("v1", "https://x/OptiScaler_v1.zip"))
+    check("gate 3.0: the foveated route takes your own nvngx_dlssnr.dll",
+          _inQ.FOVEATED in _inQ.OWN_ROUTES["dlssnr"])
+    check("gate 3.0: the record says headset mode only where headset_only() applied it",
+          '"vr_headset": headset_only(g, opt)' in src_of(_inQ._write_manifest))
+    check("gate 3.0: away from a foveated install, no 'CheekyFoveatedDLSS is here' warning",
+          (lambda: ((_gdQ / "dxgi.dll").write_bytes(_ldQ), (_gdQ / _inQ.MANIFEST).write_text(_jsQ.dumps(
+              {"path": "foveated", "files": ["dxgi.dll"]}), encoding="utf-8"),
+              _inQ.hook_warning(_gdQ, "feeder"))[-1])() == "")
+    _txQ = src_of(_inQ)
+    check("gate 3.0: installer texts name the real tick and no rotting VR wording",
+          "'test without DLSS'" not in _txQ and "current add-ons;" not in _txQ
+          and "(untested)" not in _inQ.VR_HEADSET_NOTE and "test without DLSS 5" in _inQ._NR_OFF_NOTE)
+    _frQ = _inQ._foveated_refusal(_gQ, _inQ.Options(path="foveated", vr=True))
+    check("gate 3.0: foveated in VR without the game's DLSS is refused, no Universal-mode promise",
+          _frQ.startswith("CheekyFoveatedDLSS foveates") and "Universal mode" not in _frQ, _frQ)
+finally:
+    shutil.rmtree(_tmpQ, ignore_errors=True)
+
+section("3.0: Dalga F/G - game update repair, rollback, launch arguments, probe verdict, installer hooks")
+# What this round added to the installer and the autopilot, each from the
+# function the window calls: an updated game's offer and repair, the
+# versions that worked, launch arguments (Steam's list, Playnite), the
+# probe's word after a launch, the CheekyFoveatedDLSS / built-in-NR / mod
+# manager refusals, VR headset mode, the frame cap, highlight protect and
+# the 32:9 clip. Folder-level behaviour is replayed in rust_diff installer.
+try:
+    import json as _jsF
+    from core import installer as _inF, autopilot as _apF, prefs as _prfF, clip as _clF
+    from core import optiscaler as _osF, games as _gaF, pe as _peF
+
+    _tmpF = Path(tempfile.mkdtemp(prefix="dlss5dalgaf_"))
+    _gdF = _tmpF / "Game"
+    _gdF.mkdir()
+    (_gdF / "Game.exe").write_bytes(b"MZ game")
+    _gF = _gaF.manual(_gdF / "Game.exe")
+
+    # game update: a record with the exe's stamp, then the exe replaced and
+    # the proxy gone - the offer names both, and nothing else counts
+    (_gdF / "dxgi.dll").write_bytes(b"MZ ReShade")
+    _st = (_gdF / "Game.exe").stat()
+    (_gdF / _inF.MANIFEST).write_text(_jsF.dumps(
+        {"path": "feeder", "complete": True, "proxy": "dxgi.dll", "exe": "Game.exe",
+         "exe_stamp": [_st.st_size, int(_st.st_mtime)], "files": ["dxgi.dll"]}), encoding="utf-8")
+    check("update: an untouched game is not 'updated'", not _inF.game_updated(_gF)["offer"])
+    (_gdF / "Game.exe").write_bytes(b"MZ game, the new build")
+    (_gdF / "dxgi.dll").unlink()
+    _uF = _inF.game_updated(_gF)
+    check("update: a new exe and our proxy gone -> the repair offer",
+          _uF["updated"] and _uF["offer"] and "dxgi.dll" in _uF["gone"]
+          and _uF["text"].startswith(_inF.UPDATED_HEAD), str(_uF))
+    check("update: a folder with no record has nothing to offer",
+          not _inF.game_updated(_gaF.manual(_tmpF / "nope.exe"))["offer"])
+
+    # rollback: nothing remembered yet is said before any write
+    _savedW = _inF.WORKED
+    _inF.WORKED = _tmpF / "worked.json"
+    try:
+        _rcF = _inF.rollback_check(_gF)
+        check("rollback: no session marked working -> refused with the reason",
+              not _rcF["ok"] and _rcF["text"] == _inF.NO_WORKED, str(_rcF))
+        _recF = _jsF.loads((_gdF / _inF.MANIFEST).read_text(encoding="utf-8"))
+        _recF["components"] = {"reshade": "6.9.0"}
+        (_gdF / _inF.MANIFEST).write_text(_jsF.dumps(_recF), encoding="utf-8")
+        _rwF = _inF.remember_working(_gdF, "did_it_work")
+        check("rollback: a complete install is remembered with its versions",
+              _rwF.get("versions") == {"reshade": "6.9.0"} and _rwF.get("source") == "did_it_work", str(_rwF))
+        check("rollback: ...and read back for this folder",
+              _inF.worked_versions(_gdF).get("versions") == {"reshade": "6.9.0"})
+    finally:
+        _inF.WORKED = _savedW
+
+    # launch arguments: one line per game, the way the game's own argv reads them
+    _savedP = _prfF.FILE
+    _prfF.FILE = _tmpF / "settings.json"
+    _prfF._good.clear()
+    try:
+        _prfF.set_launch_args(_gdF, '-dx12  "-profile=a b"\x07')
+        check("launch args: stored cleaned, read back under another spelling",
+              _prfF.launch_args(str(_gdF).upper() + "\\") == '-dx12  "-profile=a b"')
+        check("launch args: split as Windows does",
+              _apF.split_args(_prfF.launch_args(_gdF)) == ["-dx12", "-profile=a b"]
+              and _apF.split_args('x\\"y "a\\\\" b') == ['x"y', "a\\", "b"])
+        _vF = _tmpF / "steam" / "shortcuts.vdf"
+        _okF, _txF = _apF.steam_shortcut(_vF, _gF, running=True)
+        check("steam: Steam running -> nothing written, the steps instead",
+              not _okF and not _vF.exists() and "Launch options" in _txF, _txF)
+        _okF, _txF = _apF.steam_shortcut(_vF, _gF, running=False)
+        _topF = _apF._vdf_read(_vF.read_bytes())
+        _entF = dict(_topF[0][1][0][1])
+        check("steam: Steam closed -> a shortcut with the launch options",
+              _okF and _entF.get("LaunchOptions") == '-dx12  "-profile=a b"'
+              and _entF.get("appid", 0) < 0, str(_entF))
+        _okF, _txF = _apF.steam_shortcut(_vF, _gF, running=False)
+        check("steam: the second time the same entry is updated, not added again",
+              _okF and len(_apF._vdf_read(_vF.read_bytes())[0][1]) == 1, _txF)
+        check("playnite: a File action with the arguments",
+              _apF.playnite_action(_gF).get("Arguments") == '-dx12  "-profile=a b"')
+    finally:
+        _prfF.FILE = _savedP
+        _prfF._good.clear()
+
+    # the probe's word after a launch: loaded is not drawing
+    _aF = _apF.Attempt(route="feeder", ours=["dxgi.dll"], drawing="no-frames")
+    check("autopilot: ours loaded but no frame drawn is not 'loaded'", not _aF.loaded)
+    _aF.drawing = "drawing"
+    check("autopilot: drawn frames are", _aF.loaded)
+
+    # refusals before the first write
+    (_gdF / "dxgi.dll").write_bytes(b"MZ CheekyHost_Start")
+    _oF = _inF.Options(path="feeder")
+    check("cheeky: its loader under our proxy name is refused",
+          "CheekyFoveatedDLSS" in _peF.cheeky_refusal(_gdF, _inF._cheeky_names(_gF, _oF)))
+    (_gdF / "dxgi.dll").unlink()
+    _moF = _tmpF / "MO2"
+    (_moF / "mods" / "Some mod").mkdir(parents=True)
+    (_moF / _inF.MO2_INI).write_text("[General]", encoding="utf-8")
+    check("mod managers: MO2's mods folder is refused",
+          "Mod Organizer 2" in _inF.mod_manager_refusal(_moF / "mods" / "Some mod"))
+    check("mod managers: the real game folder is not", _inF.mod_manager_refusal(_gdF) == "")
+
+    # VR headset mode, the frame cap, highlight protect, the 32:9 clip
+    _g64F = _gaF.manual(_gdF / "Game.exe")
+    _g64F.bitness, _g64F.api = 64, "DX11"
+    check("vr headset: no proxy on a ReShade route",
+          _inF.headset_only(_g64F, _inF.Options(path="upstream", vr=True, vr_headset=True)))
+    check("vr headset: never on OptiScaler or without vr",
+          not _inF.headset_only(_g64F, _inF.Options(path="optiscaler", vr=True, vr_headset=True))
+          and not _inF.headset_only(_g64F, _inF.Options(path="upstream", vr_headset=True)))
+    check("fps cap: only a whole number 1-1000",
+          [_inF.fps_cap_value(v) for v in (60, 0, -1, 1001, True, 2.5, "60")] == [60, 0, 0, 0, 0, 0, 0])
+    _osF.set_fps_cap(_gdF, 72)
+    check("fps cap: [Framerate] FramerateLimit written",
+          "FramerateLimit=72" in (_gdF / _osF.INI).read_text(encoding="utf-8"))
+    check("highlight protect: this checkout carries the shader", _inF.hp_source() is not None)
+    _cmdF = _clF.ffmpeg_command("ffmpeg", "o.mp4", 6, region=(0, 0, 5120, 1440))
+    check("clip: a 32:9 window is scaled under NVENC's 4096 width, aspect kept",
+          any(_clF.NVENC_FIT in a for a in _cmdF), " ".join(_cmdF))
+finally:
+    shutil.rmtree(_tmpF, ignore_errors=True)
+
+section("3.0: shell - Ctrl+K palette, What's new card, menu key hints")
+# Real events only (event_generate + update), read back from the window.
+from core.ui import palette as _palK  # noqa: E402
+from core.i18n import t as _tK  # noqa: E402
+import webbrowser  # noqa: E402
+_uiK = _UiLive(prefs_={"window": {"zoomed": False}})
+try:
+    if not _uiK.ok:
+        check("shell: the window opened", False, _uiK.error)
+        raise RuntimeError
+    _shK, _cK = _uiK.app.shell, _uiK.app.shell.content
+
+    def _openK():
+        return [x.tag for x in _uiK.kit.layers]
+
+    def _outsideK():
+        """A press and release on empty page, away from any card."""
+        _cK.update_idletasks()
+        _x, _y = 6, max(10, _cK.winfo_height() - 8)
+        _cK.event_generate("<Motion>", x=_x, y=_y)
+        _cK.event_generate("<ButtonPress-1>", x=_x, y=_y)
+        _cK.event_generate("<ButtonRelease-1>", x=_x, y=_y)
+        _uiK.settle(80)
+
+    # --- What's new: shown once, to someone who had an earlier version
+    _uiK.until(lambda: _shK.whats_new is not None, 5)
+    _tK1 = _uiK.texts()
+    check("what's new: an upgrade's first start shows the card", _shK.whats_new is not None
+          and _tK("whatsnew.title") in _tK1 and _tK("whatsnew.probe") in _tK1, _openK())
+    check("what's new: it is marked seen for 3.0", _uiK.app.__class__ and
+          __import__("core.prefs", fromlist=["get"]).get("whats_new") == _palK.WHATS_NEW)
+    _cK.focus_force()
+    _cK.event_generate("<Escape>", when="now")
+    _uiK.settle(60)
+    check("what's new: Esc closes it", _shK.whats_new is None and "whatsnew" not in _openK()
+          and _tK("whatsnew.title") not in _uiK.texts(), _openK())
+    _uiK.app._whats_new_start()
+    _uiK.settle(40)
+    check("what's new: a second start in 3.0 does not show it again", _shK.whats_new is None, _openK())
+    # reopened from the help menu, by its row
+    _uiK.click("nav_help", canvas=_shK.rail_c)
+    _hintK = [str(_cK.itemcget(i, "text")) for i in _cK.find_all()
+              if _cK.type(i) == "text" and any(tg.endswith("k") and tg.startswith("menu") for tg in _cK.gettags(i))]
+    check("help menu: the palette row carries its key hint, right-aligned", "ctrl+k" in _hintK, _hintK)
+    check("help menu: the log doctor sits next to the compatibility list",
+          _uiK.texts().index(_tK("help.doctor")) == _uiK.texts().index(_tK("help.compat_list")) + 1
+          if _tK("help.doctor") in _uiK.texts() else False, _uiK.texts()[-14:])
+    _urlK: list = []
+    with patch.object(webbrowser, "open", lambda u, *a, **k: _urlK.append(u)):
+        _uiK.pick(_tK("help.doctor"))
+        _uiK.settle(500)
+    from core import community as _cmK
+    check("help > log doctor opens the site's /doctor/ page", _urlK == [_cmK.PAGE_URL + "doctor/"], _urlK)
+    _uiK.click("nav_help", canvas=_shK.rail_c)
+    _uiK.pick(_tK("help.whats_new"))
+    _uiK.until(lambda: _shK.whats_new is not None, 2)
+    check("what's new: help > what's new opens it again", _shK.whats_new is not None, _openK())
+    _outsideK()
+    check("what's new: a click outside closes it, and goes nowhere", _shK.whats_new is None
+          and _shK.page.name == "library", (_openK(), _shK.page.name))
+    _shK.show_whats_new()
+    _uiK.settle(40)
+    _xK = [tg for tg, kd, lab in _uiK.kit.controls("link")
+           if lab == "" and "whatsnew" in _cK.gettags(_cK.find_withtag(tg)[0])]
+    _uiK.click(_xK[0] if _xK else None)
+    _uiK.settle(500)
+    check("what's new: its close button closes it", bool(_xK) and _shK.whats_new is None, _openK())
+    _shK.show_whats_new()
+    _uiK.settle(40)
+    _uiK.press(_tK("whatsnew.choose"), "link")
+    _uiK.settle(500)
+    _topK = _uiK.kit.top()
+    check("what's new: 'choose' opens the language menu", _shK.whats_new is None and _topK is not None
+          and _topK.tag.startswith("menu"), _openK())
+    _uiK.kit.close_all()
+
+    # --- Ctrl+K
+    def _ctrlK(w=None):
+        (w or _cK).event_generate("<Control-k>", when="now")
+        _uiK.settle(60)
+
+    def _typeK(text):
+        e = _shK.palette.field.entry
+        for ch in text:
+            e.event_generate("<KeyPress>", keysym=ch, when="now")
+            e.event_generate("<KeyRelease>", keysym=ch, when="now")
+        _uiK.settle(40)
+
+    def _rowsK():
+        return [lab for _tg, kd, lab in _uiK.kit.controls("palette")]
+
+    _cK.focus_force()
+    _ctrlK()
+    check("ctrl+k: opens the palette with its box focused", _shK.palette is not None
+          and _cK.focus_get() is _shK.palette.field.entry, _openK())
+    check("ctrl+k: the pages are listed before anything is typed",
+          _rowsK()[:2] == [_tK("nav.games"), _tK("nav.dlss")], _rowsK())
+    check("ctrl+k: games are not listed until something is typed",
+          not any(x.searched for x in _shK.palette.shown), [x.label for x in _shK.palette.shown])
+    _typeK("dl")
+    check("ctrl+k: typing filters the rows", _rowsK() and _rowsK()[0] == _tK("nav.dlss")
+          and _tK("nav.video") not in _rowsK(), _rowsK())
+    _shK.palette.field.entry.event_generate("<Return>", when="now")
+    _uiK.settle(80)
+    check("ctrl+k: Enter runs the row picked (dlss page) and closes it", _shK.palette is None
+          and _shK.page.name == "dlss", (_openK(), _shK.page.name))
+    _shK.home()
+    _uiK.settle(60)
+    _ctrlK()
+    _shK.palette.field.entry.event_generate("<Down>", when="now")
+    _uiK.settle(30)
+    check("ctrl+k: Down moves the pick", _shK.palette.sel == 1, _shK.palette.sel)
+    _shK.palette.field.entry.event_generate("<Escape>", when="now")
+    _uiK.settle(40)
+    check("ctrl+k: Esc closes it", _shK.palette is None and "palette" not in _openK()
+          and not any(_cK.find_withtag("palette")), _openK())
+    _ctrlK()
+    _ctrlK(_shK.palette.field.entry)
+    check("ctrl+k: a second ctrl+k closes it, from inside its box", _shK.palette is None, _openK())
+    _ctrlK()
+    _outsideK()
+    check("ctrl+k: a click outside closes it", _shK.palette is None and _shK.page.name == "library",
+          (_openK(), _shK.page.name))
+    # games by name: the row opens that game the way the library does
+    _gK = _ui_game(name="Palette Quest")
+    _uiK.app.all_games = [_gK]
+    _openedK: list = []
+    with patch.object(_uiK.app, "open_game", lambda g: _openedK.append(g.name)):
+        _ctrlK()
+        _typeK("quest")
+        check("ctrl+k: a game is found by a word of its name", _rowsK()[:1] == ["Palette Quest"], _rowsK())
+        _rowK = _uiK.kit.find("Palette Quest", "palette")
+        _uiK.click(_rowK)
+        _uiK.settle(80)
+    check("ctrl+k: a click on the game's row opens it", _openedK == ["Palette Quest"] and _shK.palette is None,
+          (_openedK, _openK()))
+    # the game page's own actions: the controller methods its buttons call
+    _uiK.enter(_gK, _ui_support([dlss.FEEDER], dlss.FEEDER))
+    _diagK: list = []
+    with patch.object(_uiK.app, "diagnose", lambda: _diagK.append("diagnose")), \
+            patch.object(_uiK.app, "install", lambda: _diagK.append("install")):
+        _ctrlK()
+        _labsK = _rowsK()
+        _btnK = _uiK.labels("button")
+        check("ctrl+k on a game page: its actions first, the same the page draws as buttons",
+              _labsK and _labsK[0] == _tK("btn.install") and _tK("btn.autopilot") in _labsK
+              and all(x in _btnK for x in (_tK("btn.install"), _tK("btn.autopilot"))), (_labsK[:6], _btnK))
+        _uiK.click(_uiK.kit.find(_tK("btn.install"), "palette"))
+        _uiK.settle(80)
+    check("ctrl+k: the install row calls the install the button calls", _diagK == ["install"], _diagK)
+    _facts = {"installed": True, "video": False, "busy": False, "autopilot": False, "entering": False,
+              "ok": True, "stale": 0, "launching": False, "any_busy": False}
+    _idsK = [a.id for a in _palK.GAME_ACTIONS if a.shown(_facts)]
+    check("palette: an installed game offers play, did it work, install again, uninstall - not install",
+          _idsK[:3] == ["play", "did_it_work", "install_again"] and "uninstall" in _idsK
+          and "install" not in _idsK and "autopilot" not in _idsK, _idsK)
+    _idsK2 = [a.id for a in _palK.GAME_ACTIONS if a.shown(dict(_facts, busy=True, autopilot=True, any_busy=True))]
+    check("palette: while autopilot runs only stop and the plain links are offered",
+          _idsK2 == ["stop", "before_after", "what_will_happen", "open_folder"], _idsK2)
+    _savedK = list(_palK.GAME_ACTIONS)
+    _palK.add_game_action(_palK.GameAction("probe_test", lambda f: "probe test", "play", lambda f: True, lambda a: None),
+                          before="settings")
+    _idsK3 = [a.id for a in _palK.GAME_ACTIONS]
+    check("palette: add_game_action puts a new action where it is asked",
+          _idsK3.index("probe_test") == _idsK3.index("settings") - 1, _idsK3)
+    # the list as it was: removing by id took the real benchmark row out too,
+    # and ctrl+k never offered it again for the rest of the run
+    _palK.GAME_ACTIONS[:] = _savedK
+    # menu hints stay backward compatible: (label, cmd) and (label, cmd, enabled) draw as before
+    from core.ui import kit as _kitK
+    check("kit: a keyed label splits into label and hint; plain tuples have none",
+          _kitK.menu_parts((_kitK.Kit.keyed("search", "ctrl+k"), None)) == ("search", "ctrl+k")
+          and _kitK.menu_parts(("open", None)) == ("open", "")
+          and _kitK.menu_parts(("open", None, False, "f1")) == ("open", "f1"))
+    check("i18n: status line, log link and crash banner are drawn from keys",
+          "shell.log" in src_of(_shK.__class__) and "crash.banner" in src_of(_uiK.app.__class__))
+finally:
+    _uiK.close()
+# a first start (no window remembered) only marks it seen
+_uiK2 = _UiLive()
+try:
+    _uiK2.settle(1600)
+    check("what's new: a first start does not show it, and marks it seen",
+          _uiK2.ok and _uiK2.app.shell.whats_new is None
+          and __import__("core.prefs", fromlist=["get"]).get("whats_new") == _palK.WHATS_NEW)
+finally:
+    _uiK2.close()
+
+section("3.0: library rename / remove from the card menu, captures share cards, real events")
+# Rename keeps a shown name in prefs by the folder; remove takes an added game
+# out and hides a scanned one; Shift+F10 opens the same menu; the captures page
+# lists share cards (-card) beside benchmark cards.
+from core.ui import ctl_library as _clR, ctl_media as _cmR
+_tmpR = Path(tempfile.mkdtemp(prefix="libmedia_"))
+_envR = os.environ.get("DLSS5_CAPTURE_ROOT")
+os.environ["DLSS5_CAPTURE_ROOT"] = str(_tmpR / "home")
+_gR = [_ui_game(name=_n) for _n in ("Night Game", "Day Game")]
+for _x in _gR:
+    _x.source = "Steam"
+_handR = _ui_game(name="Hand Game")
+_handR.source = "Manual"
+_uiR = _UiLive(prefs_={"manual_folders": [str(_handR.folder)]})
+try:
+    if not _uiR.ok:
+        check("3.0 rename window: the window opened", False, _uiR.error)
+        raise RuntimeError
+    _aR = _uiR.app
+    _aR.all_games = list(_gR) + [_handR]
+    _aR.shell.show("library")
+    _uiR.settle(200)
+    _pageR = _aR.shell.pages["library"]
+
+    def _cardsR():
+        return [c["g"] for c in _pageR.cards]
+
+    def _shownR():
+        return [_aR.shown_name(g) for g in _cardsR()]
+
+    def _tagR(g):
+        t = [c["tag"] for c in _pageR.cards if c["g"].folder == g.folder]
+        return t[0] if t else None
+
+    def _answerR(text):
+        """Type into the question that is open and press Enter, as a person does."""
+        def go():
+            d = _aR.shell.dialog
+            if d is None or d.field is None:
+                _uiR.root.after(50, go)
+                return
+            d.field.entry.delete(0, "end")
+            if text is None:
+                # a click outside the card, the way Esc and the mouse both cancel
+                d.scrim.event_generate("<Button-1>", x=2, y=2, when="now")
+                return
+            d.field.entry.insert(0, text)
+            d.field.entry.event_generate("<Return>", when="now")
+        _uiR.root.after(200, go)
+
+    _uiR.click(_tagR(_gR[0]), button=3)
+    _rowsR = [t for t in _uiR.texts() if t.startswith(("rename", "remove from", "choose cover", "use the original"))]
+    check("the card menu offers rename, remove and the cover, and no way back before a rename",
+          "rename..." in _rowsR and "remove from library (hide)" in _rowsR and "choose cover..." in _rowsR
+          and "use the original name" not in _rowsR, _rowsR)
+    _answerR("  Morning Game  ")
+    _uiR.pick("rename...")
+    _uiR.until(lambda: "Morning Game" in _shownR(), 4)
+    _uiR.settle(80)
+    check("rename: the card shows the typed name, trimmed", "Morning Game" in _shownR()
+          and any(t == "Morning Game" for t in _uiR.texts()), _shownR())
+    check("...kept in prefs by the folder as Windows compares names",
+          prefs.get(_clR.NAMES_KEY) == {str(_gR[0].folder).lower(): "Morning Game"}, prefs.get(_clR.NAMES_KEY))
+    check("...and the game keeps its own name underneath", _gR[0].name == "Night Game")
+    _aR._names_cache = None
+    check("...read back from prefs after a restart", _aR.shown_name(_gR[0]) == "Morning Game")
+    _uiR.press("view")
+    _uiR.pick("sort: name")
+    _uiR.settle(80)
+    check("sort by name uses the shown name", _shownR()[:2] == ["Day Game", "Hand Game"]
+          and _shownR()[-1] == "Morning Game", _shownR())
+    _uiR.press("view")
+    _uiR.pick("sort: scan order")
+    _uiR.settle(60)
+    _aR.set_query("morning")
+    _uiR.settle(80)
+    check("search finds the shown name", _shownR() == ["Morning Game"], _shownR())
+    _aR.set_query("night")
+    _uiR.settle(80)
+    check("...and still the game's own", _shownR() == ["Morning Game"], _shownR())
+    _aR.set_query("")
+    _uiR.settle(80)
+    # Esc keeps the name
+    _uiR.click(_tagR(_gR[0]), button=3)
+    _answerR(None)
+    _uiR.pick("rename...")
+    _uiR.settle(200)
+    check("Esc on the question keeps the name", _aR.shell.dialog is None and _aR.shown_name(_gR[0]) == "Morning Game")
+    # 'use the original name' (Shift+F10 reaching this menu is the 1.9.1 section's check: a
+    # generated key needs the focus, which an invisible window does not always get)
+    _uiR.click(_tagR(_gR[0]), button=3)
+    _rowsR = [t for t in _uiR.texts() if t.startswith(("rename", "use the original"))]
+    check("a renamed game offers its own name back", "use the original name" in _rowsR, _rowsR)
+    _uiR.pick("use the original name")
+    _uiR.settle(80)
+    check("'use the original name' puts the store's name back and empties the override",
+          "Night Game" in _shownR() and not prefs.get(_clR.NAMES_KEY), (_shownR(), prefs.get(_clR.NAMES_KEY)))
+    # remove: added by hand goes, nothing asks
+    _askedR = []
+    with patch.object(_aR.shell, "ask", lambda *a, **k: _askedR.append(a) or True):
+        _uiR.click(_tagR(_handR), button=3)
+        _rowsR = [t for t in _uiR.texts() if t.startswith("remove from")]
+        _uiR.pick("remove from library")
+        _uiR.settle(100)
+    check("remove: a game added by hand says 'remove from library' and goes without a question",
+          _rowsR == ["remove from library"] and _handR not in _cardsR() and not _askedR, (_rowsR, _askedR))
+    check("...it leaves the added folders, and the status says how to bring it back",
+          prefs.get("manual_folders") == [] and "'add a game'" in _aR.shell.status_text, _aR.shell.status_text)
+    check("...and its folder is untouched", _handR.exe.is_file())
+    _aR.load_cached()
+    check("...the saved library does not bring it back", _handR not in _aR.all_games
+          and all(g.folder != _handR.folder for g in _aR.all_games))
+    _uiR.click(_tagR(_gR[1]), button=3)
+    _uiR.pick("remove from library (hide)")
+    _uiR.settle(80)
+    check("remove: a scanned game is hidden, and the label said so",
+          _gR[1] not in _cardsR() and str(_gR[1].folder) in (prefs.get("hidden_games") or []), _shownR())
+    _aR.show_hidden = True
+    _aR.refresh("library")
+    _uiR.until(lambda: _tagR(_gR[1]) is not None, 4)
+    _uiR.settle(80)
+    _uiR.click(_tagR(_gR[1]), button=3)
+    _rowsR = [t for t in _uiR.texts() if t.startswith(("show in the library", "remove from"))]
+    _uiR.pick("show in the library again")
+    _uiR.settle(80)
+    check("...'show in the library again' takes it back", _rowsR == ["show in the library again"]
+          and str(_gR[1].folder) not in (prefs.get("hidden_games") or []), (_rowsR, _shownR()))
+    _aR.show_hidden = False
+
+    # --- captures: share cards beside benchmark cards
+    _picsR = _tmpR / "home" / "Pictures" / "DLSS5-Autopilot"
+    _picsR.mkdir(parents=True)
+    _pngR = next((SRC_DIR / "rust" / "crates" / "ui" / "checks" / "fixtures" / "caphome" / "Pictures" / "DLSS5-Autopilot").glob("*.png"))
+    for _nR in ("Game-card-20261213T100000Z.png", "Game-benchmark-20261212T100000Z.png",
+                "Stranger-card-20261211T100000Z.png"):
+        shutil.copyfile(_pngR, _picsR / _nR)
+    check("media.parse: a share card is its own kind, after the benchmark rule",
+          _cmR.parse("Game-card-20261213T100000Z.png")[:2] == ("card", "Game")
+          and _cmR.parse("g-benchmark-card-20261213T100000Z.png")[:2] == ("card", "g-benchmark")
+          and _cmR.parse("-card-20261213T100000Z.png") is None)
+    _aR.all_games = list(_gR)
+    _uiR.click("nav_captures", canvas=_aR.shell.rail_c)
+    _uiR.until(lambda: _aR.shell.page.name == "captures" and "reading the capture folders..." not in _uiR.texts(), 4)
+    _uiR.settle(120)
+    _tR = _uiR.texts()
+    check("captures: share cards and the benchmark card are listed, labelled",
+          _tR.count("share card") == 2 and _tR.count("benchmark") == 1, [t for t in _tR if "card" in t or "bench" in t])
+    check("captures: grouped under the game's library name, a stranger in its own group",
+          _aR.shown_name(_gR[0]) in _tR and "Stranger" in _tR, _tR[:20])
+    _openR = []
+    with patch.object(os, "startfile", lambda p, *a: _openR.append(str(p)), create=True), \
+            patch.object(subprocess, "Popen", lambda a, *x, **k: _openR.append(" ".join(map(str, a)))):
+        _uiR.press("open Game-card-20261213T100000Z.png")
+        _uiR.settle(60)
+    check("captures: a share card opens its file", any("Game-card-20261213T100000Z.png" in o for o in _openR), _openR)
+finally:
+    _uiR.close()
+    if _envR is None:
+        os.environ.pop("DLSS5_CAPTURE_ROOT", None)
+    else:
+        os.environ["DLSS5_CAPTURE_ROOT"] = _envR
+    shutil.rmtree(_tmpR, ignore_errors=True)
+
+section("3.0: DLSS 5 on any window (video page) and CheekyFoveatedDLSS on the vr page, real events")
+# The mirror's button on the video page: greyed with the reason while a game
+# runs, its picker closes like every overlay, set up and start installs the
+# feeder route with DXVK off and starts the helper, the same button stops it.
+# The vr page names a registered CheekyFoveatedDLSS layer and nothing else.
+from core import mirror as _miM, openxr as _oxM
+from core.i18n import t as _tM
+import webbrowser as _wbM
+
+check("mirror: the drawn blurb is the core's own sentence in English",
+      _tM("mirror.blurb", hotkey=_miM.HOTKEY) == _miM.BLURB and _tM("mirror.label") == _miM.LABEL,
+      (_tM("mirror.blurb", hotkey=_miM.HOTKEY), _miM.BLURB))
+_tmpM = Path(tempfile.mkdtemp(prefix="mirrorui_"))
+_callsM: list = []
+_ansM = {"game": "Cyberpunk2077.exe", "cheeky": []}
+
+
+class _ProcM:
+    pid = 4242
+
+    def poll(self):
+        return None
+
+    def terminate(self):
+        _callsM.append("terminate")
+
+
+def _readyM(d):
+    return any(isinstance(c, tuple) and c[0] == "install" for c in _callsM)
+
+
+def _installM(g, opt, on_step=None, on_prog=None, on_log=None):
+    _callsM.append(("install", opt.path, opt.dxvk))
+    on_step(1, 2, "the feeder")
+
+
+_uiM = _UiLive()
+try:
+    if not _uiM.ok:
+        check("mirror ui: the window opened", False, _uiM.error)
+        raise RuntimeError
+    _aM, _shM = _uiM.app, _uiM.app.shell
+    with patch.object(_miM, "running_game", lambda: _ansM["game"]), \
+            patch.object(_miM, "ready", _readyM), \
+            patch.object(_miM, "default_dir", lambda: _tmpM), \
+            patch.object(_miM, "targets", lambda: ["screen 1", "window: Notepad"]), \
+            patch.object(_miM, "prepare", lambda d, on_log=None: (_callsM.append("prepare"),
+                                                                    _miM.as_game(d))[1]), \
+            patch.object(_miM, "start", lambda d, target: (_callsM.append(("start", target)), _ProcM())[1]), \
+            patch.object(installer, "install", _installM), \
+            patch.object(_oxM, "cheeky_layers", lambda: _ansM["cheeky"]), \
+            patch.object(_wbM, "open", lambda u, *a, **k: _callsM.append(("url", u))):
+        with patch.object(video, "known", lambda: None):
+            _uiM.click("nav_video", canvas=_shM.rail_c)
+            _uiM.until(lambda: _shM.page.name == "video" and _aM.mirror_seen is not None, 5)
+            _uiM.settle(150)
+            _tM1 = _uiM.texts()
+            check("mirror: a running game greys the button and the page names the game",
+                  _aM.mirror_state() == "refused" and any("Cyberpunk2077.exe is running" in x for x in _tM1)
+                  and "set up and start" in _uiM.labels("button"),
+                  (_aM.mirror_state(), [x for x in _tM1 if "running" in x]))
+            _uiM.press("set up and start", "button")
+            _uiM.settle(300)
+            check("...and a press on it starts nothing", "prepare" not in _callsM, _callsM)
+            # the game closes: the 5 s look notices it
+            _ansM["game"] = ""
+            _uiM.until(lambda: _aM.mirror_state() == "absent", 8)
+            _uiM.settle(150)
+            check("mirror: the game gone, the button comes back as 'set up and start'",
+                  _aM.mirror_state() == "absent" and "set up and start" in _uiM.labels("button"),
+                  (_aM.mirror_state(), _uiM.labels("button")))
+            # the picker: Esc, a second click, a click outside
+            _pk = {}
+            _uiM.press("window or screen", "dropdown")
+            _pk["open"] = _uiM.kit.top() is not None
+            _uiM.canvas.event_generate("<Escape>")
+            _uiM.settle(100)
+            _pk["esc"] = _uiM.kit.top() is None
+            _uiM.press("window or screen", "dropdown")
+            _uiM.press("window or screen", "dropdown")
+            _pk["second"] = _uiM.kit.top() is None
+            _uiM.press("window or screen", "dropdown")
+            _uiM.canvas.event_generate("<ButtonPress-1>", x=5, y=5)
+            _uiM.canvas.event_generate("<ButtonRelease-1>", x=5, y=5)
+            _uiM.settle(100)
+            _pk["outside"] = _uiM.kit.top() is None
+            check("mirror: the picker opens and closes on Esc, a second click and a click outside",
+                  _pk == {"open": True, "esc": True, "second": True, "outside": True}, _pk)
+            _uiM.press("set up and start", "button")
+            _uiM.until(lambda: _aM.mirror_proc is not None, 6)
+            _uiM.settle(200)
+            check("mirror: the first start installs the feeder route with DXVK off, then starts on the picked target",
+                  ("install", "feeder", False) in _callsM and ("start", "screen 1") in _callsM, _callsM)
+            check("mirror: running, the button stops it and the line says what it runs over",
+                  "stop the mirror" in _uiM.labels("button")
+                  and any("running over screen 1" in x for x in _uiM.texts()), _uiM.labels("button"))
+            _uiM.press("stop the mirror", "button")
+            _uiM.until(lambda: "start the mirror" in _uiM.labels("button"), 3)
+            check("...and a press stops the helper", "terminate" in _callsM and _aM.mirror_proc is None
+                  and "start the mirror" in _uiM.labels("button"), (_callsM, _uiM.labels("button")))
+            # an error from the core is shown as it is
+            with patch.object(_miM, "start", lambda d, t: (_ for _ in ()).throw(
+                    _miM.MirrorError("no window is called 'x' - open ones: 'a'"))):
+                _uiM.press("start the mirror", "button")
+                _uiM.until(lambda: bool(_aM.mirror_error), 5)
+                _uiM.settle(200)
+            check("mirror: MirrorError's text is on the page as the core said it",
+                  any("no window is called 'x'" in x for x in _uiM.texts()), _aM.mirror_error)
+        # the vr page: nothing about Cheeky without its layer, its manifest with it
+        _uiM.click("nav_vr", canvas=_shM.rail_c)
+        _uiM.until(lambda: _shM.page.name == "vr", 4)
+        _uiM.settle(200)
+        # the "what is proven" text names the foveated route (gate 3.0, M1);
+        # without the layer there is no layer row and no link to it
+        check("vr: no CheekyFoveatedDLSS layer, nothing about it",
+              not any(x in ("also registered", "CheekyFoveatedDLSS by ClarkCheekyKent")
+                      for x in _uiM.texts() + _uiM.labels())
+              and not any("CheekyFoveatedDLSS" in x for x in _uiM.labels()), _uiM.labels("link"))
+        _ansM["cheeky"] = [(Path(r"C:\Program Files\CheekyFoveatedDLSS\OpenXR\XR_APILAYER_CHEEKY_foveated_dlss.json"),
+                            0)]
+        _shM.show("library")
+        _uiM.settle(100)
+        _uiM.click("nav_vr", canvas=_shM.rail_c)
+        _uiM.until(lambda: _shM.page.name == "vr", 4)
+        _uiM.settle(200)
+        _tV = _uiM.texts()
+        check("vr: a registered CheekyFoveatedDLSS layer is listed with its manifest and state",
+              "CheekyFoveatedDLSS" in _tV and any("XR_APILAYER_CHEEKY_foveated_dlss.json" in x and "active" in x
+                                                  for x in _tV), [x for x in _tV if "Cheeky" in x])
+        _uiM.press("CheekyFoveatedDLSS by ClarkCheekyKent", "link")
+        _uiM.settle(100)
+        check("vr: the author's page opens from it", ("url", "https://github.com/ClarkCheekyKent/CheekyFoveatedDLSS")
+              in _callsM, _callsM)
+except RuntimeError:
+    pass
+finally:
+    _uiM.close()
+    _ui_cleanup()
+    shutil.rmtree(_tmpM, ignore_errors=True)
+
+section("3.0: game page - community line, repair, benchmark, card, settings code, look rows, real events")
+# The game page's 3.0 controls pressed the way a person presses them: the
+# community line's 'apply what worked' and site link, the repair box, the
+# probe's benchmark and its stop, the settings-code menu (Esc and a second
+# click close it), the built-in DLSS 5 question, and the settings panel's
+# probe / test-without / protect-highlights rows with the per-group reset.
+from core import benchmark as _bmP, community as _cmP, setcode as _scP
+from core.ui import ctl_game as _cg_mod
+from core.i18n import t as _tF
+_uiP = _UiLive()
+try:
+    if not _uiP.ok:
+        check("3.0 game page window: the window opened", False, _uiP.error)
+        raise RuntimeError
+    _aP = _uiP.app
+    # a feeder install made with the probe: the benchmark is offered by the
+    # install record (its route, the probe's add-on in its files), not by
+    # the dropdown (gate 3.0)
+    _manP = {"path": "feeder", "files": ["dxgi.dll", "dlss5-probe.addon64"]}
+    _gP = _ui_game(name="Probe Game", installed=True, manifest=dict(_manP))
+    _supP = _ui_support([dlss.FEEDER, dlss.NATIVE, dlss.OPTI], dlss.FEEDER)
+    _runP = {"on": {"avg_ms": 16.4, "p1_low_ms": 25.0, "frames": 3600}, "off": {"avg_ms": 11.1, "frames": 5400},
+             "width": 2560, "height": 1440, "api": "d3d12", "seconds": 60}
+    _heartP = {"presents": 5400, "effect_frames": 5300, "techniques_enabled": ["dlss5_feed.fx:Feed"],
+               "vram_used_mb": 7600, "vram_budget_mb": 8000, "reason": "shutdown"}
+    _extraP = {"probe": _heartP, "bench": {"since": None, "state": "ok", "result": _runP, "why": ""},
+               "updated": {"offer": True, "text": "The game updated and took dxgi.dll out."},
+               "worked": True, "crash": None, "launch_args": "-dx12", "builtin_nr": [], "cheeky": "",
+               "manifest": dict(_manP)}
+    with patch.object(installer, "game_updated", lambda g: _extraP["updated"]), \
+            patch.object(installer, "worked_versions", lambda d: ["x"]), \
+            patch.object(installer, "crash_offer", lambda g: None):
+        _uiP.enter(_gP, _supP, dict(_extraP))
+    _aP.others, _aP.others_for = [(dlss.FEEDER, 7, 10), (dlss.NATIVE, 1, 3)], str(_gP.install_dir)
+    _aP._worked = {dlss.FEEDER: ({"preset": 10}, 7, 10)}
+    _aP.shell.redraw()
+    _uiP.settle(150)
+    _txP = _uiP.texts()
+    check("the strip reads the probe: drawing, the VRAM line and the benchmark's frame rates",
+          "drawing" in _txP and "7.4 / 7.8 GB" in _txP and "61 / 90 fps" in _txP, [t for t in _txP if "GB" in t or "fps" in t])
+    check("the community line is under the strip, once", any(t.startswith("worked for 7 of 10") for t in _txP)
+          and not any("worked with" in t for t in _txP), [t for t in _txP if "worked" in t])
+    _labsP = _uiP.labels()
+    for _lP in ("apply what worked (7 of 10)", "shared results", "put our files back", "benchmark 60 s",
+                "make share card", "settings code"):
+        check(f"3.0 game page shows '{_lP}'", any(l.startswith(_lP) for l in _labsP), _labsP)
+    _uiP.press("apply what worked")
+    _uiP.settle(150)
+    check("'apply what worked' sets the shared value and the offer goes",
+          _aP.settings.get("preset") == 10 and _uiP.kit.find("apply what worked") is None, _aP.settings.get("preset"))
+    _urlsP = []
+    with patch.object(_cg_mod.webbrowser, "open", lambda u: _urlsP.append(u)):
+        _uiP.press("shared results")
+    check("'shared results' opens the site", _urlsP and _urlsP[0].startswith(_cmP.PAGE_URL), _urlsP)
+    _asksP = []
+    with patch.object(_bmP, "request", lambda d, exe, s: (_asksP.append(s) or 1700000100)), \
+            patch.object(_bmP, "cancel", lambda d, exe: _asksP.append("cancel") or True):
+        _uiP.press("benchmark 60 s")
+        _uiP.settle(120)
+        check("'benchmark 60 s' asks the probe for 60 s and waits", _asksP == [60]
+              and _uiP.kit.find("stop benchmark") is not None, (_asksP, _uiP.labels()))
+        _uiP.press("stop benchmark")
+        _uiP.settle(120)
+    check("'stop benchmark' cancels it and the offer comes back", _asksP == [60, "cancel"]
+          and _uiP.kit.find("benchmark 60 s") is not None, _asksP)
+    # the probe gave up (Moon Sweepers on renodx): its words, verbatim, in a
+    # box with the way to run it again - and only one 'benchmark' control
+    _whyP = "effects did not run in the effects-on half - is a technique enabled?"
+    _aP.bench = {"since": 1, "state": "failed", "result": None, "why": _whyP}
+    _aP.shell.redraw()
+    _uiP.settle(120)
+    check("a failed benchmark shows the probe's own words and one way to run it again",
+          _whyP in _uiP.texts() and sum(1 for l in _uiP.labels() if l == "benchmark 60 s") == 1,
+          [l for l in _uiP.labels() if "bench" in l])
+    _aP.bench = None
+    # only the feeder route enables DLSS 5 as a ReShade technique: elsewhere
+    # the probe cannot switch it off, so there is nothing to measure
+    _aP.entry["manifest"] = dict(_manP, path=dlss.NATIVE)
+    _aP.set_setting("route", dlss.NATIVE)
+    _uiP.settle(120)
+    check("no benchmark on a route where DLSS 5 is an add-on (a native install)",
+          _uiP.kit.find("benchmark 60 s") is None, _uiP.labels())
+    _aP.entry["manifest"] = dict(_manP, files=["dxgi.dll"])
+    _aP.set_setting("route", dlss.FEEDER)
+    _uiP.settle(120)
+    check("no benchmark for an install made with the probe off", _uiP.kit.find("benchmark 60 s") is None,
+          _uiP.labels())
+    _aP.entry["manifest"] = dict(_manP)
+    _aP.shell.redraw()
+    _uiP.settle(120)
+    check("...and the dropdown alone does not take it away: an installed feeder with the probe offers it",
+          _uiP.kit.find("benchmark 60 s") is not None, _uiP.labels())
+    _uiP.press("settings code")
+    _uiP.settle(120)
+    check("'settings code' opens copy / paste", _uiP.kit.top() is not None
+          and any(t.startswith("paste code") for t in _uiP.texts()), _uiP.texts()[-6:])
+    # one Esc, where a person's key lands: the window's own binding
+    _uiP.root.event_generate("<Escape>")
+    _uiP.settle(120)
+    check("...Esc closes the menu, and the page stays", _uiP.kit.top() is None and _aP.shell.page is _aP.shell.pages["game"],
+          _aP.shell.page)
+    _uiP.press("settings code")
+    _uiP.settle(80)
+    _openP = _uiP.kit.top() is not None
+    _uiP.press("settings code")
+    _uiP.settle(80)
+    check("...a second click on it closes it too", _openP and _uiP.kit.top() is None, _openP)
+    _codeP = _scP.encode(dlss.NATIVE, {})
+    _aP.paste_code(_codeP)
+    _uiP.settle(120)
+    check("a pasted code sets its route on the page", _aP.route == dlss.NATIVE, _aP.route)
+    _aP.set_setting("route", dlss.FEEDER)
+    _uiP.settle(80)
+    _repP = []
+    with patch.object(installer, "repair", lambda g, **k: (_repP.append(g) or installer.Report())):
+        _uiP.press("put our files back")
+        _uiP.until(lambda: _repP and not _aP.busy, 5.0)
+    check("'put our files back' runs the installer's repair", _repP == [_gP], _repP)
+    # the settings panel's 3.0 rows
+    _uiP.press("settings", "button")
+    _uiP.settle(350)
+    _labsP = _uiP.labels()
+    check("the settings show the probe, test-without and protect-highlights rows",
+          all(any(l.startswith(x) for l in _labsP) for x in ("in-game probe", "test without DLSS 5",
+                                                              "protect highlights")), _labsP)
+    check("...and the strength dial only once protect highlights is on",
+          _uiP.kit.find("how much") is None)
+    _uiP.press("protect highlights")
+    _uiP.settle(200)
+    check("...protect highlights on: the dial and the look group's reset appear",
+          _aP.settings.get("highlight_protect") is True and _uiP.kit.find("reset", "link") is not None,
+          _uiP.labels())
+    # 'apply what worked' changed the picture group, so its reset shows too;
+    # the look group's is the later one on the panel
+    _resetsP = [t for t, _k, l in _uiP.kit.controls("link") if l == "reset"]
+    check("...each changed group has its own reset", len(_resetsP) == 2, _resetsP)
+    _uiP.click(_resetsP[-1])
+    _uiP.settle(200)
+    check("...'reset' puts the look group back on auto", _aP.settings.get("highlight_protect") is False
+          and _aP.settings.get("preset") == 10, (_aP.settings.get("highlight_protect"), _aP.settings.get("preset")))
+    # the built-in DLSS 5 question, before the first write
+    _gB30 = _ui_game(name="Built In Game")
+    _uiP.enter(_gB30, _supP, {"builtin_nr": ["Bin/sl.dlss_nr.dll"]})
+    _wroteB = []
+    _aP.shell.ask = lambda *a_, **k_: False
+    with patch.object(installer, "install", lambda *a_, **k_: _wroteB.append(1)):
+        _aP.install()
+        _uiP.settle(100)
+    check("a game with DLSS 5 built in asks before the install, and 'cancel' writes nothing", _wroteB == []
+          and not _aP.busy and any("DLSS 5 built in" in n for _k, n in _aP.notes), _aP.notes)
+    _aP.shell.ask = lambda *a_, **k_: True
+    # the foveated route: its notes, its four rows into Options.fov, its reset
+    _gF30 = _ui_game(name="Foveated Game", installed=True, manifest={"files": ["dxgi.dll"]})
+    _uiP.enter(_gF30, _ui_support([dlss.FEEDER, dlss.NATIVE, dlss.FOVEATED], dlss.FEEDER))
+    _aP.set_setting("route", dlss.FOVEATED)
+    _uiP.settle(150)
+    check("the foveated route says F8's menu wins and that VR is its own installer",
+          [k for k, n in _aP.notes if n in (_tF("note.fov_f8"), _tF("note.fov_vr"))] == ["info", "info"],
+          _aP.notes)
+    check("...and it is never offered as the recommendation", _aP.support.recommended != dlss.FOVEATED
+          and dlss.FOVEATED in dlss.NEVER_AUTO)
+    if _uiP.kit.find("full DLSS 5 in the centre only") is None:
+        _uiP.press("settings", "button")
+        _uiP.settle(350)
+    _seenF = _uiP.labels() + _uiP.texts()
+    check("...its settings show the four rows", all(x in _seenF for x in (
+        "full DLSS 5 in the centre only", "working scale", "preset", "passes")), _seenF)
+    _uiP.press("full DLSS 5 in the centre only")
+    _uiP.settle(150)
+    _aP.set_setting("fov_preset", 3)
+    _aP.set_setting("fov_scale", 55)
+    _foF = _aP.opts().fov
+    check("...a real click and two rows land in Options.fov", _foF == {"NrWorkingScale": 0.55, "NrPreset": 3,
+                                                                       "NrFoveated": False}, _foF)
+    check("...and the ini the installer writes carries them", "NrWorkingScale=0.55\n" in
+          installer.foveated_ini(_foF, "DX12") and "NrFoveated=0\n" in installer.foveated_ini(_foF, "DX12"))
+    _uiP.settle(150)
+    _resetsF = [t for t, _k, l in _uiP.kit.controls("link") if l == "reset"]
+    _uiP.click(_resetsF[-1])
+    _uiP.settle(200)
+    check("...the foveated group's reset puts every row back on auto",
+          _aP.opts().fov == {"NrFoveated": True}, _aP.opts().fov)
+    _aP.set_setting("route", dlss.FEEDER)
+    _uiP.settle(100)
+    check("...and another route carries no foveated keys", _aP.opts().fov == {} and not any(
+        n == _tF("note.fov_f8") for _k, n in _aP.notes), _aP.opts().fov)
+except RuntimeError:
+    pass
+finally:
+    _uiP.close()
+
+
+section("3.0 gate: own files, another proxy name, graphics cards, untried routes, ctrl+k in a field, palette actions")
+# The gate's GUI findings, pressed the way a person presses them: each new
+# row and box is found on the drawn page and clicked; the controller is
+# only read for what the click set.
+from core.ui import palette as _palG
+from core.i18n import t as _tG
+from core import gpu as _gpuG
+_uiG = _UiLive()
+try:
+    if not _uiG.ok:
+        check("3.0 gate window: the window opened", False, _uiG.error)
+        raise RuntimeError
+    _aG = _uiG.app
+    _manG = {"path": "feeder", "files": ["dxgi.dll", "dlss5-probe.addon64"]}
+    _gG = _ui_game(name="Gate Game", installed=True, manifest=dict(_manG))
+    _supG = _ui_support([dlss.FEEDER, dlss.NATIVE, dlss.BRIDGE, dlss.OPTI], dlss.FEEDER)
+    _cardsG = [{"name": "NVIDIA GeForce RTX 4060 Ti", "vendor": "NVIDIA", "vram_mb": 8188, "arch": "Ada (RTX 40)"},
+               {"name": "AMD Radeon(TM) Graphics", "vendor": "AMD", "vram_mb": 512, "arch": "RDNA 2"}]
+    _altWhy = "The game ran and never loaded dxgi.dll. The feeder route can also go in as d3d11.dll."
+    _extraG = {"manifest": dict(_manG), "alt_proxy": ["d3d11.dll", _altWhy], "adapters": _cardsG,
+               "second_gpu": {"why": _gpuG.SECOND_GPU_WHY}, "builtin_nr": [], "cheeky": "", "probe": None}
+    _uiG.enter(_gG, _supG, dict(_extraG))
+    # the entry's own community read lands first, or its answer (nothing
+    # untried) overwrites the one set here
+    _uiG.settle(300)
+    _aG.others, _aG.others_for = [(dlss.FEEDER, 0, 3)], str(_gG.install_dir)
+    _aG._untried = (str(_gG.install_dir), [dlss.BRIDGE, dlss.NATIVE])
+    _aG.shell.redraw()
+    _uiG.settle(150)
+    _altL = _tG("btn.alt_proxy", name="d3d11.dll")
+    check("another proxy name: the box says why and offers the next name",
+          _altWhy in _uiG.texts() and _uiG.kit.find(_altL) is not None, _uiG.labels())
+    _untL = _tG("page.untried", routes=", ".join(community.route_name(r) for r in (dlss.BRIDGE, dlss.NATIVE)))
+    check("untried routes: one line under the community line, best-ranked first", _untL in _uiG.texts(),
+          [x for x in _uiG.texts() if "nobody" in x])
+    _gotG = []
+    with patch.object(installer, "install", lambda g, opt, *a_, **k_: (_gotG.append(opt.reshade_proxy),
+                                                                      installer.Report())[1]):
+        _uiG.press(_altL)
+        _uiG.until(lambda: _gotG and not _aG.busy, 6.0)
+    check("...a click installs again under that name", _gotG == ["d3d11.dll"]
+          and _aG.settings.get("reshade_proxy") == "d3d11.dll", (_gotG, _aG.settings.get("reshade_proxy")))
+    # the dropdown on another route than the install: no offer (it names the
+    # installed route's proxy)
+    _uiG.enter(_gG, _supG, dict(_extraG))
+    _aG.set_setting("route", dlss.NATIVE)
+    _uiG.settle(120)
+    check("...and none while the dropdown shows another route", _uiG.kit.find(_altL) is None)
+    _aG.set_setting("route", dlss.FEEDER)
+    _uiG.settle(80)
+    # the settings: own files and the graphics cards
+    _uiG.press("settings", "button")
+    _uiG.settle(350)
+    _txG = _uiG.texts()
+    check("own files: a row per component the feeder route installs, and none for OptiScaler's",
+          all(_tG(k) in _txG for k in ("set.own_dlssnr", "set.own_reshade", "set.own_feeder"))
+          and _tG("set.own_optiscaler") not in _txG, [x for x in _txG if "own" in x])
+    check("graphics cards: name, memory and architecture of each, and why NR cannot use the second",
+          "NVIDIA GeForce RTX 4060 Ti  \u00b7  8 GB  \u00b7  Ada (RTX 40)" in _txG
+          and "AMD Radeon(TM) Graphics  \u00b7  512 MB  \u00b7  RDNA 2" in _txG and _gpuG.SECOND_GPU_WHY in _txG,
+          [x for x in _txG if "GB" in x or "MB" in x])
+    _ownF = Path(tempfile.mkdtemp(prefix="own_")) / "nvngx_dlssnr.dll"
+    _ownF.write_bytes(b"MZ")
+    _errG = []
+    _aG.shell.error = lambda title, text, *a_, **k_: _errG.append(text)
+    from tkinter import filedialog as _fdG
+    with patch.object(_fdG, "askopenfilename", lambda **k_: str(_ownF)), \
+            patch.object(installer, "own_file_problem", lambda kind, p, g, opt: "it has no code for this card"):
+        _uiG.press(_tG("btn.choose"), "link")
+        _uiG.settle(150)
+    check("own files: a file the checks refuse is said, and not kept",
+          _errG == ["it has no code for this card"] and not _aG.settings.get("own_dlssnr"), (_errG, _aG.settings))
+    with patch.object(_fdG, "askopenfilename", lambda **k_: str(_ownF)), \
+            patch.object(installer, "own_file_problem", lambda kind, p, g, opt: ""):
+        _uiG.press(_tG("btn.choose"), "link")
+        _uiG.settle(150)
+    check("own files: 'choose...' keeps the file, the row shows it, Options carries it",
+          _aG.settings.get("own_dlssnr") == str(_ownF) and "nvngx_dlssnr.dll" in _uiG.texts()
+          and _aG.opts().own_files == {"dlssnr": str(_ownF)}, (_aG.settings.get("own_dlssnr"), _aG.opts().own_files))
+    _aG.set_setting("route", dlss.OPTI)
+    _uiG.settle(150)
+    check("...on a route the file is not for, Options leaves it out", "dlssnr" in _aG.opts().own_files
+          and set(_aG.opts().own_files) == {"dlssnr"}, _aG.opts().own_files)
+    _aG.set_setting("route", dlss.FEEDER)
+    _uiG.settle(150)
+    _uiG.press(_tG("btn.clear"), "link")
+    _uiG.settle(150)
+    check("...'clear' goes back to the download", not _aG.settings.get("own_dlssnr")
+          and _aG.opts().own_files == {}, _aG.opts().own_files)
+    _uiG.press("settings", "button")
+    _uiG.settle(150)
+    # Ctrl+K inside a text field: the Entry class binding deletes to the end
+    # of the line. A plain Entry shows the hazard (the check can fail)...
+    import tkinter as _tkG
+    _plainG = _tkG.Entry(_uiG.root)
+    _plainG.place(x=0, y=0)
+    _plainG.insert(0, "abcdef")
+    _plainG.icursor(2)
+    _plainG.focus_force()
+    _uiG.settle(60)
+    _plainG.event_generate("<Control-k>", when="now")
+    _uiG.settle(60)
+    _plainTxt = _plainG.get()
+    _plainG.destroy()
+    _aG.shell.close_palette()
+    _uiG.settle(40)
+    _aG.shell.show("library")
+    _uiG.settle(250)
+    _fldG = _aG.shell.pages["library"].field
+    _fldG.entry.focus_force()
+    _uiG.settle(60)
+    _fldG.entry.delete(0, "end")
+    _fldG.entry.insert(0, "abcdef")
+    _fldG.entry.icursor(2)
+    _fldG.entry.event_generate("<Control-k>", when="now")
+    _uiG.settle(80)
+    check("ctrl+k in the library's search box opens the palette and leaves the typed text",
+          _plainTxt == "ab" and _aG.shell.palette is not None and _fldG.get() == "abcdef",
+          (_plainTxt, _aG.shell.palette, _fldG.get()))
+    _aG.shell.close_palette()
+    _fldG.entry.delete(0, "end")
+    _uiG.settle(60)
+    # the palette lists the game page's 3.0 actions, and a row runs its call
+    _uiG.enter(_gG, _supG, dict(_extraG))
+    _uiG.settle(100)
+    _factsG = _palG.game_facts(_aG, _gG)
+    _idsG = [x.id for x in _palG.GAME_ACTIONS if x.shown(_factsG)]
+    # benchmark only where the page offers it (3.0 gate: a running probe with
+    # a DLSS 5 feed technique on), the rest on every installed game
+    check("ctrl+k on an installed game offers card, the codes and the launchers, and benchmark where the page does",
+          all(i in _idsG for i in ("card", "copy_code", "paste_code", "steam", "copy_line", "copy_playnite"))
+          and ("bench" in _idsG) == bool(_factsG.get("bench")), (_idsG, _factsG.get("bench")))
+    _shG = _aG.shell
+    _shG.content.focus_force()
+    _shG.content.event_generate("<Control-k>", when="now")
+    _uiG.settle(80)
+    for _ch in "copy code":
+        _ks = "space" if _ch == " " else _ch
+        _shG.palette.field.entry.event_generate("<KeyPress>", keysym=_ks, when="now")
+        _shG.palette.field.entry.event_generate("<KeyRelease>", keysym=_ks, when="now")
+    _uiG.settle(120)
+    _copiedG = []
+    with patch.object(_aG, "copy_code", lambda: _copiedG.append(1)):
+        _uiG.click(_uiG.kit.find(_tG("btn.copy_code"), "palette"))
+        _uiG.settle(120)
+    check("...typed 'copy code', its row runs the button's own call", _copiedG == [1],
+          [lab for _tg, _kd, lab in _uiG.kit.controls("palette")])
+    # 'test without DLSS 5' is never shared as the route's result
+    _aG._last_diag = type("R", (), {"verdict": "WORKING"})()
+    _recG = []
+    with patch.object(installer, "options_from_manifest", lambda d: installer.Options(path="feeder", nr_off=True)), \
+            patch.object(community, "record", lambda *a_, **k_: _recG.append(1) or {}):
+        _aG.entry["manifest"] = {"path": "feeder", "nr_off": True}
+        _off = _aG.share_offer()
+        _aG.share_result()
+    check("an install with 'test without DLSS 5' on offers no share, and shares nothing",
+          _off is False and _recG == [], (_off, _recG))
+    _aG.entry["manifest"] = dict(_manG)
+    _aG._last_diag = None
+    # the benchmark: a run asked before leaving the page is polled again
+    _benchG = {"since": 1700000100, "state": "pending", "result": None, "why": "p"}
+    _uiG.enter(_gG, _supG, dict(_extraG, bench=dict(_benchG)))
+    _jobA = _aG._bench_job
+    _gO = _ui_game(name="Other Gate Game")
+    _uiG.enter(_gO, _supG)
+    _jobO = _aG._bench_job
+    _uiG.enter(_gG, _supG, dict(_extraG, bench=dict(_benchG)))
+    check("benchmark: a pending run is polled on entry, and leaving the page stops its timer",
+          _jobA is not None and _jobO is None and _aG._bench_job is not None, (_jobA, _jobO, _aG._bench_job))
+    # What's new waits for a question that is up, and is not marked seen
+    _wnG = _palG.WHATS_NEW
+    prefs.set_("whats_new", "2.0")
+    prefs.set_("window", {"w": 1200, "h": 800})
+    _aG.shell.close_whats_new()
+    _aG.shell.dialog = object()
+    _aG._whats_new_start()
+    _seen1 = prefs.get("whats_new")
+    _aG.shell.dialog = None
+    _aG._whats_new_start()
+    check("what's new: a question up holds it back unmarked; once it is gone the card shows and is marked",
+          _seen1 == "2.0" and prefs.get("whats_new") == _wnG and _aG.shell.whats_new is not None,
+          (_seen1, prefs.get("whats_new")))
+    _aG.shell.close_whats_new()
+    # a pasted code's value this page does not offer is named, not dropped
+    from core import setcode as _scG
+    _uiG.enter(_gG, _supG, dict(_extraG))
+    _uiG.settle(80)
+    with patch.object(community, "page_settings", lambda sets, route: {"workres": 37, "dxvk": True}), \
+            patch.object(type(_aG), "_worked_fits", lambda self, k, v: k != "workres"):
+        _aG.paste_code(_scG.encode(dlss.FEEDER, {}))
+        _uiG.settle(80)
+    _logG = [x for x in _aG.shell.log_text.get("1.0", "end").splitlines() if "not used here" in x]
+    check("a pasted code: a value this page does not offer is said, with its value",
+          any("37%" in x for x in _logG) and _aG.settings.get("dxvk") is True, _logG)
+    # the site's address: its own index when it is here (a name taken twice
+    # gets the exe's name added there); compat_page's rule without it
+    from core.ui import ctl_game as _cgG
+    _idxG = '{"games": [{"s": "gate-game-game", "n": "Gate Game", "x": "Game.exe"}]}'
+    _cacheG = Path(tempfile.mkdtemp(prefix="slug_"))
+    with patch.object(net, "fetch_text", lambda url: _idxG.encode()), patch.object(net, "cache_dir", lambda: _cacheG):
+        _slG = _cgG._site_slugs()
+    with patch.object(net, "fetch_text", lambda url: (_ for _ in ()).throw(OSError("offline"))), \
+            patch.object(net, "cache_dir", lambda: _cacheG):
+        _slC = _cgG._site_slugs()
+    _aG.others, _aG.others_for = [(dlss.FEEDER, 0, 3)], str(_gG.install_dir)
+    with patch.object(community, "for_game", lambda data, g: {"name": "Gate Game", "routes": {}}):
+        _aG._slugs = {Path(str(_gG.exe)).name.lower(): "gate-game-game"}
+        _urlIdx = _aG.site_url()
+        _aG._slugs = {}
+        _urlRule = _aG.site_url()
+    check("the site's address comes from its index (kept for offline), else from the name",
+          _slG == _slC == {"game.exe": "gate-game-game"} and _urlIdx.endswith("/games/gate-game-game/")
+          and _urlRule.endswith("/games/gate-game/"), (_slG, _slC, _urlIdx, _urlRule))
+except RuntimeError:
+    pass
+finally:
+    _uiG.close()
+
+
+section("3.0: every core name the Rust window asks is registered in the real backend")
+# The egui window's crates (rust/crates/ui, ctl, ctl_game) ask the core by
+# Python name through dlss5-backend; a name the backend does not register
+# is a LookupError, which the page reads as "nothing" - a button that does
+# nothing and a setting that silently drops. The 3.0 names (benchmark,
+# probe, repair, rollback, launchers, Deck streaming) were all missing
+# before this check. cargo test -p dlss5-backend runs the same scan
+# (tests.rs every_window_call_name_is_registered); this one runs without
+# cargo. A call whose name is computed must be listed in _DYN, so a new
+# one cannot slip past the scan.
+import re as _reB
+_crB = SRC_DIR / "rust" / "crates"
+
+
+def _rs_tableB(f: str, const: str) -> set:
+    t = (_crB / "backend" / "src" / f).read_text(encoding="utf-8")
+    i = t.index(f"pub const {const}")
+    return set(_reB.findall(r'"([^"]+)"', t[i:t.index("];", i)]))
+
+
+_regB = _rs_tableB("calls.rs", "NAMES") | _rs_tableB("window.rs", "WINDOW_NAMES") | _rs_tableB("v30.rs", "V30_NAMES")
+_NAME = r'"([a-z_]+(?:\.[A-Za-z_]+)+)"'
+_litB = _reB.compile(r"\b(?:c|call|call_with)\(\s*" + _NAME)
+_ifB = _reB.compile(r"\b(?:c|call|call_with)\(\s*if\b[^{]*\{\s*" + _NAME + r"\s*\}\s*else\s*\{\s*" + _NAME + r"\s*\}")
+_otherB = _reB.compile(r'([A-Za-z_][A-Za-z_0-9.()]*)\.(c|call|call_with)\(\s*([^"\s)])')
+# (file, call text, the regex whose group 1 is the name, prefix) for the
+# sites whose name is not a literal
+_DYN = [
+    ("ctl_game/src/control.rs", "self.core.call(name", None, ""),
+    ("ctl_game/src/lib.rs", "self.call(name", None, ""),
+    ("ui/src/remixpage.rs", "core.call(n", r"\bget\(\s*" + _NAME, ""),
+    ("ctl_game/src/v30.rs", "core.call_with(&name", r'\bself\.job\(\s*v\s*,\s*"([a-z_]+)"\s*\)', "installer."),
+]
+_askedB, _unreadB = set(), []
+for _cB in ("ui", "ctl", "ctl_game"):
+    for _fB in sorted((_crB / _cB / "src").rglob("*.rs")):
+        if "bin" in _fB.relative_to(_crB / _cB / "src").parts[:-1] or _fB.name == "fake.rs":
+            continue
+        _tB = _fB.read_text(encoding="utf-8")
+        _relB = _fB.relative_to(_crB).as_posix()
+        _askedB.update(_litB.findall(_tB))
+        for _a, _b in _ifB.findall(_tB):
+            _askedB.update((_a, _b))
+        for _mB in _otherB.finditer(_tB):
+            _afterB = _tB[_mB.end() - 1:]
+            if _afterB.startswith(("if ", "if\n")):
+                continue
+            if _mB.group(2) == "c" and not _mB.group(1).endswith(("self", "core")):
+                continue
+            _siteB = f"{_mB.group(1)}.{_mB.group(2)}({_reB.split(r'[,)]', _afterB, maxsplit=1)[0]}"
+            _dB = next((d for d in _DYN if _relB.endswith(d[0]) and _siteB.startswith(d[1])), None)
+            if _dB is None:
+                _unreadB.append(f"{_relB}: {_siteB}")
+            elif _dB[2]:
+                _gotB = {_dB[3] + x for x in _reB.findall(_dB[2], _tB)}
+                if not _gotB:
+                    _unreadB.append(f"{_relB}: {_siteB} (its rule found no name)")
+                _askedB |= _gotB
+check("the scan reads every call site of the window's crates (a computed name is listed in _DYN)",
+      not _unreadB, _unreadB)
+check("the scan reaches every crate and every form (literal, next line, if/else, closure, format!)",
+      {"installer.install", "openxr.cheeky_layers", "stream.add_game", "stream.remove_game", "remixlist.MODS",
+       "installer.repair", "installer.rollback", "benchmark.request", "autopilot.plan"} <= _askedB
+      and len(_askedB) >= 140, len(_askedB))
+check("every core name the Rust window asks is registered in dlss5-backend (NAMES, WINDOW_NAMES, V30_NAMES)",
+      _askedB <= _regB, sorted(_askedB - _regB))
+_v30srcB = (_crB / "backend" / "src" / "v30.rs").read_text(encoding="utf-8")
+check("...and each V30 name has its own arm in v30.rs",
+      all(f'"{n}" =>' in _v30srcB or f'"{n}" |' in _v30srcB or f'| "{n}" =>' in _v30srcB
+          for n in _rs_tableB("v30.rs", "V30_NAMES")))
+_ctlB = (_crB / "backend" / "src" / "ctl.rs").read_text(encoding="utf-8")
+check("the watcher's probe verdict and in-game clip go to the real crates, not the trait's do-nothing default",
+      "fn probe_verdict(&self, g: &G)" in _ctlB and "dlss5_autopilot::probe_verdict(" in _ctlB
+      and "fn clip_poll(" in _ctlB and "dlss5_clip::poll(" in _ctlB)
+
+
+section("3.0: renodx 'use your own file' only when picked; the foveated route (CheekyFoveatedDLSS)")
+# A stray renodx add-on beside the tool, in the working folder or in
+# Downloads is never used: only the file the person picked (Moon Sweepers
+# took "renodx-dlss (1).addon64" from beside the source checkout).
+_tmpR = Path(tempfile.mkdtemp(prefix="renodx_stray_"))
+_cwdR = os.getcwd()
+try:
+    _fakeR = b"MZ" + b"\0" * 64 + b"RenoDX DLSS renodx-dlss5.addon64" + b"\0" * 210_000
+    _fakeSfR = b"MZ" + b"\0" * 64 + b"RenoDX DLSS renodx-dlss.addon64" + b"\0" * 210_000
+    for _sub in ("cwd", "exe", "home/Downloads", "home/Desktop"):
+        (_tmpR / _sub).mkdir(parents=True, exist_ok=True)
+        (_tmpR / _sub / "renodx-dlss5.addon64").write_bytes(_fakeR)
+        (_tmpR / _sub / "renodx-dlss (1).addon64").write_bytes(_fakeSfR)
+        (_tmpR / _sub / "renodx-dlss.addon64").write_bytes(_fakeSfR)
+    os.chdir(_tmpR / "cwd")
+    with patch.object(prefs, "FILE", _tmpR / "settings.json"), \
+            patch.object(Path, "home", classmethod(lambda cls: _tmpR / "home")), \
+            patch.object(sys, "executable", str(_tmpR / "exe" / "dlss5-autopilot.exe")), \
+            patch.object(sys, "argv", [str(_tmpR / "exe" / "dlss5-autopilot.exe")]):
+        _noneR = (prefs.find_renodx(False), prefs.find_renodx(True))
+        (_tmpR / "picked").mkdir()
+        _pickR = _tmpR / "picked" / "my-renodx.addon64"
+        _pickR.write_bytes(_fakeR)
+        prefs.remember_renodx(_pickR)
+        _pickedR = (prefs.find_renodx(False), prefs.find_renodx(True))
+        _pickR.unlink()
+        _goneR = prefs.find_renodx(False)
+finally:
+    os.chdir(_cwdR)
+    shutil.rmtree(_tmpR, ignore_errors=True)
+check("renodx: a stray add-on in the working folder, beside the exe, in Downloads or on the Desktop is not used",
+      _noneR == ((None, []), (None, [])), _noneR)
+check("renodx: the picked file is used, for its own family only",
+      _pickedR[0] == (_pickR, [_pickR]) and _pickedR[1] == (None, []), _pickedR)
+check("renodx: a picked file that is gone is not replaced by a search", _goneR == (None, []), _goneR)
+
+# The foveated route: never picked for anyone, labelled untested, offered
+# only with the game's own DLSS SR, 64-bit.
+check("foveated: in NEVER_AUTO, offered only where it can work",
+      dlss.FOVEATED in dlss.NEVER_AUTO
+      and dlss.foveated_fits("DX12", 64, True) and dlss.foveated_fits("Vulkan", 64, True)
+      and not dlss.foveated_fits("DX12", 64, False) and not dlss.foveated_fits("DX12", 32, True)
+      and not dlss.foveated_fits("Vulkan", 64, False, vr=True) and not dlss.foveated_fits("DX9", 64, True))
+# gate 3.0: the VR branch was unreachable (the route list never offers the
+# route without the game's DLSS), so the check and the route list agree now
+check("foveated: VR does not let a game without DLSS in - the route list never offers it there",
+      not dlss.foveated_fits("DX11", 64, False, vr=True) and not dlss.foveated_fits("DX12", 64, False, vr=True)
+      and dlss.foveated_fits("DX11", 64, True, vr=True))
+_fovT = (SRC_DIR / "core" / "dlss.py").read_text(encoding="utf8") + (SRC_DIR / "rust" / "crates" / "dlss" / "src" / "lib.rs").read_text(encoding="utf8")
+check("foveated: no text promises the add-on's Universal mode for a game without DLSS",
+      _fovT.count("Universal mode") == 2 and "VR game in" not in _fovT
+      and dlss.fit(dlss.FOVEATED, "DX12", False, 89)[1] == "the game must already use DLSS (SR)"
+      and "installer of its own, which this tool does not run" in dlss.BLURB[dlss.FOVEATED],
+      dlss.fit(dlss.FOVEATED, "DX12", False, 89))
+_tmpF = Path(tempfile.mkdtemp(prefix="foveated_"))
+
+
+def _fov_game(d: Path, api: str = "DX12") -> "games.Game":
+    d.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(X64, d / "Game.exe")
+    (d / "nvngx_dlss.dll").write_bytes(b"MZ the game's own DLSS")
+    return games.Game(name="Fov", folder=d, exe=d / "Game.exe", bitness=64, api=api, source="Manual")
+
+
+def _fov_tree(d: Path) -> dict:
+    return {str(p.relative_to(d)).replace("\\", "/"): p.read_bytes()
+            for p in sorted(d.rglob("*")) if p.is_file()}
+
+
+_fvF: dict = {}
+try:
+    _gF = _fov_game(_tmpF / "dx12")
+    _sF = dlss.detect(_gF.install_dir, _gF.folder, "DX12", 64, sm=89)
+    _fvF["offered"] = (dlss.FOVEATED in _sF.options, _sF.recommended)
+    _fvF["rel"] = installer.reliability(_gF, dlss.FOVEATED)[0]
+    _oF = installer.Options(path=installer.FOVEATED, native_dlss=True,
+                            fov={"NrWorkingScale": 0.5, "NrPreset": 3, "NrPasses": 2, "NrFoveated": True})
+    # a package whose digest is not the vetted one: refused before any write
+    _beforeF = _fov_tree(_gF.install_dir)
+    with patch.object(sources, "FOVEATED_SHA256", "0" * 64):
+        try:
+            installer.install(_gF, _oF, on_log=lambda t: None)
+            _fvF["sha"] = "installed"
+        except Exception as e:      # noqa: BLE001
+            _fvF["sha"] = type(e).__name__
+    _fvF["sha_untouched"] = _fov_tree(_gF.install_dir) == _beforeF
+    _logF: list = []
+    installer.install(_gF, _oF, on_log=_logF.append)
+    _tF = _fov_tree(_gF.install_dir)
+    _manF = json.loads(_tF[installer.MANIFEST])
+    _fvF["files"] = sorted(_tF)
+    _fvF["man"] = (_manF.get("path"), _manF.get("proxy"), _manF.get("fov"), sorted(_manF.get("foveated") or {}))
+    _fvF["ini"] = _tF.get(installer.FOVEATED_INI, b"").decode()
+    _fvF["ours"] = (pe.cheeky_refusal(_gF.install_dir, installer._cheeky_names(_gF, _oF)),
+                    installer.hook_warning(_gF.install_dir, installer.FOVEATED))
+    _o2F = installer.options_from_manifest(_gF.install_dir)
+    _fvF["carried"] = (_o2F.path, _o2F.fov) if _o2F else None
+    # its F8 menu saved the ini: kept on reinstall and on uninstall
+    _saved = "[CheekyFoveatedDLSS]\nSchemaVersion=1\nNrEnabled=0\n"
+    (_gF.install_dir / installer.FOVEATED_INI).write_text(_saved, encoding="utf-8")
+    installer.install(_gF, _o2F, on_log=lambda t: None)
+    _fvF["kept_reinstall"] = (_gF.install_dir / installer.FOVEATED_INI).read_text(encoding="utf-8") == _saved
+    (_gF.install_dir / "CheekyFoveatedDLSS-Loader.log").write_text("x", encoding="utf-8")
+    installer.uninstall(_gF, on_log=lambda t: None)
+    _fvF["after_un"] = sorted(_fov_tree(_gF.install_dir))
+    # another program's dxgi.dll: the loader goes in as version.dll, theirs stays
+    _g11 = _fov_game(_tmpF / "dx11", "DX11")
+    (_g11.install_dir / "dxgi.dll").write_bytes(b"MZ someone else's dxgi")
+    installer.install(_g11, installer.Options(path=installer.FOVEATED, native_dlss=True), on_log=lambda t: None)
+    _t11 = _fov_tree(_g11.install_dir)
+    _fvF["dx11"] = (json.loads(_t11[installer.MANIFEST]).get("proxy"), _t11.get("dxgi.dll"),
+                    "D3D11D3D12Transport=1" in _t11.get(installer.FOVEATED_INI, b"").decode())
+    installer.uninstall(_g11, on_log=lambda t: None)
+    _fvF["dx11_un"] = sorted(_fov_tree(_g11.install_dir))
+    # Vulkan: its layer beside the exe, with the manifest in its folder
+    _gV = _fov_game(_tmpF / "vk", "Vulkan")
+    installer.install(_gV, installer.Options(path=installer.FOVEATED, native_dlss=True), on_log=lambda t: None)
+    _fvF["vk"] = sorted(_fov_tree(_gV.install_dir))
+    installer.uninstall(_gV, on_log=lambda t: None)
+    # CheekyFoveatedDLSS put in by hand (no record of ours): refused, nothing written
+    _gH = _fov_game(_tmpF / "hand")
+    (_gH.install_dir / "dxgi.dll").write_bytes(b"MZ CheekyHost_Start CheekyBootstrap_Status")
+    (_gH.install_dir / "CheekyFoveatedDLSS").mkdir()
+    (_gH.install_dir / "CheekyFoveatedDLSS" / "CheekyFoveatedDLSSHost.dll").write_bytes(b"MZ")
+    _bH = _fov_tree(_gH.install_dir)
+    try:
+        installer.install(_gH, installer.Options(path=installer.FOVEATED, native_dlss=True), on_log=lambda t: None)
+        _fvF["hand"] = "installed"
+    except installer.InstallError as e:
+        _fvF["hand"] = str(e)[:120]
+    _fvF["hand_untouched"] = _fov_tree(_gH.install_dir) == _bH
+    # another NR route of ours in the folder: refused before the first write
+    _gN = _fov_game(_tmpF / "nr")
+    installer.install(_gN, installer.Options(path=installer.OPTI, native_dlss=True), on_log=lambda t: None)
+    _bN = _fov_tree(_gN.install_dir)
+    try:
+        installer.install(_gN, installer.Options(path=installer.FOVEATED, native_dlss=True), on_log=lambda t: None)
+        _fvF["nr"] = "installed"
+    except installer.InstallError as e:
+        _fvF["nr"] = str(e)[:120]
+    _fvF["nr_files"] = (sorted(_bN), sorted(_fov_tree(_gN.install_dir)))
+    installer.uninstall(_gN, on_log=lambda t: None)
+finally:
+    shutil.rmtree(_tmpF, ignore_errors=True)
+
+check("foveated: offered on a DX12 game with DLSS, never the recommendation, labelled experimental",
+      _fvF.get("offered", (False, ""))[0] and _fvF["offered"][1] != dlss.FOVEATED
+      and _fvF.get("rel") == installer.EXPERIMENTAL, (_fvF.get("offered"), _fvF.get("rel")))
+check("foveated: a package that is not the vetted v0.7.0 digest is refused and nothing is written",
+      _fvF.get("sha") in ("InstallError", "RuntimeError") and _fvF.get("sha_untouched"), (_fvF.get("sha"), _fvF.get("sha_untouched")))
+_filesF = _fvF.get("files", [])
+check("foveated: dxgi.dll loader, its folder, nvngx_dlssnr.dll and the ini; no ReShade, no OpenXR installer",
+      {"dxgi.dll", "CheekyFoveatedDLSS/CheekyFoveatedDLSSHost.dll", "CheekyFoveatedDLSS/CheekyFoveatedDLSSRuntime.dll",
+       "nvngx_dlssnr.dll", installer.FOVEATED_INI, "CheekyFoveatedDLSS/licenses/Cheeky-GPLv3.txt"} <= set(_filesF)
+      and not any("OpenXR" in f or f.lower().startswith("reshade") or "CheekyVulkanLayer" in f for f in _filesF),
+      _filesF)
+check("foveated: the record carries the route, the loader and its settings; update-all reads them back",
+      _fvF.get("man", ())[:3] == ("foveated", "dxgi.dll", {"NrWorkingScale": 0.5, "NrPreset": 3, "NrPasses": 2,
+                                                             "NrFoveated": True})
+      and _fvF.get("carried") == ("foveated", _fvF["man"][2]), (_fvF.get("man"), _fvF.get("carried")))
+check("foveated: the ini holds the person's NR settings in its documented keys",
+      all(r in _fvF.get("ini", "") for r in ("[CheekyFoveatedDLSS]", "NrEnabled=1", "NrWorkingScale=0.50",
+                                              "NrPreset=3", "NrPasses=2", "NrFoveated=1"))
+      and "D3D11D3D12Transport" not in _fvF.get("ini", ""), _fvF.get("ini"))
+check("foveated: our own install is neither refused nor warned about as a foreign CheekyFoveatedDLSS",
+      _fvF.get("ours") == ("", ""), _fvF.get("ours"))
+check("foveated: an ini its F8 menu saved is kept on reinstall, and on uninstall",
+      _fvF.get("kept_reinstall")
+      and set(_fvF.get("after_un", [])) == {"Game.exe", installer.FOVEATED_INI, "nvngx_dlss.dll"},
+      (_fvF.get("kept_reinstall"), _fvF.get("after_un")))
+check("foveated: beside another program's dxgi.dll it loads as version.dll; theirs stays, also after uninstall",
+      _fvF.get("dx11", (None,))[0] == "version.dll" and _fvF["dx11"][1] == b"MZ someone else's dxgi"
+      and _fvF["dx11"][2] and "dxgi.dll" in _fvF.get("dx11_un", []) and "version.dll" not in _fvF.get("dx11_un", []),
+      (_fvF.get("dx11"), _fvF.get("dx11_un")))
+check("foveated: a Vulkan game gets its layer and the layer's manifest",
+      {"CheekyVulkanLayer.dll", "CheekyFoveatedDLSS/Vulkan/Cheeky.json"} <= set(_fvF.get("vk", [])), _fvF.get("vk"))
+check("foveated: a CheekyFoveatedDLSS put in by hand is named and left alone, nothing written",
+      _fvF.get("hand", "installed") != "installed" and _fvF.get("hand_untouched"),
+      (_fvF.get("hand"), _fvF.get("hand_untouched")))
+_nrF = _fvF.get("nr_files", ([], []))
+check("foveated: never together with another NR route of ours - refused untouched, or the other taken out first",
+      (_fvF.get("nr", "installed") != "installed" and _nrF[0] == _nrF[1])
+      or (_fvF.get("nr") == "installed" and "OptiScaler.ini" in _nrF[0] and "OptiScaler.ini" not in _nrF[1]
+          and "dxgi.dll" in _nrF[1] and "nvngx.dll" not in _nrF[1]),
+      (_fvF.get("nr"), _nrF))
+
+
+
+section("3.0 gate: texts - README, notes, routes.svg, doctor, lang, share card, MS page")
+# Every text the 3.0 release gate's text review found (gate 3.0, H3 H4 M1-M20
+# and the lows), each read back where it is written.
+_rdG = (SRC_DIR / "README.md").read_text(encoding="utf8")
+_ntG = (SRC_DIR / "docs" / "releases" / "v3.0.0.md").read_text(encoding="utf8")
+_svG = (SRC_DIR / "docs" / "routes.svg").read_text(encoding="utf8")
+_bothG = _rdG + _ntG
+check("gate texts: no shared-results count that rots (343 games, 744 results)",
+      "343 games" not in _bothG and "744 shared" not in _bothG)
+check("gate texts: nobody is told a game never asks for DLSS 5 outside NBA 2K27",
+      "outside NBA 2K27 none do" not in _rdG and "Hogwarts Legacy" in _rdG)
+check("gate texts: 'current add-ons' is gone from README and notes, the foveated route is named for VR",
+      "current add-ons" not in _bothG and "CheekyOpenXRSetup.exe" in _rdG and "CheekyOpenXRSetup.exe" in _ntG)
+check("gate texts: the overrides name the Radeon rule, five of them",
+      "**Five things that override the diagram.**" in _rdG and "only graphics is a\nRadeon gets *amd*" in _rdG)
+check("gate texts: routes.svg draws the amd branch and the foveated route, and the alt text says both",
+      ">amd<" in _svG and ">foveated<" in _svG and "opt-in, never auto" in _svG
+      and "Radeon means amd" in _rdG and "foveated, for 64-bit" in _rdG)
+check("gate texts: the benchmark says what it measures (30 s on, 30 s off, ReShade's effects)",
+      "30 s with ReShade's effects on" in _rdG and "30 s with ReShade's effects on" in _ntG
+      and "plays the same scene with DLSS 5 on" not in _bothG)
+check("gate texts: the probe's feed answer is said for the feeder route only",
+      "on the feeder route, whether the DLSS 5 feed" in _rdG and "on the feeder route whether the DLSS 5 feed" in _ntG)
+check("gate texts: the probe setting sentence says turning it off leaves it out",
+      "Turning off\n  the **in-game probe** setting" in _ntG)
+check("gate texts: the Linux helper mode names Feeder PR #162 in README and notes",
+      "PR #162" in _rdG and "PR #162" in _ntG)
+check("gate texts: older Radeon cards get DLSSNR-AMD's reason, not 'cannot run it'",
+      "Windows package does not support them" in _rdG and "Windows package does not\n  support them" in _ntG)
+check("gate texts: the log doctor is described by the components it reads, not 'any DLSS 5 tool'",
+      "any DLSS 5 tool" not in _bothG and "from this tool or any other" not in _rdG)
+check("gate texts: lsfg-vk, Sunshine, Apollo and Moonlight are credited with links",
+      all(u in _rdG for u in ("https://github.com/PancakeTAS/lsfg-vk", "https://github.com/LizardByte/Sunshine",
+                              "https://github.com/ClassicOldSong/Apollo", "moonlight-stream/moonlight-qt"))
+      and "https://github.com/PancakeTAS/lsfg-vk" in _ntG)
+check("gate texts: the Deck patch is not called opt-in while the installer turns it on",
+      "each opt-in" not in _rdG and "each part opt-in" not in _ntG
+      and "the installer switches all three on" in _rdG and "the installer switches all three on" in _ntG)
+check("gate texts: 'test without DLSS 5' with the foveated route, Epic's eglv2 named",
+      "**Test without DLSS 5.**" in _ntG and "amd and foveated routes" in _ntG
+      and "Epic's eglv2 (preview) launcher" in _ntG and "Epic Games' new launcher" not in _ntG)
+check("gate texts: the probe overlay's labels are quoted in lower case",
+      not any(x in _bothG for x in ("**Works**", "**Does not work", "**On/off", "**Benchmark 60 s**")))
+check("gate texts: the README's store list names every launcher scanned",
+      "Battle.net, Rockstar, Amazon, itch, Heroic, Xbox/Game Pass, folders and 19" in _rdG.replace("\n", " "))
+
+# the log doctor page and the game pages
+_dcG = (SRC_DIR / "site" / "doctor" / "index.html").read_text(encoding="utf8")
+_pjG = (SRC_DIR / "site" / "doctor" / "page.js").read_text(encoding="utf8")
+check("doctor: credits name every component's author with a link",
+      all(a in _dcG for a in ("(jlrouzies-fr)", "(NIGos)", "(matiasLombo)", "(kibblerz)", "(Krish, ShortFuse)",
+                              "(ghostinthecamera)", "Dagherbou", "y4my4my4m", "wilsjo2", "Janblade", "(lunks)",
+                              "(TheAutomatic)", "(crosire)"))
+      and "any DLSS 5 tool" not in _dcG)
+check("doctor: 'Whose bug:' is said once, the diagnosis's own label after it",
+      _pjG.count('"Whose bug: ') == 1 and 'el("b", "", WHOSE[w.kind]' not in _pjG
+      and not _re.search(r'(ours|driver|unknown): "Whose bug', _pjG))
+_cpsG = (SRC_DIR / ".github" / "scripts" / "compat_page.py").read_text(encoding="utf8")
+check("game pages: 'most often worked', no 'Last update' line beside 'Last result', reporters' own versions",
+      "Most often worked:" in _cpsG and "Best route:" not in _cpsG and "Last update:" not in _cpsG
+      and "reporter's own version" in _cpsG)
+
+# lang: real names keep their capitals, and the texts the gate rewrote
+_lgG = {c: json.loads((SRC_DIR / "lang" / f"{c}.json").read_text(encoding="utf-8"))
+        for c in ("en", "es", "pt-BR", "ru", "zh-CN")}
+
+
+def _flatG(v):
+    return " ".join(v.values()) if isinstance(v, dict) else str(v)
+
+
+_lowG = [(c, k) for c, d in _lgG.items() for k, v in d.items()
+         if k != "set.reshade_proxy"
+         and _re.search(r"(?<![/\w.])(dlss 5|sunshine|apollo|steam deck|reshade|openxr|nvidia)(?![\w.])", _flatG(v))]
+check("lang: DLSS 5, Sunshine, Apollo, Steam Deck, ReShade, OpenXR, NVIDIA keep their capitals",
+      not _lowG, _lowG[:6])
+check("lang: the VR text names the foveated route in every language, and #90 for ReShade's",
+      all("CheekyFoveatedDLSS" in d["vr.proven_detail"] and "#90" in d["vr.proven_detail"]
+          for d in _lgG.values()))
+check("lang: the Deck credit names Haoz, Matheus Ferreira de Souza and mochizuki0323 in every language",
+      all(all(n in d["deck.credit"] for n in ("Haoz", "Matheus Ferreira de Souza", "mochizuki0323"))
+          for d in _lgG.values()))
+check("lang: lsfg-vk is credited to PancakeTAS in every language",
+      all("PancakeTAS" in d["deck.fg_lsfg"] for d in _lgG.values()))
+check("lang: what's new names the probe control, 'worked for others in this game', and the language "
+      "setting says what stays English",
+      _lgG["en"]["whatsnew.probe"] == _lgG["en"]["set.probe"]
+      and "for others in this game" in _lgG["en"]["whatsnew.worked_text"]
+      and "English" in _lgG["en"]["set.language.hint"]
+      and all(d["whatsnew.probe"] == d["set.probe"] for d in _lgG.values()))
+check("lang: the Deck estimate does not say 'yet'",
+      all("yet" not in d["deck.estimate"] for d in _lgG.values()) and "measured" not in _lgG["en"]["deck.estimate"])
+
+# the share card: lower-case labels, the no-cost line whole on two lines
+from core import sharecard as _scG  # noqa: E402
+_eqG = {"probe": "dlss5-probe", "probe_version": "0.4.0", "utc": 100, "api": "d3d11", "width": 1920,
+        "height": 1080, "seconds": 60, "on": {"frames": 300, "avg_ms": 5}, "off": {"frames": 300, "avg_ms": 6}}
+from core import benchmark as _bmG  # noqa: E402
+_pbG = _bmG.parse(json.dumps(_eqG), 200)[1]
+_plG = _scG.plan("Game", "Game", "RTX", "616.64", "feeder", _pbG, None, None, "3.0.0", 1765600000)
+_txG = [x["text"] for x in _plG["texts"]]
+check("card: labels in lower case, no 'BENCHMARK', no 'yet', the probe tab named",
+      "benchmark" in _txG and "BENCHMARK" not in _txG and not any(" yet" in x for x in _txG)
+      and any("DLSS 5 Autopilot tab" in x for x in _txG), _txG)
+check("card: the no-cost line is shown whole on two lines, nothing cut, the size line below it",
+      "No cost measured: the run with DLSS 5 on was as fast as the one without" in " ".join(_txG)
+      and not any(x.endswith("...") for x in _txG) and "1920x1080, d3d11, 60 s run" in _txG, _txG)
+
+# the Microsoft page: the 3.x exe is the Rust build
+import importlib.util as _iluG  # noqa: E402
+_msS = _iluG.spec_from_file_location("ms_submit_g", SRC_DIR / "_tools" / "ms_submit.py")
+_msG = _iluG.module_from_spec(_msS)
+_msS.loader.exec_module(_msG)
+_oldG = ("<pre id=\"t\">x\nThe program is plain Python (standard library), packaged with PyInstaller one-file. "
+         "no packing beyond the standard PyInstaller bootloader.\nUsers reported it. The !ml suffix marks a verdict "
+         "on a new, unsigned, low-prevalence PyInstaller build. Earlier releases were flagged the same way.</pre>")
+_newG = _msG.rust_text(_oldG)
+check("MS page: the 3.x text is the Rust build - Cargo.lock, sources.rs, Khronos, Pictures/Videos - "
+      "and no PyInstaller", "PyInstaller" not in _newG and "Cargo.lock" in _newG and "sources.rs" in _newG
+      and "HKCU\\Software\\Khronos" in _newG and "Pictures/Videos\\DLSS5-Autopilot" in _newG, _newG)
+check("MS page: page() refuses a 3.x page that still says PyInstaller, and one over the form's 1900 characters",
+      'if "PyInstaller" in text:' in src_of(_msG.page) and "ADDITIONAL_MAX" in src_of(_msG.page)
+      and _msG.ADDITIONAL_MAX == 1900)
+for _wG in ("Khronos", "Pictures", "Videos"):
+    check(f"MS page: what it says it writes ({_wG}) is written by the Rust program",
+          any(_wG in p.read_text(encoding="utf8", errors="replace")
+              for p in (SRC_DIR / "rust" / "crates").rglob("*.rs") if "target" not in p.parts))
+_dkG = SRC_DIR.parent / "ISSUE-TAKIP-DECK.md"
+if _dkG.is_file():
+    _dkT = _dkG.read_text(encoding="utf8")
+    check("Deck tracking issue text: no auto-tuning claim, the real defaults named",
+          "tunes it" not in _dkT and "automatic by default" not in _dkT and "256x160, the network on every 2nd frame" in _dkT)
+
+section("3.0 gate: command line, packaging, mirror and Linux - clip, check blockers, kept settings")
+# The Rust exe's help listed --clip and main() had no branch for it: the exe
+# path became the game folder and the auto route was installed. Every flag
+# the help names must have a branch in both twins, and the two helps match.
+import dlss5_autopilot as _cgA
+_cgRs = (SRC_DIR / "rust" / "crates" / "app" / "src" / "lib.rs").read_text(encoding="utf-8")
+_cgPy = (SRC_DIR / "dlss5_autopilot.py").read_text(encoding="utf-8")
+_cgDoc = _re.search(r'pub const DOC: &str = r#"(.*?)"#;', _cgRs, _re.S)
+check("the Rust --help is the Python one, word for word",
+      _cgDoc is not None and _cgDoc.group(1) == _cgA.__doc__)
+_cgFlags = sorted(set(_re.findall(r"(?<![\w-])(--[a-z][a-z0-9-]+)", _cgA.__doc__ or "")))
+_cgMissing = [f for f in _cgFlags if f'"{f}"' not in _cgRs.split("pub fn main(")[-1]
+              or f'"{f}"' not in _cgPy.split("def main(")[-1]]
+check("every flag the help names has a branch in main() of both twins", not _cgMissing and len(_cgFlags) > 15,
+      _cgMissing)
+check("...including --clip, --seconds, --self-check, --fps-cap, --vr-headset, --highlight-protect",
+      {"--clip", "--seconds", "--self-check", "--fps-cap", "--vr-headset", "--highlight-protect"} <= set(_cgFlags))
+check("the help has a paragraph for --route amd and --route foveated",
+      "--route amd runs" in _cgA.__doc__ and "--route foveated installs" in _cgA.__doc__)
+check("the --route foveated help asks for the game's own DLSS and promises no VR game without it",
+      "game in VR" not in _cgA.__doc__ and "already uses DLSS (SR)" in _cgA.__doc__
+      and "which this tool" in _cgA.__doc__)
+_prRd = (SRC_DIR / "probe" / "README.md").read_text(encoding="utf8")
+check("probe README quotes the overlay labels as probe.cpp draws them, lower case",
+      all(x in _prRd for x in ("[works] [does not work]  note (optional)", "[on/off screenshot] [record 20 s clip] [benchmark 60 s]",
+                               "shows only while a DLSS 5 feed technique is enabled"))
+      and not any(x in _prRd for x in ("[Works]", "On/off screenshot", "Record 20 s", "Benchmark 60 s")))
+
+sys.path.insert(0, str(SRC_DIR / "_tools"))
+from rustdiff import app as _cgApp  # noqa: E402
+_cgBase = Path(tempfile.mkdtemp(prefix="cg30_"))
+(_cgBase / "g" / "bin").mkdir(parents=True)
+(_cgBase / "g" / "bin" / "g.exe").write_bytes(b"MZ")
+(_cgBase / "p").mkdir()
+_cgGame = {"name": "G", "folder": str(_cgBase / "g"), "exe": str(_cgBase / "g" / "bin" / "g.exe"),
+           "bitness": 64, "api": "DX12", "api_why": "imports d3d12.dll"}
+_cgD = _cgApp._defaults(_cgGame, dict(_cgGame, name="P"))
+_cgT = str(_cgBase / "g")
+
+
+def _cg_run(argv, **over):
+    return _cgApp.py_answer({"op": "run", "mode": "stub", "argv": argv, "answers": dict(_cgD, **over)})["ok"]
+
+
+def _cg_called(r, name):
+    return [c for c in r["calls"] if c[:2] == ["call", name]]
+
+
+_cgR = _cg_run(["--clip", _cgT, "--seconds", "9"])
+check("--clip records the clip and installs nothing",
+      _cgR["code"] == 0 and _cg_called(_cgR, "clip.record") and not _cg_called(_cgR, "installer.install"),
+      _cgR["calls"][-3:])
+check("...with the game's path and the seconds given", _cg_called(_cgR, "clip.record")[0][2:] == [_cgT, "9.0"],
+      _cg_called(_cgR, "clip.record"))
+_cgR = _cg_run(["--clip"])
+check("--clip with no game is an error, exit 2", _cgR["code"] == 2 and "--clip takes" in _cgR["err"], _cgR["err"])
+_cgR = _cg_run([_cgT, "--seconds", "20"])
+check("--seconds without --clip is an error, not a folder named 20",
+      _cgR["code"] == 2 and not _cg_called(_cgR, "installer.install") and not _cg_called(_cgR, "games.manual"),
+      _cgR["err"])
+_cgR = _cg_run(["--clip", _cgT], **{"clip.record": [{"raise": "ClipError", "msg": "ffmpeg was not found"}]})
+check("a clip that fails says why, exit 1", _cgR["code"] == 1 and "ffmpeg was not found" in _cgR["err"], _cgR["err"])
+
+# --check said "status: ready" over every refusal install() makes before the
+# first write (old Radeon, Cheeky loader, MO2/Vortex folder, built-in NR).
+_cgR = _cg_run([_cgT, "--check"], **{"installer.preview": [["Cheeky files are here", "a Vortex folder"]]})
+check("--check prints the preview's blockers and exits 1",
+      _cgR["code"] == 1 and "status   : Cheeky files are here" in _cgR["out"]
+      and "blocked  : a Vortex folder" in _cgR["out"], _cgR["out"][-300:])
+_cgR = _cg_run([_cgT, "--check"])
+check("...and 'ready', exit 0, when there is none", _cgR["code"] == 0 and "status   : ready" in _cgR["out"])
+
+# --route amd: the CLI sent people to a "DLSS 5 panel" DLSSNR-AMD does not have
+_cgR = _cg_run([_cgT], **{"dlss.detect": [{"recommended": "amd", "options": ["amd"]}],
+                          "installer.install": [{"written": 2, "notes": ["End opens NR Control"]}]})
+check("after an amd install the CLI prints the install's notes, not the DLSS 5 panel",
+      "End opens NR Control" in _cgR["out"] and "DLSS 5 panel" not in _cgR["out"], _cgR["out"][-200:])
+
+# a command-line reinstall dropped the frame cap and highlight protect the window had set
+_cgPrev = {"installer.options_from_manifest": [{"fps_cap": 60, "highlight_protect": True, "highlight_strength": 40}]}
+_cgR = _cg_run([_cgT], **_cgPrev)
+_cgOpt = _cg_called(_cgR, "installer.install")[0][3]
+check("a feeder reinstall keeps the record's highlight protect and its strength, drops the cap (OptiScaler's)",
+      _cgOpt[12:14] == [True, 40] and _cgOpt[11] == 0 and "kept    : highlight protect" in _cgR["out"], _cgOpt)
+_cgR = _cg_run([_cgT, "--route", "optiscaler"], **_cgPrev)
+check("an optiscaler reinstall keeps the frame cap", _cg_called(_cgR, "installer.install")[0][3][11] == 60,
+      _cg_called(_cgR, "installer.install"))
+_cgR = _cg_run([_cgT, "--no-highlight-protect"], **_cgPrev)
+check("...and a flag overrides the record", _cg_called(_cgR, "installer.install")[0][3][12] is False)
+_cgR = _cg_run([_cgT, "--fps-cap", "1001"])
+check("--fps-cap above 1000 is refused, exit 2", _cgR["code"] == 2 and "--fps-cap takes" in _cgR["err"])
+_cgR = _cg_run([_cgT, "--route", "optiscaler", "--fps-cap", "90", "--vr", "--vr-headset"])
+_cgOpt = _cg_called(_cgR, "installer.install")[0][3]
+check("--fps-cap and --vr-headset reach the install; headset mode is noted as not for optiscaler",
+      _cgOpt[11] == 90 and _cgOpt[10] is False and "--vr-headset applies" in _cgR["out"], _cgOpt)
+
+# --own kind=path (gate H1): the window's "use your own file", on the command line
+_cgR = _cg_run([_cgT, "--own", "dlssnr=C:/a.dll", "--own", "dlssnr=C:/b.dll"])
+_cgOwn = _cg_called(_cgR, "installer.own_file_problem")
+check("--own is checked with own_file_problem before the install, and reaches Options.own_files (last one wins)",
+      _cgOwn and _cgOwn[0][2:4] == ["dlssnr", "C:/b.dll"]
+      and _cg_called(_cgR, "installer.install")[0][3][15] == {"dlssnr": "C:/b.dll"}, _cgR["calls"][-4:])
+_cgR = _cg_run([_cgT, "--own", "dlssnr=C:/missing.dll"],
+               **{"installer.own_file_problem": ["C:/missing.dll does not exist."]})
+check("...a problem is exit 2 with its words, nothing installed",
+      _cgR["code"] == 2 and "does not exist" in _cgR["err"] and not _cg_called(_cgR, "installer.install"), _cgR["err"])
+_cgR = _cg_run([_cgT, "--own", "dlssnr"])
+check("...a value without kind=path is exit 2 naming the kinds", _cgR["code"] == 2 and "feeder" in _cgR["err"])
+_cgOwnReal = installer.own_file_problem("bogus", "C:/x.dll", None, installer.Options(path="feeder"))
+check("...and own_file_problem refuses a kind that does not exist", "not a component" in _cgOwnReal, _cgOwnReal)
+
+# the fallback Python exe was built without lang/, the highlight shader and
+# the mirror helper; --self-check is what the workflow runs on the frozen exe
+_cgYml = (SRC_DIR / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+_cgBat = (SRC_DIR / "build.bat").read_text(encoding="utf-8")
+for _cgData in ('"lang;lang"', '"shaders/DLSS5_HighlightProtect.fx;shaders"', '"mirror/out/dlss5-mirror.exe;mirror"'):
+    check(f"release.yml's PyInstaller build carries {_cgData}", f"--add-data {_cgData}" in _cgYml)
+check("build.bat carries lang, the highlight shader, the mirror helper and the probe",
+      all(x in _cgBat for x in ("%~dp0lang;lang", "DLSS5_HighlightProtect.fx;shaders", "dlss5-mirror.exe;mirror",
+                                "dlss5-probe.addon64;probe", "%DATA%")))
+check("the workflow runs the frozen exe's --self-check and fails on its exit code",
+      "ArgumentList '--self-check'" in _cgYml and "$p.ExitCode -ne 0" in _cgYml and "$null = $p.Handle" in _cgYml)
+_cgR = _cg_run(["--self-check"], **{"app.self_check_rows": [[["lang", "nav.games = nav.games", False]]]})
+check("--self-check exits 1 when a translation comes back as its key", _cgR["code"] == 1 and "MISSING" in _cgR["out"])
+_cgRows = _cgA._self_check_rows()
+check("...and from source every row is there (lang, shader, probe, mirror)",
+      [r[0] for r in _cgRows] == ["lang", "shader", "probe", "mirror"] and _cgRows[0][2], _cgRows)
+
+# the mirror refused for as long as Wallpaper Engine, Lossless Scaling or
+# SteamVR ran: they live under steamapps\common
+from core import mirror as _cgM  # noqa: E402
+for _cgP in (r"D:\SteamLibrary\steamapps\common\wallpaper_engine\wallpaper64.exe",
+             r"C:\Program Files (x86)\Steam\steamapps\common\Lossless Scaling\LosslessScaling.exe",
+             r"C:\Program Files (x86)\Steam\steamapps\common\SteamVR\bin\win64\vrserver.exe"):
+    check(f"the mirror does not take {_cgP.rsplit(chr(92), 1)[-1]} for a game",
+          _cgM.game_running([("x.exe", _cgP)], [], []) == "")
+_cgER = r"D:\SteamLibrary\steamapps\common\ELDEN RING\Game\eldenring.exe"
+check("...a game with a window still blocks it", _cgM.game_running([("er.exe", _cgER, True)], [], []) == "er.exe")
+check("...a process in a library with no visible window does not",
+      _cgM.game_running([("er.exe", _cgER, False)], [], []) == "")
+check("running_game() asks which processes have a visible window",
+      "windowed_pids()" in src_of(_cgM.running_game))
+
+# Linux: a reinstall took the working install out before the first download
+_cgLin = (SRC_DIR / "rust" / "crates" / "linux" / "src" / "install.rs").read_text(encoding="utf-8")
+_cgInst = _cgLin.split("pub fn install(")[1].split("\nfn ")[0]
+check("Linux install(): every download comes before the previous install is taken out",
+      0 < _cgInst.find("fetch(route") < _cgInst.find("record::uninstall"), _cgInst[:300])
+check("...and a test proves a 5xx/offline reinstall keeps the old install",
+      "fn a_failed_reinstall_keeps_the_old_install" in _cgLin)
+_cgDeck = (SRC_DIR / "rust" / "crates" / "linux" / "src" / "deck_install.rs").read_text(encoding="utf-8")
+check("deck texts: no F6 (nothing binds it), no 'is new and'; NR Control is End",
+      "(F6)" not in _cgDeck and "is new and" not in _cgDeck and "End opens NR Control" in _cgDeck)
+check("deck parse_scale: checked arithmetic, no u32 w*100", "checked_mul(100)" in _cgDeck and "(w * 100" not in _cgDeck)
+check("the Linux UNTESTED text has no 'yet'", "dlss5-autopilot-linux yet" not in _cgLin)
+
+
+section("3.0 gate: autopilot pending-not-missing, Steam launch options, community/driver/stream fixes")
+from types import SimpleNamespace as _NSap
+from core import autopilot as _apG, stream as _stG, drivernote as _dnG
+
+
+def _apG_draw(beats, pid=100, route="renodx", secs=0.05):
+    """_drawing over a fake heartbeat sequence (the last one repeats)."""
+    seq, logs = list(beats), []
+    hooks = _apG.Hooks(probe=lambda f, s: seq.pop(0) if len(seq) > 1 else seq[0],
+                       probe_seconds=secs, log=lambda t, k="": logs.append(t))
+    with patch.object(_apG.time, "sleep", lambda s: None):
+        st = _apG._drawing(Path("C:/x"), route, ["C:/x/dlss5-probe.addon64"], 0.0, hooks, pid)
+    return st, logs
+
+
+_apS = _apG_draw([{"presents": 0, "pid": 100, "reason": "init"}])
+check("autopilot: a heartbeat still at presents 0 when the window ends is unknown, not 'no-frames' (slow start)",
+      _apS[0] == "" and any("not counted as a failure" in x for x in _apS[1]), _apS)
+check("autopilot: 'no-frames' only from the game's own shutdown heartbeat (its pid)",
+      _apG_draw([{"presents": 0}, {"presents": 0, "reason": "shutdown", "pid": 100}])[0] == "no-frames"
+      and _apG_draw([{"presents": 0, "reason": "shutdown", "pid": 7}])[0] == "")
+check("autopilot: the feeder's effects still compiling (techniques 0) is unknown however many frames",
+      _apG_draw([{"presents": 5000, "effect_frames": 0, "techniques_total": 0}], route="feeder")[0] == "")
+check("autopilot: 'frames-no-feed' decides only 120 frames after the effects loaded",
+      _apG_draw([{"presents": 5, "effect_frames": 0, "techniques_total": 3},
+                 {"presents": 125, "effect_frames": 0, "techniques_total": 3}], route="feeder")[0] == "frames-no-feed"
+      and _apG_draw([{"presents": 5, "effect_frames": 0, "techniques_total": 3},
+                     {"presents": 124, "effect_frames": 0, "techniques_total": 3}], route="feeder")[0] == "")
+check("autopilot: an unknown probe answer leaves the attempt loaded",
+      _apG.Attempt(route="renodx", ours=["dxgi.dll"], drawing="").loaded)
+
+# remember_working(..., "autopilot") on a pass that saw frames, and not on loaded alone
+_apT = Path(tempfile.mkdtemp(prefix="dlss5-apgate-"))
+(_apT / "g").mkdir()
+(_apT / "g" / "Game.exe").write_bytes(b"x")
+(_apT / "g" / "dlss5-autopilot.json").write_text(json.dumps(
+    {"path": "renodx", "files": ["dxgi.dll", "dlss5-probe.addon64"], "exe": "Game.exe"}))
+_apGame = _NSap(name="G", folder=_apT / "g", install_dir=_apT / "g", exe=_apT / "g" / "Game.exe")
+_apSeen = _NSap(proc=_NSap(pid=100, name="Game.exe"), ours=[str(_apT / "g" / "dxgi.dll")], missing=[], elsewhere=[])
+_apRem = []
+for _apBeat in ({"started_utc": "2099-01-01T00:00:00Z", "presents": 9}, {"presents": 0}):
+    _apH = _apG.Hooks(install=lambda g, o: installer.Report(), options=lambda o, r: o,
+                      wait=lambda *a, **k: [_apSeen], start=lambda g: (True, ""),
+                      probe=lambda f, s, b=_apBeat: b, probe_seconds=0.0, closed=lambda *a: True)
+    with patch.object(_apG.installer, "remember_working", lambda r, s="": _apRem.append(s) or {}), \
+            patch.object(_apG.watch, "remember", lambda *a, **k: None):
+        _apO = _apG.run(_apGame, installer.Options(), ["renodx"], _apH)
+    _apRem.append(("ok", _apO.ok))
+check("autopilot: a route confirmed drawing is remembered as working (source 'autopilot'); loaded alone is not",
+      _apRem == ["autopilot", ("ok", True), ("ok", True)] and "autopilot" in installer.WORKED_SOURCES, _apRem)
+
+# a game Steam owns: launch options on its own entry in localconfig.vdf
+_lcT = Path(tempfile.mkdtemp(prefix="dlss5-lcgate-"))
+_lcG = _lcT / "lib" / "steamapps" / "common" / "G"
+_lcG.mkdir(parents=True)
+(_lcG / "Game.exe").write_bytes(b"x")
+(_lcT / "lib" / "steamapps" / "appmanifest_440.acf").write_text('"AppState" { "appid" "440" "installdir" "G" }')
+(_lcT / "cfg").mkdir()
+_lcV = ('"UserLocalConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n'
+        '\t\t\t\t"apps"\n\t\t\t\t{\n\t\t\t\t\t"440"\n\t\t\t\t\t{\n\t\t\t\t\t\t"LastPlayed"\t\t"1"\n'
+        '\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n')
+(_lcT / "cfg" / "localconfig.vdf").write_text(_lcV, encoding="utf8", newline="")
+_lcGame = _NSap(name="G", folder=_lcG, install_dir=_lcG, exe=_lcG / "Game.exe")
+with patch.object(prefs, "FILE", _lcT / "settings.json"):
+    prefs._good.clear()
+    prefs.set_("launch_args", {str(_lcG).lower(): '-dx12 "a b"'})
+    _lc1 = _apG.steam_shortcut(_lcT / "cfg" / "shortcuts.vdf", _lcGame, running=False)
+    _lc2 = _apG.steam_shortcut(_lcT / "cfg" / "shortcuts.vdf", _lcGame, running=True)
+    prefs._good.clear()
+_lcN = (_lcT / "cfg" / "localconfig.vdf").read_text(encoding="utf8")
+check("add to Steam: a Steam-owned game gets LaunchOptions on its own localconfig entry, no non-Steam shortcut",
+      _lc1[0] and '\t\t\t\t\t\t"LaunchOptions"\t\t"-dx12 \\"a b\\""\n\t\t\t\t\t}' in _lcN
+      and _lcN.replace('\t\t\t\t\t\t"LaunchOptions"\t\t"-dx12 \\"a b\\""\n', "") == _lcV
+      and not (_lcT / "cfg" / "shortcuts.vdf").exists()
+      and (_lcT / "cfg" / ("localconfig.vdf" + _apG.SHORTCUTS_BACKUP)).read_text(encoding="utf8") == _lcV
+      and not _lc2[0] and "writes its settings back" in _lc2[1], (_lc1, _lc2))
+(_lcT / "cfg" / "localconfig.vdf").write_text('#include "x"\n' + _lcV, encoding="utf8")
+check("add to Steam: a localconfig shape this reader does not know is left byte for byte, with the steps",
+      _apG.steam_launch_options(_lcT / "cfg" / "localconfig.vdf", "440", "-a", "G")[1].startswith(
+          str(_lcT / "cfg" / "localconfig.vdf") + " is not a Steam settings file")
+      and (_lcT / "cfg" / "localconfig.vdf").read_text(encoding="utf8") == '#include "x"\n' + _lcV)
+_scT = Path(tempfile.mkdtemp(prefix="dlss5-scgate-"))
+for _scA, _scF in (("111", "localconfig.vdf"), ("222", "shortcuts.vdf"), ("333", None), ("0", "localconfig.vdf")):
+    (_scT / "userdata" / _scA / "config").mkdir(parents=True)
+    if _scF:
+        (_scT / "userdata" / _scA / "config" / _scF).write_bytes(b"x")
+with patch.object(games, "_steam_root", lambda: _scT):
+    _scL = [p.parent.parent.name for p in _apG.shortcut_files()]
+check("add to Steam: an account with no shortcuts.vdf yet is offered (the list is created), not 'no Steam'",
+      _scL == ["111", "222"], _scL)
+
+# community.parse over a hostile issue body
+_cmM = community.MARKER
+check("community.parse: '[' x 100000 in an issue body is no record, not a RecursionError",
+      community.parse(f"<!-- {_cmM}" + "[" * 100000) is None
+      and community.parse(f"<!-- {_cmM}\n" + "[" * 100000 + f"\n{_cmM} -->") is None)
+
+# drivernote: no shared results, no record of the new driver
+_dnT2 = Path(tempfile.mkdtemp(prefix="dlss5-dngate-"))
+with patch.object(prefs, "FILE", _dnT2 / "settings.json"):
+    prefs._good.clear()
+    prefs.set_(_dnG.PREF_KEY, "616.56")
+    _dnE = _dnG.check_driver_change(data={}, driver="616.64")
+    _dnP = prefs.get(_dnG.PREF_KEY)
+    prefs._good.clear()
+check("driver notice: with no shared results to read, the new driver is not recorded (its note is not lost)",
+      _dnE == [] and _dnP == "616.56", (_dnE, _dnP))
+
+# stream: launch arguments in Sunshine's command, one backup kept
+_stT = Path(tempfile.mkdtemp(prefix="dlss5-stgate-"))
+(_stT / "apps.json").write_text('{"apps": []}', encoding="utf8")
+_stS = _stG.Server("Sunshine", str(_stT), "", str(_stT), str(_stT / "apps.json"), "", "", False, False)
+_stGm = _NSap(name="G", folder=Path("C:/Games/G"), install_dir=Path("C:/Games/G/bin"),
+              exe=Path("C:/Games/G/bin/g.exe"))
+_stC1 = _stG.add_game(_stGm, _stS, now="20261213-000001", args="-dx12")
+_stC2 = _stG.remove_game(_stGm, _stS, now="20261213-000002")
+_stC3 = _stG.add_game(_stGm, _stS, now="20261213-000003", args="-dx12")
+_stB = sorted(p.name for p in _stT.iterdir() if _stG.BACKUP in p.name)
+check("stream: the Sunshine entry starts the game with its launch arguments",
+      json.loads((_stT / "apps.json").read_text(encoding="utf8"))["apps"][0]["cmd"]
+      == '"' + str(Path("C:/Games/G/bin/g.exe")) + '" -dx12', _stC3)
+check("stream: add/remove/add keeps one apps.json backup, the first",
+      _stB == ["apps.json.dlss5-backup-20261213-000001"] and _stC2.backup == _stC3.backup
+      and "first changed it is kept as" in _stC3.message, (_stB, _stC3))
 
 
 section("RESULT")

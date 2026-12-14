@@ -16,6 +16,8 @@ written here with zlib, so there is nothing to install.
 """
 from __future__ import annotations
 
+import os
+os.environ.setdefault("DLSS5_LANG", "en")  # DLSS5_LANG=ru/zh-CN for a capture in that language
 import argparse
 import ctypes
 import struct

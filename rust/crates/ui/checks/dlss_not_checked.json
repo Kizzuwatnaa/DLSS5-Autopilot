@@ -1,0 +1,35 @@
+{
+ "why": "never read: one button reads the games",
+ "fixture": "fixtures/dlss_unchecked.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "absent": "check again"
+   },
+   "why": "the page did not read by itself yet"
+  },
+  {
+   "click": "check my games",
+   "kind": "Button"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "called": "du.scan"
+   },
+   "why": "the button started a read"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

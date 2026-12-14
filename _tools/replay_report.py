@@ -65,6 +65,9 @@ BLOCKS = {
     # The bridge's own log (2.0.7): written back line for line, and read by
     # the diagnosis only when its clock falls in the ReShade block's session.
     "dlss5-bridge.log": "bridge",
+    # DLSSNR-AMD's own log (3.0): the lines its reader uses, written back
+    # beside the game so a replayed amd report reads what the machine read.
+    "dlssnr-amd.log": "amd",
 }
 ADDONS = ("dlss5-feed.addon64", "renodx-dlss5.addon64")
 
@@ -76,7 +79,15 @@ def _blocks(text: str) -> dict:
         m = re.search(r"\*\*" + re.escape(name) + r"[^\n]*\*\*\s*\n```[^\n]*\n(.*?)```",
                       text, re.S)
         if m and m.group(1).strip() not in ("(none)", ""):
-            out[key] = m.group(1)
+            body = m.group(1)
+            # the excerpt's own notes are not log lines: "(no X beside the
+            # game)" is no log, "(none of the lines ...)" heads a plain tail
+            if key == "amd":
+                if body.lstrip().startswith("(no "):
+                    continue
+                body = "".join(ln for ln in body.splitlines(True)
+                               if not ln.startswith("(none of the lines"))
+            out[key] = body
     return out
 
 
@@ -391,6 +402,14 @@ def build(route: str, api: str, exe: str, logs: dict, bitness: int = 64,
             comp = dict(man.get("components") or {})
             comp["remix_runtime"] = "swapped"
             man["components"] = comp
+    # The report lists a provider's shader only when the install recorded
+    # that provider (diagnose body: PROVIDER_FX[man["provider"]]), so the
+    # name in the list IS the record. Left out, #1086's missing
+    # lumenite_Kernel.fx replayed as a file nobody had asked for.
+    if route == "feeder" and state is not None:
+        for key, fx in diagnose.PROVIDER_FX.items():
+            if f"reshade-shaders/Shaders/{fx}" in state["files"]:
+                man["provider"] = key
     if (state or {}).get("opti_build"):
         man["opti_build"] = state["opti_build"]
     if (state or {}).get("opti_tag"):
@@ -420,7 +439,8 @@ def build(route: str, api: str, exe: str, logs: dict, bitness: int = 64,
             f"[{_ini.ADDON_SECTION}]\n{_ini.ADDON_SWITCH}={switch}\n",
             encoding="utf8")
     for key, name in (("reshade", "ReShade.log"), ("feed", "dlss5-feed.log"),
-                      ("opti", "OptiScaler.log"), ("bridge", diagnose.BRIDGE_LOG)):
+                      ("opti", "OptiScaler.log"), ("bridge", diagnose.BRIDGE_LOG),
+                      ("amd", "dlssnr-amd.log")):
         if logs.get(key):
             (d / name).write_text(logs[key], encoding="utf8")
     if logs.get("host"):

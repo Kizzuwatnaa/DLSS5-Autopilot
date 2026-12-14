@@ -1,0 +1,159 @@
+{
+ "why": "the mirror's picker opens and closes like every overlay; set up and start installs once, runs, stops",
+ "fixture": "fixtures/video_mirror.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "enabled": "set up and start",
+    "kind": "Button",
+    "is": true
+   },
+   "why": "never set up: one button sets up and starts"
+  },
+  {
+   "expect": {
+    "value": "window or screen",
+    "kind": "Dropdown",
+    "is": "screen 1"
+   },
+   "why": "the picker shows the first target"
+  },
+  {
+   "click": "window or screen",
+   "kind": "Dropdown"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "layers_min": 1
+   },
+   "why": "the picker opens"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "layers": 0
+   },
+   "why": "esc closes it"
+  },
+  {
+   "click": "window or screen",
+   "kind": "Dropdown"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "window or screen",
+   "kind": "Dropdown"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "layers": 0
+   },
+   "why": "a second click on it closes it"
+  },
+  {
+   "click": "window or screen",
+   "kind": "Dropdown"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "press_at": [
+    1300,
+    110
+   ]
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "layers": 0
+   },
+   "why": "a click outside closes it"
+  },
+  {
+   "fake": {
+    "mirror.ready": [
+     false,
+     true
+    ]
+   }
+  },
+  {
+   "click": "set up and start",
+   "kind": "Button"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "called": "mirror.install"
+   },
+   "why": "the first start installs the feeder route"
+  },
+  {
+   "expect": {
+    "called": "mirror.start"
+   },
+   "why": "then starts the helper"
+  },
+  {
+   "expect": {
+    "exists": "stop the mirror",
+    "kind": "Button"
+   },
+   "why": "running: the button stops it"
+  },
+  {
+   "expect": {
+    "status_has": "DLSS 5 runs over screen 1"
+   },
+   "why": "the status line says what it runs over"
+  },
+  {
+   "click": "stop the mirror",
+   "kind": "Button"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "called": "mirror.stop"
+   },
+   "why": "stop stops the helper"
+  },
+  {
+   "expect": {
+    "exists": "start the mirror",
+    "kind": "Button"
+   },
+   "why": "set up now: start, no install"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "why": "a player without dlss 5: install, and nothing that needs it",
+ "fixture": "fixtures/video_uninstalled.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "enabled": "pick a video and render it",
+    "kind": "Button",
+    "is": false
+   },
+   "why": "render needs the install"
+  },
+  {
+   "expect": {
+    "enabled": "start",
+    "kind": "Button",
+    "is": false
+   },
+   "why": "capture needs the install"
+  },
+  {
+   "click": "install",
+   "kind": "Button"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "page": "game"
+   },
+   "why": "install opens the player's page"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

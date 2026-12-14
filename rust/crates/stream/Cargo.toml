@@ -1,0 +1,21 @@
+[package]
+name = "dlss5-stream"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "dlss5_stream"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-watch.workspace = true
+dlss5-prefs.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[[bin]]
+name = "probe-stream"
+path = "src/bin/probe-stream.rs"

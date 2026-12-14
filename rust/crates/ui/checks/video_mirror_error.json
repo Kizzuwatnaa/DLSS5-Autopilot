@@ -1,0 +1,43 @@
+{
+ "why": "what the core refused with is shown, and the button stays usable",
+ "fixture": "fixtures/video_mirror_error.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1500
+  },
+  {
+   "click": "start the mirror",
+   "kind": "Button"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "log_has": "no window is called 'Notepad'"
+   },
+   "why": "MirrorError's text, as it is"
+  },
+  {
+   "expect": {
+    "enabled": "start the mirror",
+    "kind": "Button",
+    "is": true
+   },
+   "why": "it can be tried again"
+  },
+  {
+   "expect": {
+    "absent": "stop the mirror"
+   },
+   "why": "nothing runs"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

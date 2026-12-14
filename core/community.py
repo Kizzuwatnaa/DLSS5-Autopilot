@@ -14,7 +14,9 @@ How it works, with no server anywhere:
   executable, the route, the build, the graphics API, the card's model and
   architecture, the driver, this tool's version, the outcome, and - where
   the session was measured - the work area it ran at, the milliseconds a frame
-  spent on what grows with that area, and the frame rate. No paths, no user name,
+  spent on what grows with that area, and the frame rate; and the handful of
+  settings it was installed with (SET_KEYS); and, when the probe ran one,
+  the benchmark's frame rates with DLSS 5 on and off. No paths, no user name,
   no machine id, and nothing at all leaves without the button being pressed.
 * A workflow in the repository adds those up into `docs/compatibility.json`.
 * Every tool downloads that file and reads it before an install.
@@ -76,6 +78,41 @@ UPSCALER_CLASSES = ("dlss", "fsr", "xess", "none")
 MIN_CLASS = 20
 # A driver's count within one route, before it is said at all.
 MIN_DRIVER = 10
+# The settings a shared result carries (ISTEK-ANALIZI #8: people asked for
+# "the settings that worked in this game", kibblerz #8, Merserk #106). Short
+# keys, because every byte of the record goes into an issue URL with a cap:
+#   pa passes, st style, pr preset (the model preset on optiscaler, the
+#   feeder's DLSS preset elsewhere), mv motion-vector provider, wa work area
+#   in percent, nr the dlssnr build, ob the OptiScaler fork, fg frame
+#   generation (OptiScaler's own on optiscaler, the MFG unlock elsewhere).
+# A whitelist with a range for every number: the record is read back out of
+# an issue anybody can write, and the install record it is taken from is a
+# file an older version or a person may have written.
+SET_INTS = {"pa": (1, 10), "pr": (0, 63), "st": (0, 15), "mv": (0, 15),
+            "wa": (25, 100)}
+SET_TAGS = ("nr", "ob")
+SET_KEYS = ("fg", "mv", "nr", "ob", "pa", "pr", "st", "wa")
+# A build name as the dropdowns hold it. No "<" or ">": the record sits in
+# an HTML comment, and "-->" inside a value would end it early.
+TAG_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                      "0123456789._+-() ")
+TAG_MAX = 40
+# "Apply what worked" is offered when this many working results on the route
+# in this game agree on every setting. Two people are not a finding.
+MIN_SETTINGS = 3
+# The benchmark a shared result may carry (3.0, core/benchmark.py): the probe
+# add-on's run with DLSS 5 on and off, as frame rates - "58 fps with DLSS 5,
+# 72 without" is what a person compares, milliseconds are not - and the size
+# and length it ran at. Short keys for the same URL cap as "set"; a range for
+# every value, because the record is read back out of an issue anybody can
+# write, and the compatibility page lists the numbers by graphics card.
+BENCH_FPS = (1, 2000)
+BENCH_INTS = {"w": (320, 16384), "h": (240, 16384), "s": (10, 300)}
+BENCH_KEYS = ("on", "off", "w", "h", "s")
+# A per-game table on the page, not a database: the configurations with the
+# most results are kept.
+MAX_BENCH_ROWS = 40
+GPU_CHARS = frozenset(chr(c) for c in range(0x20, 0x7f))
 
 
 def game_class(api: str, native_dlss: bool, upscaler: str = "") -> str:
@@ -85,10 +122,187 @@ def game_class(api: str, native_dlss: bool, upscaler: str = "") -> str:
     return f"{api}/{up}" if api else ""
 
 
+def _small(v, lo: int, hi: int):
+    """A whole number in [lo, hi] out of a value somebody else wrote, or None."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, float):
+        if not (lo <= v <= hi) or v != int(v):
+            return None                     # NaN fails the range test
+        return int(v)
+    if isinstance(v, int) and lo <= v <= hi:
+        return v
+    return None
+
+
+def _tag(v):
+    if (isinstance(v, str) and v and len(v) <= TAG_MAX
+            and all(c in TAG_CHARS for c in v)):
+        return v
+    return None
+
+
+def clean_settings(raw) -> dict:
+    """The settings keys of `raw` that pass their check, in SET_KEYS order;
+    {} for anything that is not a dict. Everything else is dropped."""
+    if not isinstance(raw, dict):
+        return {}
+    out: dict = {}
+    for key in SET_KEYS:
+        v = raw.get(key)
+        if key == "fg":
+            if isinstance(v, bool):
+                out[key] = v
+        elif key in SET_INTS:
+            n = _small(v, *SET_INTS[key])
+            if n is not None:
+                out[key] = n
+        elif _tag(v) is not None:
+            out[key] = v
+    return out
+
+
+def _fps(v):
+    """A frame rate in BENCH_FPS out of a value somebody else wrote, to one
+    decimal, or None."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    if not (BENCH_FPS[0] <= v <= BENCH_FPS[1]):     # NaN fails the range test
+        return None
+    return round(float(v), 1)
+
+
+def clean_bench(raw) -> dict:
+    """The benchmark keys of `raw` that pass their check, in BENCH_KEYS
+    order; {} unless both frame rates do - a benchmark is the comparison,
+    and one side of it is not one."""
+    if not isinstance(raw, dict):
+        return {}
+    on, off = _fps(raw.get("on")), _fps(raw.get("off"))
+    if on is None or off is None:
+        return {}
+    out: dict = {"on": on, "off": off}
+    for key in ("w", "h", "s"):
+        n = _small(raw.get(key), *BENCH_INTS[key])
+        if n is not None:
+            out[key] = n
+    return out
+
+
+def bench_words(bench) -> str:
+    """What a shared benchmark says, for the sentence that asks before
+    anything opens and for the issue's own list: "58.3 fps with DLSS 5 on,
+    72.1 fps off, at 1920x1080, 60 s run". "" when there is none."""
+    b = clean_bench(bench)
+    if not b:
+        return ""
+    return (f"{b['on']} fps with DLSS 5 on, {b['off']} fps off"
+            + (f", at {b['w']}x{b['h']}" if "w" in b and "h" in b else "")
+            + (f", {b['s']} s run" if "s" in b else ""))
+
+
+def _median(xs: list) -> float:
+    xs = sorted(xs)
+    n = len(xs)
+    return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2
+
+
+def bench_rows(samples) -> list[dict]:
+    """The compatibility page's "benchmarks by graphics card" rows for one
+    game: one per card, route and size, the middle of its frame rates.
+
+    `samples` is [{"gpu": ..., "route": ..., "bench": {...}}] from the
+    results that worked; every value is checked here, since all of it came
+    out of an issue. A card name is printable ASCII (what the driver
+    reports), "NVIDIA " and "GeForce " dropped the way the page shows it;
+    a route is the workflow's lower-case key. Sorted by card, route, size;
+    at most MAX_BENCH_ROWS, the ones with the most results."""
+    groups: dict = {}
+    for smp in samples if isinstance(samples, list) else []:
+        if not isinstance(smp, dict):
+            continue
+        gpu, route = smp.get("gpu"), smp.get("route")
+        if (not isinstance(gpu, str) or not isinstance(route, str)
+                or not all(c in GPU_CHARS for c in gpu)
+                or not 2 <= len(route) <= 20
+                or not all(c in "abcdefghijklmnopqrstuvwxyz_" for c in route)):
+            continue
+        for word in ("NVIDIA ", "GeForce "):
+            gpu = gpu.replace(word, "")
+        gpu = gpu.strip(" ")[:40].strip(" ")
+        b = clean_bench(smp.get("bench"))
+        if not gpu or not b:
+            continue
+        groups.setdefault((gpu, route, b.get("w", 0), b.get("h", 0)), []).append(b)
+    keep = sorted(groups, key=lambda k: (-len(groups[k]), k))[:MAX_BENCH_ROWS]
+    rows = []
+    for key in sorted(keep):
+        bs = groups[key]
+        rows.append({"gpu": key[0], "route": key[1], "w": key[2], "h": key[3], "n": len(bs),
+                     "on": round(_median([b["on"] for b in bs]), 1),
+                     "off": round(_median([b["off"] for b in bs]), 1)})
+    return rows
+
+
+def settings_of(man, route: str = "") -> dict:
+    """The settings that matter for `route`, out of an install record
+    (installer's MANIFEST, as diagnose._manifest reads it). {} when there
+    is nothing usable.
+
+    Read one key at a time and checked (clean_settings): the record is a
+    file, and a future installer that writes more into it must not widen
+    what a shared result carries."""
+    if not isinstance(man, dict):
+        return {}
+    if not route:
+        route = man.get("path") if isinstance(man.get("path"), str) else ""
+    comps = man.get("components") if isinstance(man.get("components"), dict) else {}
+    raw: dict = {"nr": comps.get("dlssnr")}
+    if route == "optiscaler":
+        nr = man.get("nr") if isinstance(man.get("nr"), dict) else {}
+        raw["pa"] = nr.get("Passes")
+        raw["st"] = nr.get("Style", 0)
+        raw["pr"] = nr.get("Preset", 0)
+        ws = nr.get("WorkingScale")
+        if isinstance(ws, (int, float)) and not isinstance(ws, bool) and 0 < ws <= 1:
+            raw["wa"] = int(round(ws * 100))
+        raw["ob"] = man.get("opti_build")
+        raw["fg"] = man.get("fg", False)     # off before the key existed
+    elif route != "remix":
+        feed = man.get("feed_cfg") if isinstance(man.get("feed_cfg"), dict) else {}
+        raw["mv"] = man.get("provider")
+        raw["fg"] = man.get("mfg", False)
+        if route == "feeder":
+            # what the feeder runs at when the key is left out
+            raw["pr"] = feed.get("preset", 0)
+            raw["wa"] = feed.get("work_resolution", 100)
+        elif "preset" in feed:
+            raw["pr"] = feed["preset"]
+    return clean_settings(raw)
+
+
+def page_settings(settings, route: str) -> dict:
+    """worked_settings()'s dict as the game page's own setting names, for
+    "apply what worked": {"workres": 75, "nr_passes": 2, ...}. The page
+    still checks every value against the dropdown it lands in."""
+    s = clean_settings(settings)
+    if route == "optiscaler":
+        names = {"st": "nr_style", "pr": "nr_preset", "wa": "workres",
+                 "ob": "opti_build", "nr": "dlssnr", "fg": "fg"}
+    else:
+        names = {"pr": "preset", "wa": "workres", "mv": "provider",
+                 "nr": "dlssnr", "fg": "mfg"}
+    out = {names[k]: v for k, v in s.items() if k in names}
+    if route == "optiscaler" and s.get("pa") in (1, 2, 3):
+        out["nr_passes"] = 0 if s["pa"] == 1 else s["pa"]   # 1 is how auto is written
+    return out
+
+
 def record(game, route: str, result: str, *, api: str = "", build: str = "",
            gpu_sm=None, gpu_name: str = "", driver: str = "",
            version: str = "", measured: dict | None = None,
-           said_by: str = "", upscaler: str = "") -> dict:
+           said_by: str = "", upscaler: str = "",
+           settings: dict | None = None, bench: dict | None = None) -> dict:
     """The one block a shared result carries. Nothing identifying in it.
 
     `measured` is what the session cost - the work area it ran at, the
@@ -106,6 +320,12 @@ def record(game, route: str, result: str, *, api: str = "", build: str = "",
 
     `upscaler` is what the game ships - "dlss", "fsr", "xess" or "none" -
     so a result can be counted with the games like it (game_class).
+
+    `settings` is settings_of(the install record): the dials it was
+    installed with, under "set", only the whitelisted keys (SET_KEYS).
+
+    `bench` is benchmark.share_fields(the probe's last run): frame rates
+    with DLSS 5 on and off and the size, under "bench" (clean_bench).
     """
     exe = getattr(getattr(game, "exe", None), "name", "") or ""
     rec = {
@@ -131,6 +351,12 @@ def record(game, route: str, result: str, *, api: str = "", build: str = "",
         rec["by"] = said_by
     if upscaler in UPSCALER_CLASSES:
         rec["up"] = upscaler
+    chosen = clean_settings(settings)
+    if chosen:
+        rec["set"] = chosen
+    ran = clean_bench(bench)
+    if ran:
+        rec["bench"] = ran
     return rec
 
 
@@ -183,16 +409,34 @@ def parse(text: str) -> dict | None:
         return None
     end = text.find(f"{MARKER} -->", start + 1)
     if end < 0:
-        return None
+        # The closing line lost on the way (#963: the body ends right
+        # after the JSON). The rest of the body is still read, and still
+        # has to be one JSON object and nothing else.
+        end = len(text)
     raw = text[start + len(f"<!-- {MARKER}"):end].strip()
     try:
         rec = json.loads(raw)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, RecursionError):
+        # RecursionError: an issue body is anybody's text ('[' x 100000)
         return None
     if not isinstance(rec, dict) or rec.get("v") != 1:
         return None
     if rec.get("result") not in ("worked", "failed"):
         return None
+    if "set" in rec:
+        # Somebody else's hands were on this: only the keys and values the
+        # tool itself writes are kept, and an empty set is no set.
+        chosen = clean_settings(rec["set"])
+        if chosen:
+            rec["set"] = chosen
+        else:
+            del rec["set"]
+    if "bench" in rec:
+        ran = clean_bench(rec["bench"])
+        if ran:
+            rec["bench"] = ran
+        else:
+            del rec["bench"]
     return rec
 
 
@@ -210,7 +454,7 @@ def fetch(force: bool = False) -> dict:
     try:
         if not force and time.time() - p.stat().st_mtime < FRESH_SECONDS:
             return json.loads(p.read_text(encoding="utf8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         pass
     try:
         raw = net.fetch_text(FEED_URL).decode("utf8")
@@ -226,7 +470,7 @@ def fetch(force: bool = False) -> dict:
     except Exception:
         try:
             return json.loads(p.read_text(encoding="utf8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return {}
 
 
@@ -248,7 +492,7 @@ def cached() -> dict:
         return _CACHED[1]
     try:
         data = json.loads(p.read_text(encoding="utf8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {}
     data = data if isinstance(data, dict) else {}
     _CACHED = (stamp, data)
@@ -587,7 +831,7 @@ def class_line(data: dict, klass: str, route: str,
 
 
 def rank_routes(data: dict, game, offer: list[str] | None = None,
-                klass: str = "") -> list[tuple[str, str]]:
+                klass: str = "", driver: str = "") -> list[tuple[str, str]]:
     """`offer`, ordered by what other people's results say, best first, each
     with the counts that put it there ("" for a route nobody has reported).
 
@@ -603,6 +847,12 @@ def rank_routes(data: dict, game, offer: list[str] | None = None,
          game_class) - or, with no such table, across every game - once
          there are enough reports to mean anything (MIN_REPORTS);
       3. the order it was offered in, for everything nobody has tried.
+
+    With the person's `driver`, a route whose results ON THAT DRIVER are
+    clearly worse than its results everywhere (driver_bad) drops below the
+    routes that are not, and stays above the untried ones: 616.64 ran the
+    feeder in 4 of 18, against 103 of 197 across all drivers, and that one
+    finding was a sentence the autopilot never acted on.
 
     It never drops a route and never adds one: the same names come back.
     """
@@ -624,11 +874,14 @@ def rank_routes(data: dict, game, offer: list[str] | None = None,
         w, n = rate(here.get(name))
         w2, n2 = rate(everywhere.get(name))
         if w:                                   # somebody got THIS game going
-            rank, share, seen = 3, confidence(w, n), n
+            rank, share, seen = 4, confidence(w, n), n
             why = f"{w} of {n} in this game"
         elif w2 and n2 >= MIN_REPORTS:           # or that route, somewhere
-            rank, share, seen = 2, confidence(w2, n2), n2
+            rank, share, seen = 3, confidence(w2, n2), n2
             why = f"{w2} of {n2} {where}"
+            bad = driver_bad(data, driver, name)
+            if bad:
+                rank, why = 2, f"{why}; {bad}"
         elif n:
             # tried in this game and never once worked. Below a route nobody
             # has tried: ordering these by their own numbers put the route
@@ -641,6 +894,25 @@ def rank_routes(data: dict, game, offer: list[str] | None = None,
         scored.append((rank, share, seen, i, name, why))
     scored.sort(key=lambda x: (-x[0], -x[1], -x[2], x[3]))
     return [(name, why) for _r, _s, _n, _i, name, why in scored]
+
+
+def driver_bad(data: dict, driver: str, route: str) -> str:
+    """'on driver X: w of n' when this route's shared results on `driver`
+    are clearly below its results on every driver, else "".
+
+    Clearly means the same as everywhere else in this module: MIN_DRIVER
+    results on that driver, and the highest rate they allow is below the
+    lowest rate the route's whole record allows (95% Wilson, both ends).
+    """
+    if not driver or not route:
+        return ""
+    w, n = rate(_table(data, "by_driver", driver).get(route))
+    if n < MIN_DRIVER:
+        return ""
+    w2, n2 = rate(((totals(data) or {}).get("routes") or {}).get(route))
+    if n2 < MIN_REPORTS or ceiling(w, n) >= confidence(w2, n2):
+        return ""
+    return f"on driver {driver}: {w} of {n}"
 
 
 def next_route(data: dict, game, tried: str, offer: list[str] | None = None,
@@ -693,6 +965,79 @@ def next_route(data: dict, game, tried: str, offer: list[str] | None = None,
             + " - it is the next one to try.")
 
 
+def settings_row(sets) -> dict:
+    """The most common settings among `sets` (the "set" of each result that
+    worked on one route in one game): {"n": how many agree, "of": how many
+    said their settings, "set": {...}}, or {} when none did. A tie goes to
+    the combination that sorts first, so a rebuild publishes the same row.
+    The compatibility workflow writes it; worked_settings() reads it."""
+    tally: dict = {}
+    first: dict = {}
+    for raw in sets if isinstance(sets, list) else []:
+        s = clean_settings(raw)
+        if not s:
+            continue
+        key = json.dumps(s, separators=(",", ":"), sort_keys=True)
+        tally[key] = tally.get(key, 0) + 1
+        first.setdefault(key, s)
+    if not tally:
+        return {}
+    best = max(sorted(tally), key=lambda k: tally[k])
+    return {"n": tally[best], "of": sum(tally.values()), "set": first[best]}
+
+
+def worked_settings(data, game, route: str) -> tuple[dict, int, int]:
+    """(settings, agreeing, of) - the settings MIN_SETTINGS or more people's
+    working results on `route` in this game agree on, for "apply what worked
+    (N of M)"; ({}, 0, 0) when there is no such finding. M counts the
+    working results that said their settings (2.x results did not).
+    Never raises: the published file is a download."""
+    games = data.get("games") if isinstance(data, dict) else None
+    exe = getattr(getattr(game, "exe", None), "name", "") or ""
+    entry = games.get(exe.lower()) if isinstance(games, dict) and exe else None
+    rows = entry.get("settings") if isinstance(entry, dict) else None
+    row = rows.get(route) if isinstance(rows, dict) and isinstance(route, str) else None
+    if not isinstance(row, dict):
+        return {}, 0, 0
+    s = clean_settings(row.get("set"))
+    n = _small(row.get("n"), 0, 10 ** 9)
+    of = _small(row.get("of"), 0, 10 ** 9)
+    if not s or n is None or of is None or n > of or n < MIN_SETTINGS:
+        return {}, 0, 0
+    return s, n, of
+
+
+def untried_routes(data: dict, game, offer: list[str] | None,
+                   klass: str = "", driver: str = "") -> list[str]:
+    """The routes in `offer` nobody has shared a result for in this game, in
+    rank_routes() order, each once. A route in dlss.NEVER_AUTO is never in
+    it: this is the list a stuck game is walked through."""
+    from . import dlss
+    ranked = rank_routes(data, game, offer, klass, driver)
+    here = (for_game(data, game) or {}).get("routes") or {}
+    out: list[str] = []
+    for name, _why in ranked:
+        if (name and name not in out and name not in dlss.NEVER_AUTO
+                and not rate(here.get(name))[1]):
+            out.append(name)
+    return out
+
+
+def untried_note(data: dict, game, route: str) -> str:
+    """"Nobody has shared a result for <route> in this game yet." - said
+    only when every route reported for this game failed and `route` has no
+    result here; "" otherwise."""
+    if not route:
+        return ""
+    here = (for_game(data, game) or {}).get("routes") or {}
+    tried = [rate(c) for c in here.values() if isinstance(c, dict)]
+    if not any(n for _w, n in tried) or any(w for w, _n in tried):
+        return ""
+    if rate(here.get(route))[1]:
+        return ""
+    return f"Nobody has shared a result for {route_name(route)} in this game yet."
+
+
 def issue_url(rec: dict, note: str = "") -> str:
     """A pre-filled issue that carries the record. Nothing is posted by the
     tool itself - the person reads it in their browser and decides."""
@@ -722,11 +1067,13 @@ def issue_url(rec: dict, note: str = "") -> str:
                   if rec.get("ms") else "")
                + (f", {rec.get('fps')} fps" if rec.get("fps") else "")
                + "\n" if rec.get("res") else "")
+            + (f"- benchmark: {bench_words(rec.get('bench'))}\n" if bench_words(rec.get("bench")) else "")
             + "\nThe block below is what the compatibility list reads. Once "
             "a game has five results, the next person with it is told which "
             "route worked most often on it; three results on the same route "
             "that worked and carried a measurement tell them what those "
-            "sessions ran at. "
+            "sessions ran at, and three that worked with the same settings "
+            "offer those settings to them. "
             "Delete it if you would rather not share it - the rest of the "
             "report still stands."
             + block(rec))
@@ -736,4 +1083,7 @@ def issue_url(rec: dict, note: str = "") -> str:
 
 __all__ = ["record", "block", "parse", "said_verdict", "counts", "fetch", "for_game", "advice",
            "measured_note", "issue_url", "FEED_URL", "MIN_REPORTS",
-           "MIN_MEASURED", "MARKER"]
+           "MIN_MEASURED", "MARKER", "settings_of", "clean_settings",
+           "page_settings", "settings_row", "worked_settings", "MIN_SETTINGS",
+           "untried_routes", "untried_note", "clean_bench", "bench_words", "bench_rows",
+           "BENCH_KEYS", "MAX_BENCH_ROWS"]

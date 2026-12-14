@@ -1,0 +1,24 @@
+[package]
+name = "dlss5-dlssupdate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "dlss5_dlssupdate"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-installbase.workspace = true
+dlss5-games.workspace = true
+dlss5-net.workspace = true
+dlss5-prefs.workspace = true
+dlss5-installer.workspace = true
+dlss5-dlss.workspace = true
+dlss5-anticheat.workspace = true
+dlss5-watch.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-dlssupdate"
+path = "src/bin/probe-dlssupdate.rs"

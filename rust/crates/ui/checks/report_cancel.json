@@ -1,0 +1,17 @@
+{"why": "the report questions close on cancel, on Esc and on a click on the dim, and then no report is made",
+ "steps": [
+  {"wait": 800}, {"answer": null},
+  {"click": "nav_help"}, {"click": "report a bug", "kind": "MenuRow"}, {"until": "open the report", "ms": 4000},
+  {"click": "it started and ran", "kind": "Item"}, {"type": "the picture went black"},
+  {"click": "cancel", "kind": "Button"}, {"wait": 400},
+  {"expect": {"absent": "open the report"}, "why": "cancel closes the card"},
+  {"click": "nav_help"}, {"click": "report a bug", "kind": "MenuRow"}, {"until": "open the report", "ms": 4000},
+  {"expect": {"enabled": "open the report", "is": false}, "why": "a new question starts empty"},
+  {"key": "Escape"}, {"wait": 400},
+  {"expect": {"absent": "open the report"}, "why": "esc closes the card"},
+  {"click": "nav_help"}, {"click": "report a bug", "kind": "MenuRow"}, {"until": "open the report", "ms": 4000},
+  {"press_at": [6, 6]}, {"wait": 400},
+  {"expect": {"absent": "open the report"}, "why": "a click on the dim closes the card"},
+  {"expect": {"page": "library"}, "why": "the click on the dim went nowhere else"},
+  {"expect": {"not_called": "app.report_bug"}, "why": "no report was made"},
+  {"quit": true}]}

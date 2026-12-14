@@ -1,0 +1,136 @@
+{
+ "why": "captures grouped per game: cards open, folder marks, show all, one game's view",
+ "fixture": "fixtures/captures.json",
+ "page": "captures",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "exists": "group: Deck Game",
+    "kind": "Mark"
+   },
+   "why": "the game's captures under its library name"
+  },
+  {
+   "expect": {
+    "exists": "group: Somebody_Else",
+    "kind": "Mark"
+   },
+   "why": "a stem no game claims is its own group"
+  },
+  {
+   "expect": {
+    "exists": "kind: clip",
+    "kind": "Mark"
+   },
+   "why": "a clip card"
+  },
+  {
+   "expect": {
+    "exists": "kind: benchmark",
+    "kind": "Mark"
+   },
+   "why": "a benchmark card"
+  },
+  {
+   "expect": {
+    "exists": "kind: on / off",
+    "kind": "Mark"
+   },
+   "why": "an on/off card"
+  },
+  {
+   "expect": {
+    "exists": "show all 12",
+    "kind": "Link"
+   },
+   "why": "8 shown, the rest offered"
+  },
+  {
+   "click": "show all 12",
+   "kind": "Link"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "absent": "show all 12"
+   },
+   "why": "show all shows them all"
+  },
+  {
+   "click": "open Deck_Game-20261213-120000Z.mp4",
+   "kind": "Link"
+  },
+  {
+   "expect": {
+    "opened_has": "Deck_Game-20261213-120000Z.mp4"
+   },
+   "why": "a card opens its file"
+  },
+  {
+   "click": "folder",
+   "kind": "Link"
+  },
+  {
+   "expect": {
+    "opened_has": "select: "
+   },
+   "why": "the folder mark selects the file in Explorer"
+  },
+  {
+   "click": "open videos folder",
+   "kind": "Link"
+  },
+  {
+   "expect": {
+    "opened_has": "Videos"
+   },
+   "why": "the videos folder opens"
+  },
+  {
+   "run": "captures.game",
+   "arg": "Nobody"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "state: no captures of Nobody yet",
+    "kind": "Mark"
+   },
+   "why": "a game with no captures says so"
+  },
+  {
+   "click": "all games",
+   "kind": "Link"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "group: Deck Game",
+    "kind": "Mark"
+   },
+   "why": "all games goes back"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "env": {
+  "DLSS5_CAPTURE_ROOT": "rust\\crates\\ui\\checks\\fixtures\\caphome"
+ }
+}

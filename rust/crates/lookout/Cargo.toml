@@ -1,0 +1,20 @@
+[package]
+name = "dlss5-lookout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "dlss5_lookout"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-games.workspace = true
+dlss5-installer.workspace = true
+dlss5-watch.workspace = true
+dlss5-net.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-lookout"
+path = "src/bin/probe-lookout.rs"

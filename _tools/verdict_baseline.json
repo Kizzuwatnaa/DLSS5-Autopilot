@@ -61,6 +61,45 @@
   "route": "optiscaler",
   "verdict": "Not run yet, or OptiScaler did not load."
  },
+ "1051": {
+  "findings": [
+   "bad: You said the game closed itself.",
+   "ok: ReShade loaded add-on: Standalone DLSS-NR + SR 2.2.4 0.0.0.0",
+   "ok: Frames are going through the pipeline (1 logged, last was frame 6).",
+   "info: Active contract: NR=feature 18 active passes=1 requested=1 at 4096x2160, DLAA (DLAA preset L) -> 4096x2160, DLSS-G=ready, model=1 style=0, profile=sRGB"
+  ],
+  "never_ran": false,
+  "ran": true,
+  "route": "standalone",
+  "verdict": "Neural rendering ran, then the game closed itself - see below for what to take out first."
+ },
+ "1070": {
+  "findings": [
+   "bad: The install stopped with an error, and nothing of it is in this folder."
+  ],
+  "never_ran": false,
+  "ran": false,
+  "route": "",
+  "verdict": "The install stopped: the download server did not answer in time - try again later or from another network."
+ },
+ "1086": {
+  "findings": [
+   "bad: lumenite_Kernel.fx is gone from reshade-shaders\\Shaders."
+  ],
+  "never_ran": false,
+  "ran": true,
+  "route": "feeder",
+  "verdict": "A shader the feed needs was removed after the install - install again."
+ },
+ "1088": {
+  "findings": [
+   "bad: The build picked for this install does not run on this card."
+  ],
+  "never_ran": false,
+  "ran": false,
+  "route": "optiscaler",
+  "verdict": "The build picked will not run on this card - set 'nvngx_dlssnr' to auto and install again."
+ },
  "11": {
   "findings": [
    "bad: ReShade's Vulkan layer is not registered any more."

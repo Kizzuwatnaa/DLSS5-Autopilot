@@ -1,0 +1,254 @@
+[
+{
+"id": "pe-files",
+"req": {
+"op": "enrich",
+"game": {
+"name": "Files5",
+"folder": "{base}\\enrich\\Files5"
+},
+"chosen": false,
+"prefs": "{base}\\settings.json"
+},
+"py": {
+"ok": {
+"r": {
+"name": "Files5",
+"folder": "{base}\\enrich\\Files5",
+"exe": "{base}\\enrich\\Files5\\game.exe",
+"bitness": 64,
+"api": "?",
+"api_why": "",
+"api_detected": "",
+"source": "Manual",
+"candidates": [
+"{base}\\enrich\\Files5\\game.exe"
+],
+"error": "unreadable: 'int' object is not iterable",
+"emu": null,
+"install_root": "{base}\\enrich\\Files5",
+"kind": "game",
+"exe_warning": ""
+},
+"log": [
+[
+"warn",
+"could not read Files5 ({base}\\enrich\\Files5): 'int' object is not iterable"
+]
+],
+"progress": []
+}
+},
+"rs": {
+"ok": {
+"r": {
+"name": "Files5",
+"folder": "{base}\\enrich\\Files5",
+"exe": "{base}\\enrich\\Files5\\game.exe",
+"bitness": 64,
+"api": "DX12",
+"api_why": "imports d3d9.dll, but ships nvngx_dlss.dll - the renderer is D3D12 or Vulkan, not DirectX 9. If the game is set to Vulkan, pick that in the settings before installing",
+"api_detected": "DX12",
+"source": "Manual",
+"candidates": [
+"{base}\\enrich\\Files5\\game.exe"
+],
+"error": "",
+"emu": null,
+"install_root": "{base}\\enrich\\Files5",
+"kind": "game",
+"exe_warning": ""
+},
+"log": [],
+"progress": []
+}
+}
+},
+{
+"id": "pe-files",
+"req": {
+"op": "enrich",
+"game": {
+"name": "Files5",
+"folder": "{base}\\enrich\\Files5"
+},
+"chosen": true,
+"prefs": "{base}\\settings.json"
+},
+"py": {
+"ok": {
+"r": {
+"name": "Files5",
+"folder": "{base}\\enrich\\Files5",
+"exe": "{base}\\enrich\\Files5\\game.exe",
+"bitness": 64,
+"api": "?",
+"api_why": "",
+"api_detected": "",
+"source": "Manual",
+"candidates": [
+"{base}\\enrich\\Files5\\game.exe"
+],
+"error": "unreadable: 'int' object is not iterable",
+"emu": null,
+"install_root": null,
+"kind": "game",
+"exe_warning": ""
+},
+"log": [
+[
+"warn",
+"could not read Files5 ({base}\\enrich\\Files5): 'int' object is not iterable"
+]
+],
+"progress": []
+}
+},
+"rs": {
+"ok": {
+"r": {
+"name": "Files5",
+"folder": "{base}\\enrich\\Files5",
+"exe": "{base}\\enrich\\Files5\\game.exe",
+"bitness": 64,
+"api": "DX12",
+"api_why": "imports d3d9.dll, but ships nvngx_dlss.dll - the renderer is D3D12 or Vulkan, not DirectX 9. If the game is set to Vulkan, pick that in the settings before installing",
+"api_detected": "DX12",
+"source": "Manual",
+"candidates": [
+"{base}\\enrich\\Files5\\game.exe"
+],
+"error": "",
+"emu": null,
+"install_root": null,
+"kind": "game",
+"exe_warning": ""
+},
+"log": [],
+"progress": []
+}
+}
+},
+{
+"id": "pe-files",
+"req": {
+"op": "manual",
+"path": "{base}\\enrich\\Files5",
+"prefs": "{base}\\settings.json"
+},
+"py": {
+"ok": {
+"r": {
+"name": "Files5",
+"folder": "{base}\\enrich\\Files5",
+"exe": "{base}\\enrich\\Files5\\game.exe",
+"bitness": 64,
+"api": "?",
+"api_why": "",
+"api_detected": "",
+"source": "Manual",
+"candidates": [
+"{base}\\enrich\\Files5\\game.exe"
+],
+"error": "unreadable: 'int' object is not iterable",
+"emu": null,
+"install_root": "{base}\\enrich\\Files5",
+"kind": "game",
+"exe_warning": ""
+},
+"log": [
+[
+"warn",
+"could not read Files5 ({base}\\enrich\\Files5): 'int' object is not iterable"
+]
+],
+"progress": []
+}
+},
+"rs": {
+"ok": {
+"r": {
+"name": "Files5",
+"folder": "{base}\\enrich\\Files5",
+"exe": "{base}\\enrich\\Files5\\game.exe",
+"bitness": 64,
+"api": "DX12",
+"api_why": "imports d3d9.dll, but ships nvngx_dlss.dll - the renderer is D3D12 or Vulkan, not DirectX 9. If the game is set to Vulkan, pick that in the settings before installing",
+"api_detected": "DX12",
+"source": "Manual",
+"candidates": [
+"{base}\\enrich\\Files5\\game.exe"
+],
+"error": "",
+"emu": null,
+"install_root": "{base}\\enrich\\Files5",
+"kind": "game",
+"exe_warning": ""
+},
+"log": [],
+"progress": []
+}
+}
+},
+{
+"id": "pe-files",
+"req": {
+"op": "manual",
+"path": "{base}\\enrich\\Files5\\game.exe",
+"prefs": "{base}\\settings.json"
+},
+"py": {
+"ok": {
+"r": {
+"name": "Files5",
+"folder": "{base}\\enrich\\Files5",
+"exe": "{base}\\enrich\\Files5\\game.exe",
+"bitness": 64,
+"api": "?",
+"api_why": "",
+"api_detected": "",
+"source": "Manual",
+"candidates": [
+"{base}\\enrich\\Files5\\game.exe"
+],
+"error": "unreadable: 'int' object is not iterable",
+"emu": null,
+"install_root": "{base}\\enrich\\Files5",
+"kind": "game",
+"exe_warning": ""
+},
+"log": [
+[
+"warn",
+"could not read Files5 ({base}\\enrich\\Files5): 'int' object is not iterable"
+]
+],
+"progress": []
+}
+},
+"rs": {
+"ok": {
+"r": {
+"name": "Files5",
+"folder": "{base}\\enrich\\Files5",
+"exe": "{base}\\enrich\\Files5\\game.exe",
+"bitness": 64,
+"api": "DX12",
+"api_why": "imports d3d9.dll, but ships nvngx_dlss.dll - the renderer is D3D12 or Vulkan, not DirectX 9. If the game is set to Vulkan, pick that in the settings before installing",
+"api_detected": "DX12",
+"source": "Manual",
+"candidates": [
+"{base}\\enrich\\Files5\\game.exe"
+],
+"error": "",
+"emu": null,
+"install_root": "{base}\\enrich\\Files5",
+"kind": "game",
+"exe_warning": ""
+},
+"log": [],
+"progress": []
+}
+}
+}
+]

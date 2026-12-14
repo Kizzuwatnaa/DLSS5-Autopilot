@@ -74,8 +74,7 @@ for _alt in SM86_ALTERNATIVES:
 del _alt
 
 STORE = "own-fg"
-UNTRIED = ("experimental - not run on this project's own card (an RTX 40); "
-           "please share the result")
+UNTRIED = "experimental - please share the result"
 _READ_MAX = 96 * 1024 * 1024
 
 

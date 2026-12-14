@@ -1,0 +1,39 @@
+{
+ "why": "CheekyFoveatedDLSS's OpenXR layer is named, with its author's page",
+ "fixture": "fixtures/vr_cheeky.json",
+ "page": "vr",
+ "steps": [
+  {
+   "wait": 1500
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "exists": "CheekyFoveatedDLSS by ClarkCheekyKent",
+    "kind": "Link"
+   },
+   "why": "listed when registered"
+  },
+  {
+   "click": "CheekyFoveatedDLSS by ClarkCheekyKent",
+   "kind": "Link"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "opened_has": "github.com/ClarkCheekyKent/CheekyFoveatedDLSS"
+   },
+   "why": "the link opens its page"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

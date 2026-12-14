@@ -1,0 +1,31 @@
+{
+ "why": "no CheekyFoveatedDLSS layer: nothing about it on the page",
+ "fixture": "fixtures/vr_none.json",
+ "page": "vr",
+ "steps": [
+  {
+   "wait": 1500
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "absent": "CheekyFoveatedDLSS by ClarkCheekyKent"
+   },
+   "why": "nothing when it is not there"
+  },
+  {
+   "expect": {
+    "called": "openxr.cheeky_layers"
+   },
+   "why": "it was looked for"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

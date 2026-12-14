@@ -1,0 +1,52 @@
+{
+ "why": "Esc and Backspace go back",
+ "fixture": "fixtures/video_player.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "page": "video"
+   },
+   "why": "on the page"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "esc goes back"
+  },
+  {
+   "page": "video"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "backspace goes back"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

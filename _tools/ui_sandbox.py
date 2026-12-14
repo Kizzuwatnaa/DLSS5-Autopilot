@@ -19,6 +19,10 @@ proves the handler, not the behaviour (see the memory note on real events).
 from __future__ import annotations
 
 import os
+# test and capture windows open off the screens and never take focus
+# (_tools/offscreen.py, ui/src/app.rs); DLSS5_OFFSCREEN=0 shows them
+os.environ.setdefault("DLSS5_OFFSCREEN", "1")
+os.environ.setdefault("DLSS5_LANG", "en")  # DLSS5_LANG=ru/zh-CN for a capture in that language
 import sys
 import tempfile
 import time
@@ -126,6 +130,8 @@ class Sandbox:
         from core.lookout import Lookout
         # the jobs that only fetch: no thread, no request
         self._start(patch.object(_app.App, "check_update", lambda self: None))
+        # the start-up driver-change check writes settings.json from a worker
+        self._start(patch.object(_app.App, "_driver_note_tick", lambda self: None))
         self._start(patch.object(LibraryControl, "load_board", lambda self: None))
         self._start(patch.object(LibraryControl, "load_shared", lambda self: None))
         self._start(patch.object(GameControl, "load_catalog", lambda self: None))
@@ -135,6 +141,11 @@ class Sandbox:
         # starts it when it means to, or it lands in the middle of another state
         from core.ui.ctl_dlss import DlssControl
         self._start(patch.object(DlssControl, "dlss_background", lambda self: None))
+        # DLSS5_OFFSCREEN=1: every window off the screens, never activating
+        import offscreen
+        if offscreen.ACTIVE:
+            for p in offscreen.patches():
+                self._start(p)
 
     def _start(self, p):
         p.start()
@@ -178,6 +189,8 @@ class Sandbox:
         T.set_scale(96 * scale)
         T._measure.clear()
         root = tk.Tk()
+        import offscreen
+        offscreen.place(root)
         root.tk.call("tk", "scaling", 96 * scale / 72.0)
         root.report_callback_exception = lambda *a: self.errors.append(
             "".join(__import__("traceback").format_exception(*a)))
@@ -283,6 +296,15 @@ class Sandbox:
     def key(self, widget, keysym: str, settle: float = 0.25) -> None:
         widget.focus_force()
         widget.update()
+        if widget.focus_get() is None:
+            # off the screens the window is never activated, so once a dialog
+            # has come and gone Tk thinks the application has no focus and
+            # drops the key: WM_SETFOCUS to our own widget tells Tk what an
+            # activation would (no SetFocus, nothing activated)
+            import ctypes
+            ctypes.windll.user32.SendMessageW(widget.winfo_id(), 0x0007, 0, 0)
+            widget.focus_set()
+            widget.update()
         widget.event_generate(f"<{keysym}>", when="now")
         self.pump(widget.winfo_toplevel(), settle)
 

@@ -17,7 +17,8 @@ MUTED = "#8c929b"
 DIM = "#5a6069"
 AMBER = "#e6ac50"       # the tool's own accent; a game page uses the game's
 OK = "#86d493"
-WARN = "#ec6f5f"
+WARN = "#ec6f5f"       # failures only
+UNTRIED = "#a8916a"    # a route nobody has proven yet: not a failure, so not red
 LOG_BG = "#08090b"
 
 MONO_FAMILIES = ("Cascadia Mono", "Consolas", "Courier New")
@@ -33,7 +34,7 @@ GLYPH = {
     "close": "\ue8bb", "add": "\ue710", "warn": "\ue7ba", "info": "\ue946",
     "bug": "\uebe8", "copy": "\ue8c8", "download": "\ue896", "link": "\ue71b",
     "hide": "\ued1a", "more": "\ue712", "refresh": "\ue72c", "save": "\ue74e",
-    "camera": "\ue722", "headset": "\ue95b", "screen": "\ue7f4", "file": "\ue8a5", "update": "\ue777", "chip": "\ue950",
+    "camera": "\ue722", "headset": "\ue95b", "screen": "\ue7f4", "file": "\ue8a5", "update": "\ue777", "chip": "\ue950", "deck": "\ue8cc",
 }
 
 SCALE = 1.0             # pixels per 96-DPI pixel, set once at start
@@ -92,6 +93,11 @@ def fit(text: str, font: tuple, room: int) -> str:
 
 API_NAMES = {"DX8": "DirectX 8", "DX9": "DirectX 9", "DX10": "DirectX 10", "DX11": "DirectX 11",
              "DX12": "DirectX 12", "OPENGL": "OpenGL", "VULKAN": "Vulkan"}
+
+
+def level_colour(level: str) -> str:
+    """The level of a route, as a calm status colour (red is for failures only)."""
+    return {"stable": OK, "beta": AMBER}.get(level, UNTRIED)
 
 
 def api_name(api: str | None) -> str:

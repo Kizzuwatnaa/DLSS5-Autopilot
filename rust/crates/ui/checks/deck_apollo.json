@@ -1,0 +1,82 @@
+{
+ "why": "a running Apollo: our entry listed, add (admin steps) and remove",
+ "fixture": "fixtures/deck_apollo.json",
+ "page": "deck",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "Apollo 0.4.6 running",
+    "kind": "Mark"
+   },
+   "why": "the server and its state"
+  },
+  {
+   "expect": {
+    "exists": "listed: Deck Game",
+    "kind": "Mark"
+   },
+   "why": "the game our entry names is listed"
+  },
+  {
+   "expect": {
+    "exists": "remove",
+    "kind": "Link"
+   },
+   "why": "its remove link"
+  },
+  {
+   "answer": null
+  },
+  {
+   "click": "add to Apollo",
+   "kind": "Button"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "called": "stream.add_game"
+   },
+   "why": "add asks the core"
+  },
+  {
+   "expect": {
+    "dialog": true
+   },
+   "why": "an admin answer shows the steps in a dialog"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "click": "remove",
+   "kind": "Link"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "called": "stream.remove_game"
+   },
+   "why": "remove asks the core"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "env": {
+  "DLSS5_DECK": "0"
+ }
+}

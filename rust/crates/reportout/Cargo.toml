@@ -1,0 +1,18 @@
+[package]
+name = "dlss5-reportout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-amdnr.workspace = true
+dlss5-diagnose.workspace = true
+dlss5-probe.workspace = true
+dlss5-watch.workspace = true
+dlss5-wincrash.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-reportout"
+path = "src/bin/probe-reportout.rs"

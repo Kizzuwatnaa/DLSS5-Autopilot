@@ -1,0 +1,6 @@
+# json.loads nests 2998 levels deep on CPython 3.13 (py::json::MAX_DEPTH),
+# and a value that deep is dropped, compared and serialised recursively by
+# whoever got it: a 1 MB main-thread stack overflows (probe-sources died on
+# a 2998-deep api cache). 16 MB for every binary.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/STACK:16777216"]

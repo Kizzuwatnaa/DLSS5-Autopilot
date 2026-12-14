@@ -1,0 +1,29 @@
+[package]
+name = "dlss5-ctl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# core/ui/ctl_library.py, ctl_dlss.py, ctl_video.py, ctl_watch.py: the
+# window's decisions without the window. No GUI dependency - the egui layer
+# implements the View traits, the ported crates the Core traits.
+
+[lib]
+name = "dlss5_ctl"
+
+[dependencies]
+dlss5-i18n.workspace = true
+dlss5-core.workspace = true
+dlss5-games.workspace = true
+dlss5-installer.workspace = true
+dlss5-verdicts.workspace = true
+dlss5-dlss.workspace = true
+dlss5-dlssupdate.workspace = true
+dlss5-diagnose-model.workspace = true
+dlss5-video.workspace = true
+dlss5-mirror.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-ctl"
+path = "src/bin/probe-ctl.rs"

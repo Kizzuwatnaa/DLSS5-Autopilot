@@ -1,0 +1,23 @@
+[package]
+name = "dlss5-clip"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-reshade-ini.workspace = true
+dlss5-prefs.workspace = true
+dlss5-video.workspace = true
+dlss5-child.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+regex.workspace = true
+
+# the recording (machine.rs): the game's window, its process image, SendInput
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Threading"] }
+
+[[bin]]
+name = "probe-clip"
+path = "src/bin/probe-clip.rs"

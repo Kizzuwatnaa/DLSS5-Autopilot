@@ -1,0 +1,472 @@
+diff --git a/NOTICE b/NOTICE
+index 85e5fe8..9b41163 100644
+--- a/NOTICE
++++ b/NOTICE
+@@ -49,6 +49,18 @@ License Scope & Upstream / Third-Party Attributions
+    (https://github.com/MatheusFerreiraS), ported and adapted to this project
+    by Haoz.
+ 
++6. decknr ViT GEMM Kernels (noncommercial modification of this branch)
++   linux/shaders/rdna2/gemmdk.comp, its pipelines.json entries and the
++   NR_DECKNR_VIT path in windows/src/core/nr_graph.cpp, the NR_DECKNR_LOWRES
++   resolution floor (nr_native_plan.cpp, nr_renodx.cpp, nr_pe_config.cpp)
++   and the NR_DECKNR_INTERLEAVE mode (windows/shaders/decknr/, its line in
++   windows/build/build_renodx.sh and its path in nr_renodx.cpp: the network
++   on every Nth frame, its last edit reused between) are a modification by
++   the DLSS5-Autopilot project (decknr research), made and shared under the
++   PolyForm Noncommercial License 1.0.0 of this repository. Everything else,
++   including the RDNA2 port these kernels plug into, is the work credited
++   above (TheAutomatic; Matheus Ferreira de Souza; Haoz; mochizuki0323).
++
+ ================================================================================
+ Upstream MIT License Notice (mochizuki0323/DLSSNR-AMD)
+ ================================================================================
+diff --git a/linux/shaders/rdna2/gemmdk.comp b/linux/shaders/rdna2/gemmdk.comp
+new file mode 100644
+index 0000000..ae9576d
+--- /dev/null
++++ b/linux/shaders/rdna2/gemmdk.comp
+@@ -0,0 +1,132 @@
++#version 460
++// The ViT GEMMs of the RDNA2 network (TheAutomatic/DLSSNR-AMD, branch
++// dlssnr_rdna2_port_evaluation) with a register-tiled int8 dot4 product loop (DLSS5-Autopilot's decknr study).
++// Drop-in for gemm1x1.comp's tiled e4m3 GEMMs (gemmvact = expand, gemmproj = contract / projection):
++//   - the same bindings and block names (the host binds {act, act, act, wgt, wgt, act, wgt, act} and gives the FP16
++//     twins to the E4M3-named blocks), the same PushGemm prefix;
++//   - the same int8 weights: the host's int8 twin (nr_graph.cpp `quantise`: tile-blocked [n/16][k/16][16 n][16 k],
++//     then one fp32 scale a row, at twice the matrix's e4m3 offset);
++//   - the same activation quantiser as upstream's NV_I8 GEMM (i8.glsl: one power-of-two scale a token, NV_I8_RNE);
++//   - the same epilogue (MpCubicSilu, or + g * residual) and the same e4m3 rounding of the stored value.
++// What differs is the product loop: a (16 PTM) x (16 PTN) tile, PTM tokens x PTN channels a thread, both operands
++// through LDS as int8, v_dot4_i32_i8. Defines: PTM, PTN, KS (uints of int8 a stage), DK_ACT (expand epilogue).
++#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
++#extension GL_EXT_shader_explicit_arithmetic_types_int16 : require
++#extension GL_EXT_integer_dot_product : require
++#extension GL_GOOGLE_include_directive : require
++#ifndef PTM
++#define PTM 2
++#endif
++#ifndef PTN
++#define PTN 4
++#endif
++#ifndef KS
++#define KS 32
++#endif
++#ifndef NV_I8_RNE
++#define NV_I8_RNE 1
++#endif
++#define TM (16 * PTM)
++#define TN (16 * PTN)
++#define CV (KS / 4)                       // uvec4 (16 k values) a row a stage
++layout(local_size_x = 256) in;
++
++layout(set = 0, binding = 1, std430) buffer ActE4M3 { float16_t act_e4m3[]; };
++layout(set = 0, binding = 3, std430) readonly buffer WgtE4M3 { uvec4 w4[]; };
++layout(set = 0, binding = 3, std430) readonly buffer WgtE4M3F { float wf[]; };
++layout(set = 0, binding = 4, std430) readonly buffer WgtF16 { float16_t wgt_f16[]; };
++layout(set = 0, binding = 7, std430) readonly buffer ActE4M3x4 { uvec4 x4[]; };
++
++layout(push_constant) uniform Push {
++    uint gd_off, x_off, r_off, o_off, d_off, w_off, g_off, M, N, K, p_off, W;
++    uint otx, raster, crow, rows, ds_raster, writer_rows, clear_x, clear_y, act_lo, act_hi, remap;
++} pc;
++
++#include "e4m3_emul.glsl"
++#include "i8.glsl"
++
++float nr_cubic_silu(float x) {   // MpCubicSiluActivation, as upstream's nr_mp_cubic_silu
++    float t = clamp(x, -4.0, 4.0);
++    return x * (-0.055908203125 * abs(t) * t + 0.447265625 * t + 0.89453125);
++}
++
++shared uint As[KS][TM + 1];
++shared uint Bs[KS][TN + 1];
++shared uint s_amax[TM];
++
++// 8 f16 of a uvec4 as floats
++void unpack8(uvec4 u, out float f[8]) {
++    for (int e = 0; e < 4; ++e) { vec2 v = vec2(unpackFloat2x16(u[e])); f[2 * e] = v.x; f[2 * e + 1] = v.y; }
++}
++
++void main() {
++    const uint lid = gl_LocalInvocationID.x, tx = lid % 16u, ty = lid / 16u;
++    const uint row0 = gl_WorkGroupID.x * TM, col0 = gl_WorkGroupID.y * TN;
++    const uint KT = pc.K / 16u;           // 16-wide k fragments
++    // x: token t, fragment kf, half h (8 f16) of the tile-blocked [t/16][kf][16 t][16 k] FP16 tensor
++#define XQ(t, kf, h) x4[pc.x_off / 8u + ((t) >> 4u) * KT * 32u + ((t) & 15u) * 2u + (kf) * 32u + (h)]
++
++    // ---- a scale a token: the largest |value| over K (non-negative floats order as uints)
++    if (lid < TM) s_amax[lid] = 0u;
++    barrier();
++    for (uint i = lid; i < TM * KT; i += 256u) {
++        const uint t = i % TM, kf = i / TM, tg = row0 + t;   // consecutive lanes: consecutive tokens (32 B apart)
++        if (tg >= pc.M) continue;
++        float m = 0.0, f[8];
++        for (uint h = 0u; h < 2u; ++h) { unpack8(XQ(tg, kf, h), f); for (int e = 0; e < 8; ++e) m = max(m, abs(f[e])); }
++        atomicMax(s_amax[t], floatBitsToUint(m));
++    }
++    barrier();
++
++    int acc[PTM][PTN];
++    for (int i = 0; i < PTM; i++) for (int j = 0; j < PTN; j++) acc[i][j] = 0;
++    for (uint kf0 = 0u; kf0 < KT; kf0 += CV) {
++        for (uint idx = lid; idx < TM * CV; idx += 256u) {
++            const uint r = idx % TM, c = idx / TM, tg = row0 + r;
++            uvec4 q = uvec4(0u);
++            if (tg < pc.M) {
++                const int s = i8_exp(uintBitsToFloat(s_amax[r]));
++                const uint fb = i8_floor(s);
++                const float inv = i8_pow2(-s);
++                float f[8];
++                for (uint h = 0u; h < 2u; ++h) {
++                    unpack8(XQ(tg, kf0 + c, h), f);
++                    q[2u * h] = i8_pack(i8_q(f[0], fb, inv), i8_q(f[1], fb, inv), i8_q(f[2], fb, inv), i8_q(f[3], fb, inv));
++                    q[2u * h + 1u] = i8_pack(i8_q(f[4], fb, inv), i8_q(f[5], fb, inv), i8_q(f[6], fb, inv), i8_q(f[7], fb, inv));
++                }
++            }
++            As[c * 4u][r] = q.x; As[c * 4u + 1u][r] = q.y; As[c * 4u + 2u][r] = q.z; As[c * 4u + 3u][r] = q.w;
++        }
++        for (uint idx = lid; idx < TN * CV; idx += 256u) {
++            const uint r = idx % TN, c = idx / TN, n = col0 + r;   // 16 rows of a fragment are 256 contiguous bytes
++            const uvec4 v = w4[I8_WROW(pc.w_off, KT, n, kf0 + c)];
++            Bs[c * 4u][r] = v.x; Bs[c * 4u + 1u][r] = v.y; Bs[c * 4u + 2u][r] = v.z; Bs[c * 4u + 3u][r] = v.w;
++        }
++        barrier();
++        for (uint kk = 0u; kk < KS; kk++) {
++            uint a[PTM], b[PTN];
++            for (int i = 0; i < PTM; i++) a[i] = As[kk][ty * PTM + i];
++            for (int j = 0; j < PTN; j++) b[j] = Bs[kk][tx * PTN + j];
++            for (int i = 0; i < PTM; i++) for (int j = 0; j < PTN; j++) acc[i][j] = dotPacked4x8AccSatEXT(int(a[i]), int(b[j]), acc[i][j]);
++        }
++        barrier();
++    }
++
++    // ---- epilogue of gemm1x1's NV_I8 body, element (token t, channel n) of the tiled output
++    for (int i = 0; i < PTM; i++) {
++        const uint lt = ty * PTM + i, t = row0 + lt;
++        if (t >= pc.M) continue;
++        const float xs = i8_pow2(i8_exp(uintBitsToFloat(s_amax[lt])));
++        for (int j = 0; j < PTN; j++) {
++            const uint n = col0 + tx * PTN + j;
++            const uint e = ((t >> 4u) * (pc.N / 16u) + n / 16u) * 256u + (t & 15u) * 16u + (n & 15u);
++            const float raw = float(acc[i][j]) * (xs * I8_WSCALE(wf, pc.w_off, pc.N, pc.K, n));
++#ifdef DK_ACT
++            const float16_t v = float16_t(nr_cubic_silu(raw));
++#else
++            const float16_t v = float16_t(raw + float(wgt_f16[pc.g_off + n]) * float(act_e4m3[pc.r_off + e]));
++#endif
++            act_e4m3[pc.o_off + e] = nr_quant_e4m3(v);
++        }
++    }
++}
+diff --git a/linux/shaders/rdna2/pipelines.json b/linux/shaders/rdna2/pipelines.json
+index 7014fc7..d724cdf 100644
+--- a/linux/shaders/rdna2/pipelines.json
++++ b/linux/shaders/rdna2/pipelines.json
+@@ -77,6 +77,18 @@
+    "defines": ["NR_COHERENT_ACT=0", "NR_ACC_F16=0", "NR_EPI_FRAGMENT=1", "NR_KOFF_SPLIT=1", "NR_WM=1", "NR_WN=4", "NR_MFRAG=2", "NR_NFRAG=6", "NR_KFRAG=2", "NR_PACKED_WEIGHT_N2=1", "NR_NO_RESIDUAL", "NR_QKV_FUSED_NORM=1", "NR_QKV_SOURCE_ORDER=0", "NR_WAVE_UNIFORM=0", "NR_QKV_NO_BCAST=1", "NR_GEMM_REMAP_PC=1", "NR_TCHAIN=1", "NR_EPI_LANEBYTE=1", "NR_NATIVE=1", "NR_NG_TW=8", "NR_NG_CL=3", "NR_NG_WAVES=16"]},
+   "gemmvqkvs": {"source": "gemm1x1.comp",
+    "defines": ["NR_COHERENT_ACT=0", "NR_ACC_F16=0", "NR_EPI_FRAGMENT=1", "NR_KOFF_SPLIT=1", "NR_WM=1", "NR_WN=4", "NR_MFRAG=2", "NR_NFRAG=2", "NR_KFRAG=16", "NR_PACKED_WEIGHT_N2=1", "NR_NO_RESIDUAL", "NR_WAVE_UNIFORM=0", "NR_EPI_LANEBYTE=1", "NR_NATIVE=1", "NR_NG_TW=4", "NR_NG_CL=2", "NR_NG_WAVES=16"]},
++  "gemmdkact1": {"source": "gemmdk.comp",
++   "defines": ["PTM=1", "PTN=4", "KS=32", "NV_I8_RNE=1", "DK_ACT"]},
++  "gemmdkact2": {"source": "gemmdk.comp",
++   "defines": ["PTM=2", "PTN=4", "KS=32", "NV_I8_RNE=1", "DK_ACT"]},
++  "gemmdkact4": {"source": "gemmdk.comp",
++   "defines": ["PTM=4", "PTN=4", "KS=32", "NV_I8_RNE=1", "DK_ACT"]},
++  "gemmdkres1": {"source": "gemmdk.comp",
++   "defines": ["PTM=1", "PTN=4", "KS=32", "NV_I8_RNE=1"]},
++  "gemmdkres2": {"source": "gemmdk.comp",
++   "defines": ["PTM=2", "PTN=4", "KS=32", "NV_I8_RNE=1"]},
++  "gemmdkres4": {"source": "gemmdk.comp",
++   "defines": ["PTM=4", "PTN=4", "KS=32", "NV_I8_RNE=1"]},
+   "noisefield": {"source": "noise_field.comp",
+    "defines": []},
+   "repack": {"source": "repack_tokens.comp",
+diff --git a/windows/build/build_renodx.sh b/windows/build/build_renodx.sh
+index 140d8b5..ecf1503 100755
+--- a/windows/build/build_renodx.sh
++++ b/windows/build/build_renodx.sh
+@@ -64,5 +64,8 @@ for k in st_fb_in st_prep st_box st_apply il il0 il_mv il_pp; do
+     nr_par_run run_glsl "$out/renodx_$k.spv" "$tmp/st_$k.log" \
+         -V --target-env vulkan1.3 -Iwindows/shaders/renodx-fast "windows/shaders/renodx-fast/$k.comp"
+ done
++# decknr (DLSS5-Autopilot): NR_DECKNR_INTERLEAVE's keep / reuse (nr_renodx.cpp), kept apart from the D3D12 outer capture's inputs
++nr_par_run run_glsl "$out/renodx_decknr_reuse.spv" "$tmp/decknr_reuse.log" \
++    -V --target-env vulkan1.3 windows/shaders/decknr/decknr_reuse.comp
+ nr_par_wait
+ echo "$out: $(ls "$out"/renodx_*.spv | wc -l) RenoDX shaders"
+diff --git a/windows/shaders/decknr/decknr_reuse.comp b/windows/shaders/decknr/decknr_reuse.comp
+new file mode 100644
+index 0000000..12e8e6c
+--- /dev/null
++++ b/windows/shaders/decknr/decknr_reuse.comp
+@@ -0,0 +1,51 @@
++#version 460
++// decknr (DLSS5-Autopilot's Steam Deck study), NR_DECKNR_INTERLEAVE=N: the network on every Nth frame only, its edit
++// reused on the frames between (nr_renodx.cpp, Stage::record). The edit is kept the way Interleaved keeps its increments:
++// the answer minus the network's input, in the proxy's space.
++//   mode 0 (after a network run): Res := Answer - In
++//   mode 1 (a frame without the network): Res := last frame's Res, moved along this frame's vectors (flags & 1; else
++//          where it was); Answer := In + Res; (flags & 2) Hist := Answer - the next network run's history, one frame
++//          old (alpha 1, as Interleaved's)
++#extension GL_EXT_samplerless_texture_functions : require
++layout(local_size_x = 16, local_size_y = 16) in;
++layout(set = 0, binding = 0, rgba16f) uniform readonly image2D In;
++layout(set = 0, binding = 1, rgba16f) uniform image2D Answer;
++layout(set = 0, binding = 2) uniform texture2D ResPrev;
++layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D Res;
++layout(set = 0, binding = 4) uniform texture2D Motion;
++layout(set = 0, binding = 5, rgba16f) uniform writeonly image2D Hist;
++// size: the network's extent; mbase / mgrid: the vectors' region in Motion; mscale: a vector to the network's pixels
++layout(push_constant) uniform Push { uvec2 size, mbase, mgrid; vec2 mscale; uint mode, flags; } pc;
++
++vec4 res_at(vec2 q) {   // last frame's Res, bilinear at q (pixel centres at +0.5), edges clamped
++    const vec2 f = q - 0.5;
++    const ivec2 i = ivec2(floor(f)), hi = ivec2(pc.size) - 1;
++    const vec2 t = f - vec2(i);
++    const vec4 a = texelFetch(ResPrev, clamp(i, ivec2(0), hi), 0);
++    const vec4 b = texelFetch(ResPrev, clamp(i + ivec2(1, 0), ivec2(0), hi), 0);
++    const vec4 c = texelFetch(ResPrev, clamp(i + ivec2(0, 1), ivec2(0), hi), 0);
++    const vec4 d = texelFetch(ResPrev, clamp(i + ivec2(1, 1), ivec2(0), hi), 0);
++    return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
++}
++
++void main() {
++    const uvec2 px = gl_GlobalInvocationID.xy;
++    if (any(greaterThanEqual(px, pc.size))) return;
++    const ivec2 ip = ivec2(px);
++    const vec4 x = imageLoad(In, ip);
++    if (pc.mode == 0u) {
++        imageStore(Res, ip, imageLoad(Answer, ip) - x);
++        return;
++    }
++    vec4 r;
++    if ((pc.flags & 1u) != 0u) {
++        const uvec2 t = pc.mbase + min(uvec2((vec2(px) + 0.5) * vec2(pc.mgrid) / vec2(pc.size)), pc.mgrid - 1u);
++        r = res_at(vec2(px) + 0.5 + texelFetch(Motion, ivec2(t), 0).xy * pc.mscale);
++    } else {
++        r = texelFetch(ResPrev, ip, 0);
++    }
++    imageStore(Res, ip, r);
++    const vec4 a = x + r;
++    imageStore(Answer, ip, a);
++    if ((pc.flags & 2u) != 0u) imageStore(Hist, ip, vec4(clamp(a.rgb, 0.0, 1.0), 1.0));
++}
+diff --git a/windows/src/core/nr_graph.cpp b/windows/src/core/nr_graph.cpp
+index 4926dfe..49e3efc 100644
+--- a/windows/src/core/nr_graph.cpp
++++ b/windows/src/core/nr_graph.cpp
+@@ -4213,6 +4213,34 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
+     // reorders or k-swaps `wblob`, quantize per-row to int8 + trailing fp32 row scale, and keep the twin byte
+     // ranges to overlay during `wgt_e` upload.
+     std::vector<std::pair<size_t, std::vector<uint8_t>>> i8_twin;
++    // decknr ViT GEMMs (opt-in, int8 network only): NR_DECKNR_VIT=1 runs the ViT expand, contract and projection
++    // GEMMs on gemmdk.comp (a register-tiled v_dot4 loop, PTM x 4 outputs a thread) over the same int8 weight twin,
++    // activation quantiser and epilogue as the NV_I8 GEMM; NR_DECKNR_VIT=2 keeps upstream's expand. On a 2-CU
++    // RDNA2 iGPU at 320x200 (32 ViT tokens) the contract went from 917 to 476 us and the frame from 64.1 to 59.9 ms
++    // (=1), at 1080p the picture is 46.60 dB from NVIDIA's (upstream int8: 46.68). Kernels: g_gemmdk{act,res}<PTM>.
++    const uint32_t kI8Dk = 1u << 20;
++    const char* dk_env = std::getenv("NR_DECKNR_VIT");
++    const int dk_mode = dk_env ? std::atoi(dk_env) : 0;
++    if (i8_roles && (dk_mode == 1 || dk_mode == 2) && std::filesystem::exists(spv_dir + "/g_gemmdkres1.spv")) {
++        int nd = 0;
++        for (auto& pd : disp) {
++            const std::string& ty = pd.s->type;
++            const bool ex = dk_mode == 1 && ty == "CCVit1DFfnExpand" && pd.kern == "gemmvact";
++            const bool rs = (ty == "CCVit1DFfnContract" || ty == "CCVit1DProjection") && pd.kern == "gemmproj";
++            if (!ex && !rs) continue;
++            PushGemm p{};
++            std::memcpy(&p, pd.push.data(), sizeof p);
++            if (p.N % 64u || p.K % 128u) continue;   // the tile: 64 channels, 128 k values a stage
++            const uint32_t ptm = p.M <= 16 ? 1u : p.M <= 32 ? 2u : 4u;   // the least token padding (measured)
++            pd.kern = std::string(ex ? "gemmdkact" : "gemmdkres") + std::to_string(ptm);
++            pd.gx = (p.M + 16u * ptm - 1u) / (16u * ptm);
++            pd.gy = p.N / 64u;
++            pd.gz = 1;
++            ++nd;
++        }
++        i8_roles |= kI8Dk;
++        nr::logf("[nr] decknr ViT GEMMs (NR_DECKNR_VIT=%d): %d dispatches", dk_mode, nd);
++    }
+     if (i8_roles) {
+         enum : uint32_t {
+             kI8SwinE = 1u << 0, kI8SwinCt = 1u << 1, kI8SwinQkv = 1u << 2, kI8SwinWo = 1u << 3,
+@@ -4290,6 +4318,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
+                 std::memcpy(&p, pd.push.data(), sizeof p);
+                 if (k == "gemmproj" || k == "gemmprojc") quantise(kI8Gemm, p.w_off, p.N, p.K);
+                 else if (k == "gemmvact") quantise(kI8GemmVact, p.w_off, p.N, p.K);
++                else if (k.rfind("gemmdk", 0) == 0) quantise(kI8Dk, p.w_off, p.N, p.K);   // decknr
+             }
+         }
+         size_t n8 = 0;
+@@ -6219,6 +6248,7 @@ int NrSession::build_shared(int argc, char** argv) {
+ #ifndef NR_NO_MAIN
+ int main(int argc, char** argv) try {
+     static NrSession S;
++    if (nr::arch::manual() != nr::arch::GpuArch::unknown) S.ctx.set_arch(nr::arch::manual());   // decknr: standalone runs know the arch before build
+     const int rc = S.build(argc, argv);
+     if (rc) return rc == 2 ? 0 : 1;
+     auto& ctx = S.ctx; auto& act = S.act; auto& wgt = S.wgt;
+diff --git a/windows/src/core/nr_native_plan.cpp b/windows/src/core/nr_native_plan.cpp
+index 30c6624..b99960b 100644
+--- a/windows/src/core/nr_native_plan.cpp
++++ b/windows/src/core/nr_native_plan.cpp
+@@ -1,5 +1,6 @@
+ #include "nr_native_plan.hpp"
+ #include <algorithm>
++#include <cstdlib>
+ #include <array>
+ #include <sstream>
+ #include <stdexcept>
+@@ -82,7 +83,11 @@ NativePlan plan_for(const Record (&records)[N], const char* fingerprint, uint32_
+     }
+     NativePlan result;
+     result.reductions_x = probe.nx; result.reductions_y = probe.ny;
+-    result.width = std::max(320u, up(width, ax)); result.height = std::max(320u, up(height, ay));
++    // decknr: NR_DECKNR_LOWRES=1 drops the 320 px minimum (a Steam Deck network at 320x200 / 256x160 of 1280x800;
++    // measured on an RDNA2 iGPU at 256x192 and 320x256 working extents against NVIDIA's own output).
++    const char* lowres = std::getenv("NR_DECKNR_LOWRES");
++    const uint32_t floor_px = lowres && lowres[0] == '1' ? 1u : 320u;
++    result.width = std::max(floor_px, up(width, ax)); result.height = std::max(floor_px, up(height, ay));
+     if (!(result.height % (ay * 4)) && !(result.width % (ax * 4))) result.width += ax;
+     result.text = walk(records, result.width, result.height, true).text;
+     result.model = fingerprint;
+diff --git a/windows/src/core/nr_renodx.cpp b/windows/src/core/nr_renodx.cpp
+index b7bd5bf..27f7e79 100644
+--- a/windows/src/core/nr_renodx.cpp
++++ b/windows/src/core/nr_renodx.cpp
+@@ -563,6 +563,7 @@ struct Stage::Impl {
+              kPrepFused,   // Preprocess with RenoDX's SDR encode (mode 3) and decode (mode 4) folded in
+              kIl, kIlMv,   // Passes (fast) Interleaved: the slots' increments, the vectors for a slot's older history
+              kIl0, kIlPp,   // Interleaved preset 1 (0.0.8.4's method): its own program, its fill's pyramid
++             kDk,   // decknr: NR_DECKNR_INTERLEAVE's keep / reuse (renodx_decknr_reuse.spv)
+              kCount };
+     Program programs[kCount];
+ 
+@@ -632,6 +633,12 @@ struct Stage::Impl {
+     bool il_valid = false;
+     bool il_depth_const = false;   // (il_depth[il_dcur] holds the constant nearness of a frame without the game's depth)
+     Stage::NetworkMotion network_motion;   // what Stage::network_motion() reports inside a Network call
++    // decknr, NR_DECKNR_INTERLEAVE=N: the network's last edit (answer - input; ping-pong, moved each frame) and the last
++    // reused answer (the next network run's history); frames since the network last ran
++    Image dk_res[2], dk_hist;
++    uint32_t dk_cur = 0, dk_age = 0;
++    bool dk_valid = false, dk_hist_valid = false;
++    int dk_logged = -1;
+     void ensure_il(VkCommandBuffer cmd, uint32_t nw, uint32_t nh, uint32_t slots, uint32_t preset) {
+         if (preset == 1u) { if (!programs[kIl0].pipeline) load(programs[kIl0], "il0", 96, 0x3Bu); }
+         else if (!programs[kIl].pipeline) load(programs[kIl], "il", 96, 0x7Bu);
+@@ -1354,6 +1361,7 @@ Stage::~Stage() {
+         m.destroy(*im);
+     for (Image* im : {&m.st_fineh, &m.st_fbadd, &m.st_d0, &m.st_d1, &m.st_t0, &m.st_t1, &m.st_g0, &m.st_g1, &m.st_f0[0], &m.st_f0[1], &m.st_f1[0], &m.st_f1[1]}) m.destroy(*im);
+     m.destroy(m.il_hist); m.destroy(m.il_base2); m.destroy(m.il_trust); m.destroy(m.il_tdbg);
++    for (Image* im : {&m.dk_res[0], &m.dk_res[1], &m.dk_hist}) m.destroy(*im);   // decknr
+     for (auto& i : m.il_lf) m.destroy(i);
+     for (auto& i : m.il_pyr) m.destroy(i);
+     for (auto& i : m.il_dpyr) m.destroy(i);
+@@ -1442,7 +1450,8 @@ void working_resolution(const Settings& s, uint32_t rw, uint32_t rh, uint32_t gw
+         *nw = std::min(gw, rw);
+         *nh = std::min(gh, rh);
+     } else {
+-        const float scale = std::clamp(s.resolution_scale, 0.33f, 1.f);
++        const char* lowres = std::getenv("NR_DECKNR_LOWRES");   // decknr: down to 0.20 (see nr_native_plan.cpp)
++        const float scale = std::clamp(s.resolution_scale, lowres && lowres[0] == '1' ? 0.2f : 0.33f, 1.f);
+         *nw = std::max(1u, uint32_t(std::lround(double(rw) * scale)));
+         *nh = std::max(1u, uint32_t(std::lround(double(rh) * scale)));
+     }
+@@ -1861,7 +1870,38 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
+         for (Image* im : {&m.st_fineh, &m.st_fbadd, &m.st_d0, &m.st_d1, &m.st_t0, &m.st_t1, &m.st_g0, &m.st_g1, &m.st_f0[0], &m.st_f0[1], &m.st_f1[0], &m.st_f1[1]}) m.retire(*im);
+         m.st_valid = false;
+     }
+-    const bool motion_wanted = (ls.stabilize == 2u && have_motion && look::dispatched(ls, false)) || fast_feedback || il_on;
++    // decknr: NR_DECKNR_INTERLEAVE=N (2..8) runs the network on every Nth frame only; the frames between take its last
++    // edit (answer - input), moved along the game's motion vectors when there are any, onto their own input. One pass,
++    // no Passes (fast). Unset, 0 or 1: nothing here runs and the stage records what it recorded before.
++    static const uint32_t dk_n = [] {
++        const char* e = std::getenv("NR_DECKNR_INTERLEAVE");
++        return uint32_t(std::clamp(e ? std::atoi(e) : 1, 1, 8));
++    }();
++    bool dk_on = dk_n > 1u && passes == 1u && !il_chosen && !fast;
++    if (dk_on && !m.programs[Impl::kDk].pipeline) {
++        if (std::ifstream(nr::u8::path(m.cfg.shaders + "/renodx_decknr_reuse.spv"), std::ios::binary).good())
++            m.load(m.programs[Impl::kDk], "decknr_reuse", 40);
++        else dk_on = false;
++    }
++    const bool dk_motion = dk_on && fast_motion;
++    if (dk_on && (m.dk_res[0].w != NW || m.dk_res[0].h != NH)) {
++        for (Image* im : {&m.dk_res[0], &m.dk_res[1], &m.dk_hist}) m.retire(*im);
++        const VkImageUsageFlags rw = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
++        for (Image* im : {&m.dk_res[0], &m.dk_res[1], &m.dk_hist}) *im = m.make_image(NW, NH, VK_FORMAT_R16G16B16A16_SFLOAT, rw);
++        m.init_fresh(cmd);
++        m.dk_valid = m.dk_hist_valid = false;
++    } else if (!dk_on && m.dk_res[0].handle) {
++        for (Image* im : {&m.dk_res[0], &m.dk_res[1], &m.dk_hist}) m.retire(*im);
++        m.dk_valid = m.dk_hist_valid = false;
++    }
++    if (dk_n > 1u && m.dk_logged != (dk_on ? 1 + int(dk_motion) : 0)) {
++        m.dk_logged = dk_on ? 1 + int(dk_motion) : 0;
++        nr::logf("[nr] decknr interleave (NR_DECKNR_INTERLEAVE=%u): %s", dk_n,
++                 !dk_on ? "off (needs one pass, no Passes (fast), renodx_decknr_reuse.spv)"
++                        : dk_motion ? "on, the edit moved along the motion vectors" : "on, no motion vectors: the edit stays in place");
++    }
++    const bool motion_wanted = (ls.stabilize == 2u && have_motion && look::dispatched(ls, false)) || fast_feedback || il_on ||
++                               dk_motion;
+     if (motion_wanted && fr.motion.before == VK_IMAGE_LAYOUT_GENERAL && fr.motion.after == VK_IMAGE_LAYOUT_GENERAL &&
+         (fr.motion.usage & VK_IMAGE_USAGE_SAMPLED_BIT)) {
+         if (!borrow) borrow = &m.borrow_slot();
+@@ -2260,6 +2300,39 @@ uint32_t Stage::record(VkCommandBuffer cmd, const StageFrame& fr, const Network&
+                 m.il_last[slot] = m.il_frame++;
+             }
+             m.il_ring_cur = (m.il_ring_cur + 1u) % 3u;
++        } else if (dk_on) {   // decknr: NR_DECKNR_INTERLEAVE
++            struct { uint32_t size[2], mbase[2], mgrid[2]; float mscale[2]; uint32_t mode, flags; }
++                dp{{NW, NH}, {mv_base[0], mv_base[1]}, {fr.motion.width, fr.motion.height}, {mv_scale[0], mv_scale[1]}, 0u, 0u};
++            // a history only where the answer is the network's own output (Intensity 1, no Style grade), as Interleaved's
++            const bool plain = s.intensity == 1.0f && !(fr.style_grade && s.style != 0u);
++            const auto dk = [&](uint32_t mode, uint32_t flags, const Image& from, const Image& to) {
++                dp.mode = mode; dp.flags = flags;
++                m.dispatch(cmd, Impl::kDk, set_of(Impl::kDk, {{0, fast_input}, {1, m.neural.view}, {2, from.view}, {3, to.view},
++                                                              {4, mv_view ? mv_view : m.ph16.view},
++                                                              {5, flags & 2u ? m.dk_hist.view : m.ph16.view}}),
++                           &dp, sizeof dp, nx, ny);
++            };
++            if (!reset && m.dk_valid && m.dk_age + 1u < dk_n) {
++                // no network: last frame's edit moved along this frame's vectors, onto this frame's input
++                dk(1u, (mv_view ? 1u : 0u) | (plain ? 2u : 0u), m.dk_res[m.dk_cur], m.dk_res[m.dk_cur ^ 1u]);
++                m.dk_cur ^= 1u;
++                ++m.dk_age;
++                m.dk_hist_valid = plain;
++            } else {
++                if (!reset && m.dk_hist_valid && plain) {
++                    ColourFrame hist;
++                    hist.image = m.dk_hist.handle; hist.format = VK_FORMAT_R16G16B16A16_SFLOAT; hist.width = NW; hist.height = NH;
++                    hist.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
++                    m.network_motion = Stage::NetworkMotion{false, {}, hist, false};
++                }
++                network(k, p, n, reset);
++                m.network_motion = {};
++                after_network();
++                dk(0u, 0u, m.dk_res[m.dk_cur ^ 1u], m.dk_res[m.dk_cur]);
++                m.dk_age = 0;
++                m.dk_valid = true;
++                m.dk_hist_valid = false;
++            }
+         } else {
+             network(k, p, n, reset);
+         }
+diff --git a/windows/src/pe/nr_pe_config.cpp b/windows/src/pe/nr_pe_config.cpp
+index 1822adf..38fff13 100644
+--- a/windows/src/pe/nr_pe_config.cpp
++++ b/windows/src/pe/nr_pe_config.cpp
+@@ -674,7 +674,10 @@ bool parse_renodx_key(RenoDXConfig& r, const std::string& key, const std::string
+     else if (key == "nrtransfermode") v.transfer_mode = renodx_enum(value, d.transfer_mode, 0, 1);
+     else if (key == "nrstylehighlightguard") v.style_highlight_guard = renodx_float(value, d.style_highlight_guard, 0.0f, 2.0f);
+     else if (key == "nrdetailstability") v.detail_stability = renodx_enum(value, d.detail_stability, 0, 2);
+-    else if (key == "nrresolutionscale") v.resolution_scale = renodx_float(value, d.resolution_scale, 0.33f, 1.0f);
++    else if (key == "nrresolutionscale") {   // decknr: NR_DECKNR_LOWRES=1 accepts down to 0.20 (see nr_native_plan.cpp)
++        const char* lowres = std::getenv("NR_DECKNR_LOWRES");
++        v.resolution_scale = renodx_float(value, d.resolution_scale, lowres && lowres[0] == '1' ? 0.2f : 0.33f, 1.0f);
++    }
+     else if (key == "nrfollowinputres") { if (auto b = parse_bool(value)) v.follow_input_res = *b; }
+     else if (key == "nrlookupsample") v.look_upsample = renodx_enum(value, d.look_upsample, 0, 3);
+     else if (key == "nrlookmode") { if (auto b = parse_bool(value)) v.look_mode = *b; }

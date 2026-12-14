@@ -13,7 +13,8 @@ import time
 import traceback
 from pathlib import Path
 
-from .. import log, sources, video
+from .. import i18n, installer, log, mirror, sources, video
+from ..i18n import t
 
 
 class VideoControl:
@@ -29,6 +30,17 @@ class VideoControl:
         self.video_full = False
         self.video_scale = "native"
         self.video_style = 0
+        # DLSS 5 on any window (core/mirror.py)
+        self.mirror_busy = ""         # "", "setting up", "starting"
+        self.mirror_progress: tuple | None = None
+        self._mprog_job = None
+        self.mirror_seen: tuple | None = None    # (running game or "", ready) once read
+        self.mirror_targets: list[str] | None = None
+        self.mirror_target = ""
+        self.mirror_proc = None       # the helper's Popen while it runs
+        self.mirror_on = ""           # what it runs over
+        self.mirror_error = ""        # the last failure, as the core said it
+        self._mlook_job = None
 
     def player(self):
         return video.known()
@@ -40,12 +52,10 @@ class VideoControl:
         known = video.known()
         folder = known.install_dir if known else video.default_dir()
         if not known:
-            if not self.shell.ask("set up the player",
-                                  f"The video player ({video.PLAYER}, portable) goes into:\n\n{folder}\n\n"
-                                  f"Nothing is written anywhere else.", "use this folder", "choose another"):
+            if not self.shell.ask(t("btn.setup_player"), t("video.ask_setup", player=video.PLAYER, folder=folder),
+                                  t("btn.use_folder"), t("btn.choose_another")):
                 from tkinter import filedialog
-                d = filedialog.askdirectory(title="folder for the video player (a new, empty one is fine)",
-                                            parent=self.root)
+                d = filedialog.askdirectory(title=t("video.pick_folder"), parent=self.root)
                 if not d:
                     return
                 folder = Path(d)
@@ -94,7 +104,7 @@ class VideoControl:
         self.video_busy, self.video_progress = "", None
         text = str(text)
         self.write(text, "err")
-        self.shell.error("video", text.strip().splitlines()[-1] if text.strip() else "it stopped")
+        self.shell.error(t("title.video"), text.strip().splitlines()[-1] if text.strip() else t("video.it_stopped"))
         if "Traceback" in text:
             self.offer_crash_report()
         self.refresh("video")
@@ -111,7 +121,7 @@ class VideoControl:
     def _need_player(self):
         g = video.known()
         if g is None:
-            self.shell.info("video", "Set up the player first.")
+            self.shell.info(t("title.video"), t("video.need_player"))
         return g
 
     def video_open_player(self) -> None:
@@ -120,7 +130,7 @@ class VideoControl:
             try:
                 video.launch(g.install_dir)
             except Exception as e:
-                self.shell.error("the player", f"could not start the player:\n{e}")
+                self.shell.error(t("video.player_title"), t("video.player_failed", err=e))
 
     def video_play_url(self, url: str) -> None:
         g = self._need_player()
@@ -128,7 +138,7 @@ class VideoControl:
             return
         u = (url or "").strip() or video.clipboard_url(self.root)
         if not video.looks_like_url(u):
-            self.shell.info("play a link", "Paste a link first (https://...).")
+            self.shell.info(t("video.play_link_title"), t("video.paste_first"))
             return
         self.video_url = u
         if not g.installed:
@@ -137,25 +147,25 @@ class VideoControl:
         try:
             video.play_url(g.install_dir, u)
             self.write(f"> playing {u[:90]}", "ok")
-            self.shell.status("playing the link in the player")
+            self.shell.status(t("video.status_playing"))
         except Exception as e:
-            self.shell.error("the player", f"could not start the player:\n{e}")
+            self.shell.error(t("video.player_title"), t("video.player_failed", err=e))
 
     def video_open_file(self) -> None:
         g = self._need_player()
         if not g:
             return
         from tkinter import filedialog
-        f = filedialog.askopenfilename(title="video to play through DLSS 5", parent=self.root,
-                                       filetypes=[("video", "*.mp4 *.mkv *.mov *.webm *.avi *.m4v *.ts *.wmv"),
-                                                  ("all files", "*.*")])
+        f = filedialog.askopenfilename(title=t("video.pick_play"), parent=self.root,
+                                       filetypes=[(t("video.ft_video"), "*.mp4 *.mkv *.mov *.webm *.avi *.m4v *.ts *.wmv"),
+                                                  (t("video.ft_all"), "*.*")])
         if not f:
             return
         try:
             video.launch(g.install_dir, f)
             self.write(f"> playing {Path(f).name} - F6 toggles neural rendering", "ok")
         except Exception as e:
-            self.shell.error("the player", f"could not start the player:\n{e}")
+            self.shell.error(t("video.player_title"), t("video.player_failed", err=e))
 
     def video_download(self, url: str) -> None:
         g = self._need_player()
@@ -163,7 +173,7 @@ class VideoControl:
             return
         u = (url or "").strip() or video.clipboard_url(self.root)
         if not video.looks_like_url(u):
-            self.shell.info("download", "Paste a link first (https://...).")
+            self.shell.info(t("video.download_title"), t("video.paste_first"))
             return
         self.video_url = u
         folder, full = g.install_dir, self.video_full
@@ -194,13 +204,12 @@ class VideoControl:
         if not g or self.video_busy:
             return
         if not g.installed:
-            self.shell.info("render", "Install first - the render uses the DLSS runtimes the install puts beside "
-                                      "the player.")
+            self.shell.info(t("video.render_title"), t("video.render_install_first"))
             return
         from tkinter import filedialog
-        f = filedialog.askopenfilename(title="video to render through DLSS 5", parent=self.root,
-                                       filetypes=[("video", "*.mp4 *.mkv *.mov *.webm *.avi *.m4v *.ts"),
-                                                  ("all files", "*.*")])
+        f = filedialog.askopenfilename(title=t("video.pick_render"), parent=self.root,
+                                       filetypes=[(t("video.ft_video"), "*.mp4 *.mkv *.mov *.webm *.avi *.m4v *.ts"),
+                                                  (t("video.ft_all"), "*.*")])
         if not f:
             return
         folder, scale, style = g.install_dir, self.video_scale, self.video_style
@@ -232,7 +241,7 @@ class VideoControl:
                 self.write("> opening it in the player", "ok")
         except Exception as e:
             self.write(f"!! could not start the player: {e}", "err")
-        self.shell.status(f"{what} - opening it in the player")
+        self.shell.status(t("video.status_downloaded") if what == "downloaded" else t("video.status_rendered"))
         self.refresh("video")
 
     def video_folder(self, which: str) -> None:
@@ -246,8 +255,7 @@ class VideoControl:
 
     def video_toggle(self) -> None:
         if not video.toggle_nr():
-            self.shell.info("neural rendering", "The player is not running - open it and start a video first. F6 "
-                                                "inside the player does the same thing.")
+            self.shell.info(t("video.nr_title"), t("video.nr_not_running"))
 
     # ------------------------------------------------------------ capture
     def list_sources(self) -> None:
@@ -283,8 +291,7 @@ class VideoControl:
             return
         target = self.camera if kind == "webcam" else self.screen
         if not target:
-            self.shell.info(kind, "Nothing to capture was found." if kind == "screen" else
-                            "No camera was found - ffmpeg must be in tools/; one download fetches it.")
+            self.shell.info(t("video." + kind), t("video.no_screen") if kind == "screen" else t("video.no_camera"))
             return
         folder, t0 = g.install_dir, time.time()
         self.write(f"> '{target}': starting the capture...")
@@ -314,7 +321,7 @@ class VideoControl:
             if frames >= 3:
                 self.write(f"> '{target}' through DLSS 5: yes - {frames} frames processed so far"
                            + (", motion alive" if mv else "") + ". F6 toggles it.", "ok")
-                self.shell.status(f"'{target}' through DLSS 5: yes")
+                self.shell.status(t("video.status_capture_yes", target=target))
             else:
                 self.write("!! the feed has not processed any frames yet. if the player shows the picture, give it "
                            "a few seconds; if it shows nothing, another app may hold the camera, or the window is "
@@ -324,10 +331,194 @@ class VideoControl:
 
     def _on_capfail(self, text) -> None:
         self.write(f"!! capture: {text}", "err")
-        self.shell.error("capture", str(text))
+        self.shell.error(t("video.capture_title"), str(text))
 
     def capture_stop(self) -> None:
         video.stop_webcam()
         self.capturing = ""
         self.write("> stream stopped")
         self.refresh("video", soft=True)
+
+    # ------------------------------------------------------------ DLSS 5 on any window
+    def mirror_state(self) -> str:
+        """What the page draws: running, setting up, starting, reading,
+        refused (a game runs), error, ready or absent (never set up)."""
+        if self.mirror_proc is not None:
+            return "running"
+        if self.mirror_busy:
+            return self.mirror_busy
+        if self.mirror_seen is None:
+            return "reading"
+        if self.mirror_seen[0]:
+            return "refused"
+        if self.mirror_error:
+            return "error"
+        return "ready" if self.mirror_seen[1] else "absent"
+
+    def mirror_look(self) -> None:
+        """A running game, a finished install and what it can run over - a
+        process walk and a window listing, so on a worker."""
+        def work():
+            try:
+                game = mirror.running_game()
+            except Exception:
+                game = ""
+            try:
+                ready = bool(mirror.ready(mirror.default_dir()))
+            except Exception:
+                ready = False
+            try:
+                found = [str(x) for x in mirror.targets()]
+            except Exception:
+                found = []
+            self.q.put(("mirror", ("seen", (game, ready, found))))
+        threading.Thread(target=work, daemon=True).start()
+
+    def mirror_go(self) -> None:
+        """The button: stops the mirror while it runs; otherwise sets it up
+        the first time (the feeder route into its own folder) and starts it."""
+        if self.mirror_proc is not None:
+            self.mirror_stop()
+            return
+        if self.mirror_busy:
+            return
+        if self.busy:
+            self.shell.info(t("mirror.label"), t("ask.wait_job"))
+            return
+        if self.mirror_seen is not None and self.mirror_seen[0]:
+            return                       # greyed: the page names the game
+        target = self.mirror_target
+        if not target:
+            self.shell.info(t("mirror.label"), t("mirror.no_target"))
+            return
+        ready = bool(self.mirror_seen and self.mirror_seen[1])
+        self.mirror_busy = "starting" if ready else "setting up"
+        self.mirror_progress, self.mirror_error = (0, ""), ""
+        self.busy, self.action = True, "mirror"
+        self.write("")
+        self.write("=== dlss 5 on any window ===", "head")
+        self.write(f"> {target}")
+
+        def step(i, n, name):
+            self.q.put(("mirror", ("prog", (int(i * 100 / max(1, n)), str(name)))))
+
+        def work():
+            try:
+                name = mirror.running_game()
+                if name:
+                    self.q.put(("mirror", ("refused", name)))
+                    return
+                d = mirror.default_dir()
+                g = mirror.prepare(d, on_log=lambda s: self.q.put(("log", s)))
+                if not mirror.ready(d):
+                    self.q.put(("mirror", ("busy", "setting up")))
+                    installer.install(g, installer.Options(path=installer.FEEDER, dxvk=False), on_step=step,
+                                      on_log=lambda s: self.q.put(("log", s)))
+                    if not mirror.ready(d):
+                        raise mirror.MirrorError(t("mirror.not_ready", folder=d))
+                proc = mirror.start(d, target)
+                self.q.put(("mirror", ("started", (proc, target))))
+            except mirror.MirrorError as e:
+                self.q.put(("mirror", ("failed", str(e))))
+            except Exception as e:
+                log.exception("starting the mirror")
+                self.q.put(("mirror", ("failed", str(e) or type(e).__name__)))
+        threading.Thread(target=work, daemon=True).start()
+        self.refresh("video", soft=True)
+
+    def mirror_stop(self) -> None:
+        p = self.mirror_proc
+        if p is None:
+            return
+        try:
+            p.terminate()
+        except Exception:
+            log.exception("stopping the mirror")
+        self.mirror_proc, self.mirror_on = None, ""
+        self.write("> the mirror stopped")
+        self.refresh("video", soft=True)
+
+    def _mirror_done(self) -> None:
+        self.mirror_busy, self.mirror_progress = "", None
+        if getattr(self, "action", "") == "mirror":
+            self.busy, self.action = False, ""
+
+    def _mirror_relook_later(self) -> None:
+        """While a game runs the button stays grey; look again every 5 s
+        while the page is on screen, so it comes back when the game closes."""
+        if self._mlook_job is None:
+            self._mlook_job = self.root.after(5000, self._mirror_relook)
+
+    def _mirror_relook(self) -> None:
+        self._mlook_job = None
+        page = getattr(self.shell, "page", None)
+        if page is not None and page.name == "video" and self.mirror_proc is None and not self.mirror_busy:
+            self.mirror_look()
+
+    def _mirror_paint(self) -> None:
+        self._mprog_job = None
+        self.refresh("video", soft=True)
+
+    def _mirror_poll(self, p) -> None:
+        """The helper closes itself on its hotkey: noticed here, every 2 s,
+        asked on a worker."""
+        if self.mirror_proc is not p:
+            return
+
+        def work():
+            try:
+                alive = p.poll() is None
+            except Exception:
+                alive = False
+            self.q.put(("mirror", ("polled", (p, alive))))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_mirror(self, payload) -> None:
+        what, data = payload
+        if what == "seen":
+            game, ready, found = data
+            self.mirror_seen = (str(game or ""), bool(ready))
+            self.mirror_targets = list(found)
+            if self.mirror_targets and self.mirror_target not in self.mirror_targets:
+                self.mirror_target = self.mirror_targets[0]
+            if self.mirror_seen[0]:
+                self._mirror_relook_later()
+            self.refresh("video", soft=True)
+        elif what == "busy":
+            self.mirror_busy = data
+            self.refresh("video", soft=True)
+        elif what == "prog":
+            self.mirror_progress = data
+            if self._mprog_job is None:
+                self._mprog_job = self.root.after(100, self._mirror_paint)
+        elif what == "refused":
+            self._mirror_done()
+            self.mirror_seen = (str(data), bool(self.mirror_seen and self.mirror_seen[1]))
+            self.write(f"!! {mirror.refusal(data)}", "warn")
+            self._mirror_relook_later()
+            self.refresh("video", soft=True)
+        elif what == "started":
+            p, target = data
+            self._mirror_done()
+            self.mirror_proc, self.mirror_on = p, target
+            self.mirror_seen = ("", True)
+            self.write(f"> the mirror runs over {target} - {mirror.HOTKEY} closes it", "ok")
+            self.shell.status(t("mirror.status_running", target=target))
+            self.root.after(2000, lambda: self._mirror_poll(p))
+            self.refresh("video", soft=True)
+        elif what == "polled":
+            p, alive = data
+            if self.mirror_proc is not p:
+                return
+            if alive:
+                self.root.after(2000, lambda: self._mirror_poll(p))
+                return
+            self.mirror_proc, self.mirror_on = None, ""
+            self.write("> the mirror closed")
+            self.refresh("video", soft=True)
+        elif what == "failed":
+            self._mirror_done()
+            self.mirror_error = str(data)
+            self.write(f"!! {data}", "err")
+            self.mirror_look()
+            self.refresh("video", soft=True)

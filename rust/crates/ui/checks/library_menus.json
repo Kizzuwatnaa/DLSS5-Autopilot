@@ -1,0 +1,439 @@
+{
+ "why": "every clickable on the library: scan menu, filter tabs, view menu rows, sidebar submenu, card menu, card click, picture rows",
+ "fixture": "fixture_library.json",
+ "page": "library",
+ "scales": [
+  1.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "click": "scan",
+   "kind": "Button"
+  },
+  {
+   "expect": {
+    "exists": "rescan",
+    "kind": "MenuRow"
+   },
+   "why": "scan opens its menu"
+  },
+  {
+   "click": "full rescan",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect": {
+    "called": "games.scan_all"
+   },
+   "why": "full rescan reads every store"
+  },
+  {
+   "click": "scan",
+   "kind": "Button"
+  },
+  {
+   "click": "rescan  -  look",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect": {
+    "called": "games.quick_scan"
+   },
+   "why": "rescan looks for new games"
+  },
+  {
+   "click": "installed",
+   "kind": "Item"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "exists": "show all games",
+    "kind": "Link"
+   },
+   "why": "the installed tab filters (none installed here)"
+  },
+  {
+   "expect": {
+    "absent": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "and the cards go"
+  },
+  {
+   "click": "show all games",
+   "kind": "Link"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "exists": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "show all games brings them back"
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "click": "sort: name",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "expect": {
+    "exists": "sort: name  (asc)",
+    "kind": "MenuRow"
+   },
+   "why": "sort by name is the current sort"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "click": "64-bit only",
+   "kind": "MenuRow",
+   "contains": true
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "absent": "Control",
+    "kind": "Item"
+   },
+   "why": "64-bit only hides the 32-bit game"
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "click": "32 + 64-bit",
+   "kind": "MenuRow",
+   "contains": true
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "exists": "Control",
+    "kind": "Item"
+   },
+   "why": "32 + 64-bit shows it again"
+  },
+  {
+   "click": "Hades II",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "remove from library (hide)",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "absent": "Hades II",
+    "kind": "Item"
+   },
+   "why": "remove from library (hide) hides the card"
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "click": "show hidden games",
+   "kind": "MenuRow",
+   "contains": true
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "exists": "Hades II",
+    "kind": "Item"
+   },
+   "why": "show hidden games shows it"
+  },
+  {
+   "click": "Hades II",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "show in the library again",
+    "kind": "MenuRow"
+   },
+   "why": "its menu offers to show it again"
+  },
+  {
+   "click": "show in the library again",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "click": "hide hidden games",
+   "kind": "MenuRow",
+   "contains": true
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "exists": "Hades II",
+    "kind": "Item"
+   },
+   "why": "it stays when hidden games are hidden again"
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "click": "read the library when the tool opens",
+   "kind": "MenuRow",
+   "contains": true
+  },
+  {
+   "wait": 400
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "expect": {
+    "absent": "\u2022 read the library",
+    "kind": "MenuRow"
+   },
+   "why": "read at start switches off"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "click": "look up covers online",
+   "kind": "MenuRow",
+   "contains": true
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "called": "art.retry"
+   },
+   "why": "covers online switches on and looks again"
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "click": "sidebar pages",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "video in the sidebar",
+   "kind": "MenuRow",
+   "contains": true
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "absent": "nav_video"
+   },
+   "why": "the sidebar menu hides video from the rail"
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "click": "sidebar pages",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "video in the sidebar",
+   "kind": "MenuRow",
+   "contains": true
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "exists": "nav_video"
+   },
+   "why": "and shows it again"
+  },
+  {
+   "click": "Starfield",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "choose cover...",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "opened_has": "picker: cover for Starfield"
+   },
+   "why": "'choose cover...' asks for a picture for Starfield"
+  },
+  {
+   "click": "Elden Ring",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "choose background...",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "opened_has": "picker: background for Elden Ring"
+   },
+   "why": "'choose background...' asks for a picture for Elden Ring"
+  },
+  {
+   "click": "Control",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "choose logo...",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "opened_has": "picker: logo for Control"
+   },
+   "why": "'choose logo...' asks for a picture for Control"
+  },
+  {
+   "click": "Starfield",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "use the automatic pictures",
+    "kind": "MenuRow"
+   },
+   "why": "a game with chosen pictures offers the automatic ones"
+  },
+  {
+   "click": "use the automatic pictures",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "called": "art.reset"
+   },
+   "why": "use the automatic pictures resets them"
+  },
+  {
+   "click": "Alan Wake 2",
+   "kind": "Item",
+   "at": [
+    0.5,
+    0.1
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "page": "game"
+   },
+   "why": "a card opens its game"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

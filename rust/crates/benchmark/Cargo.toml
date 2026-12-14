@@ -1,0 +1,19 @@
+[package]
+name = "dlss5-benchmark"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# core/benchmark.py: ask the probe add-on for a run, read what it wrote.
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-dlss.workspace = true
+dlss5-autotune.workspace = true
+dlss5-probe.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+
+[[bin]]
+name = "probe-benchmark"
+path = "src/bin/probe-benchmark.rs"

@@ -423,8 +423,25 @@ class Kit:
     # ------------------------------------------------------------ menus
     def menu(self, x, y, items, opener=None, width=None, current=None, accent=T.AMBER,
              max_rows=10):
-        """A popup list. items: (label, cmd) or (label, cmd, enabled) or None (rule)."""
+        """A popup list. items: (label, cmd) or (label, cmd, enabled) or
+        (label, cmd, enabled, key hint) or None (rule). A label made with
+        keyed() carries its key hint too."""
         return Menu(self, x, y, items, opener, width, current, accent, max_rows)
+
+    @staticmethod
+    def keyed(label: str, hint: str) -> str:
+        """A menu label with a key hint drawn right-aligned ("ctrl+k"). The
+        hint rides in the label after a tab, so every caller that passes
+        (label, cmd) tuples gets it without a new tuple shape."""
+        return f"{label}\t{hint}" if hint else label
+
+
+def menu_parts(item) -> tuple:
+    """(label, key hint) of a menu item: a 4th element, else a tab in the label."""
+    label, _, hint = str(item[0]).partition("\t")
+    if len(item) > 3 and item[3]:
+        hint = str(item[3])
+    return label, hint
 
 
 class Button:
@@ -765,6 +782,11 @@ class Field:
         kit.on_click(self.tag + "x", self.reset)
         kit.hover(self.tag, cursor="xterm")
         kit._bind(self.tag, "<Button-1>", lambda _e: self.entry.focus_set())
+        # Ctrl+K (the palette): the Entry class binding deletes to the end of
+        # the line, and it runs before the window's own - the field answers
+        # first and stops it there
+        for seq in ("<Control-k>", "<Control-K>"):
+            self.entry.bind(seq, self._ctrl_k)
         self.on_change, self.on_enter = on_change, on_enter
         if value:
             self.entry.insert(0, value)
@@ -820,6 +842,12 @@ class Field:
             self.c.event_generate("<Escape>")
         return "break"
 
+    def _ctrl_k(self, _e=None):
+        cb = getattr(self.kit, "ctrl_k", None)
+        if callable(cb):
+            cb()
+        return "break"
+
     def reset(self):
         focused = self.c.focus_get() is self.entry
         self._show_placeholder(False)
@@ -860,7 +888,10 @@ class Menu:
         self.current, self.accent = current, accent
         self.row = T.px(34)
         f = T.mono(10)
-        self.w = width or max(T.px(180), max((T.width(i[0], f) for i in items if i), default=0) + T.px(60))
+        def wanted(i):
+            label, hint = menu_parts(i)
+            return T.width(label, f) + (T.width(hint, T.mono(9)) + T.px(28) if hint else 0)
+        self.w = width or max(T.px(180), max((wanted(i) for i in items if i), default=0) + T.px(60))
         self.rows = min(len(items), max_rows)
         self.offset = 0
         h = self.rows * self.row + T.px(8)
@@ -898,15 +929,23 @@ class Menu:
                 c.create_line(x + T.px(10), ry + self.row / 2, x + w - T.px(10), ry + self.row / 2,
                               fill=T.LINE, tags=tag)
                 continue
-            label, cmd = item[0], item[1]
+            cmd = item[1]
+            label, hint = menu_parts(item)
             enabled = item[2] if len(item) > 2 else True
             rt = f"{tag}r{idx}"
             r = c.create_rectangle(x + 1, ry, x + w - 1, ry + self.row, fill=T.SURF2, outline="",
                                    tags=(tag, rt))
             cur = idx == self.current
             col = self.accent if cur else (T.TEXT if enabled else T.DIM)
-            c.create_text(x + T.px(14), ry + self.row / 2, text=T.fit(label, T.mono(10, cur), w - T.px(48)),
+            hint_w = T.width(hint, T.mono(9)) + T.px(20) if hint else 0
+            c.create_text(x + T.px(14), ry + self.row / 2,
+                          text=T.fit(label, T.mono(10, cur), w - T.px(48) - hint_w),
                           fill=col, font=T.mono(10, cur), anchor="w", tags=(tag, rt))
+            if hint and not cur:
+                # the key that does the same, where the check mark would go
+                c.create_text(x + w - T.px(14), ry + self.row / 2, text=hint, font=T.mono(9), fill=T.DIM,
+                              anchor="e", tags=(tag, rt, f"{rt}k"))
+                self.kit.registry[f"{rt}k"] = ("mark", f"key {hint}")
             if cur:
                 c.create_text(x + w - T.px(14), ry + self.row / 2, text=T.GLYPH["check"],
                               font=T.icons(9), fill=self.accent, anchor="e", tags=(tag, rt))

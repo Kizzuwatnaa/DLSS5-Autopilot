@@ -1,0 +1,85 @@
+{
+ "clock": 1700000000,
+ "games": [
+  {
+   "name": "MPC-HC",
+   "folder": "rust\\crates\\ui\\checks\\fixtures\\player",
+   "exe": "rust\\crates\\ui\\checks\\fixtures\\player\\mpc-hc64.exe",
+   "bitness": 64,
+   "api": "dx11",
+   "kind": "video"
+  }
+ ],
+ "answers": {
+  "library.load": [
+   {
+    "games": [],
+    "rows": []
+   }
+  ],
+  "du.load_cache": [
+   {}
+  ],
+  "du.held": [
+   false
+  ],
+  "video.known": [
+   {
+    "g": 0
+   }
+  ],
+  "video.list_cameras": [
+   [
+    "Cam A",
+    "Cam B"
+   ]
+  ],
+  "video.list_screens": [
+   [
+    "Screen 1",
+    "Screen 2"
+   ]
+  ],
+  "video.launch": [
+   null
+  ],
+  "video.toggle_nr": [
+   true
+  ],
+  "video.play_url": [
+   null
+  ],
+  "video.clipboard_url": [
+   ""
+  ],
+  "video.has_ffmpeg": [
+   true
+  ],
+  "video.ensure_ffmpeg": [
+   {}
+  ],
+  "video.download": [
+   {
+    "ret": null
+   }
+  ],
+  "video.start_webcam": [
+   null
+  ],
+  "video.start_screen": [
+   null
+  ],
+  "video.stop_webcam": [
+   null
+  ],
+  "video.feed_frames_since": [
+   [
+    0,
+    0
+   ]
+  ],
+  "video.capture_frames_sent": [
+   0
+  ]
+ }
+}

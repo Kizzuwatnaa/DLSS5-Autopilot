@@ -1,0 +1,62 @@
+{
+ "why": "a link plays, or downloads first",
+ "fixture": "fixtures/video_player.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "click": "https://",
+   "kind": "Field"
+  },
+  {
+   "type": "https://www.youtube.com/watch?v=x"
+  },
+  {
+   "expect": {
+    "not_called": "video.play_url"
+   },
+   "why": "nothing played yet"
+  },
+  {
+   "click": "play",
+   "kind": "Button"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "called": "video.play_url"
+   },
+   "why": "play plays the link"
+  },
+  {
+   "click": "4K when downloading",
+   "kind": "Toggle"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "download, then play",
+   "kind": "Button"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "called": "video.download"
+   },
+   "why": "the download ran"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

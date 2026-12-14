@@ -1,0 +1,72 @@
+{
+ "why": "the driver-change notice: a toast whose 'show it' opens the lines, which also went to the log",
+ "fixture": "fixture_game.json",
+ "page": "library",
+ "scales": [
+  1.0,
+  3.5
+ ],
+ "steps": [
+  {
+   "wait": 1000
+  },
+  {
+   "answer": null
+  },
+  {
+   "run": "app.drivernote",
+   "arg": [
+    "driver 616.56 -> 616.64: Doom Eternal (feeder) worked on 616.56; not seen on 616.64 yet"
+   ],
+   "ms": 600
+  },
+  {
+   "expect": {
+    "exists": "show it",
+    "kind": "Button"
+   },
+   "why": "the notice comes up with its button"
+  },
+  {
+   "expect": {
+    "log_has": "Doom Eternal (feeder)"
+   },
+   "why": "its lines went to the log"
+  },
+  {
+   "click": "show it",
+   "kind": "Button"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "dialog_has": "driver changed"
+   },
+   "why": "'show it' opens the lines"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "dialog": false
+   },
+   "why": "Esc closes them"
+  },
+  {
+   "expect": {
+    "absent": "show it",
+    "kind": "Button"
+   },
+   "why": "the toast went with its answer"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

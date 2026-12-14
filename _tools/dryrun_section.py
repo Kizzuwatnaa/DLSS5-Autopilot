@@ -97,8 +97,21 @@ def main() -> int:
             return 2
     else:
         start = max(h for h in heads if h < end)
-        end = next((h for h in heads if h > start), end)
+    # ONE section: up to the next section() (it used to run a titled one on
+    # to RESULT, through every later section)
+    end = min(next((h for h in heads if h > start), end), end)
     body = text[start:end]
+    # The suite's own preamble (everything before the first section): the
+    # helpers sections borrow - _ui_ctl, _ui_game, _diag_src and the rest -
+    # are defined there, and a section that used one NameErrored here while
+    # it ran fine in the suite. Its check/section/src_of replace ours, so the
+    # output reads the same; its "THE SUITE STOPPED" exit note does not apply
+    # to one section and is taken back off.
+    import atexit
+    exec(compile(text[:heads[0]], "test_all preamble", "exec"), globals())
+    if "_say_if_truncated" in globals():
+        atexit.unregister(globals()["_say_if_truncated"])
+    globals()["SRC_DIR"] = SRC          # its __file__ is this runner's, not the suite's
     t0 = time.monotonic()
     exec(compile(body, "section", "exec"), globals())
     print()

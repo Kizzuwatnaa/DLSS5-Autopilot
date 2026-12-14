@@ -1,0 +1,28 @@
+[package]
+name = "dlss5-dlss"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# core/dlss.py and core/community.py import each other, so they are one
+# crate: dlss (lib.rs) and community (community.rs).
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-installbase.workspace = true
+dlss5-gpu.workspace = true
+dlss5-amdnr.workspace = true
+dlss5-net.workspace = true
+dlss5-update.workspace = true
+dlss5-verdicts.workspace = true
+dlss5-remix.workspace = true
+dlss5-dxvk.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-dlss"
+path = "src/bin/probe-dlss.rs"
+
+[[bin]]
+name = "probe-community"
+path = "src/bin/probe-community.rs"

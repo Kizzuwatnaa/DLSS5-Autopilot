@@ -1,0 +1,42 @@
+{
+ "why": "the two folder links open their folders",
+ "fixture": "fixtures/video_player.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "click": "downloads folder",
+   "kind": "Link"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "opened_has": "downloads"
+   },
+   "why": "downloads opened"
+  },
+  {
+   "click": "rendered folder",
+   "kind": "Link"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "opened_has": "processed"
+   },
+   "why": "rendered opened"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

@@ -49,6 +49,7 @@ from core import dlss, games, gpu, installer, log  # noqa: E402
 # frame-generation switch has nowhere to put its loader and reads as a switch
 # that does nothing. The suite's own fixture is the same file.
 import os  # noqa: E402
+os.environ["DLSS5_LANG"] = "en"  # the suites and baselines read English labels
 
 X64 = Path(os.environ.get("DLSS5_TEST_X64",
                           r"C:\Users\Mustafa\Downloads\dlss5-feed-host64.exe"))

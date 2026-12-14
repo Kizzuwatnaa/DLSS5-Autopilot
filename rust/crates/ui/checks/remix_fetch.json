@@ -1,0 +1,42 @@
+{
+ "why": "download & install puts the mod in",
+ "fixture": "fixtures/remix.json",
+ "page": "remix",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "not_called": "remixdl.install"
+   },
+   "why": "not fetched yet"
+  },
+  {
+   "click": "download & install",
+   "kind": "Button"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "called": "remixdl.install"
+   },
+   "why": "the mod was fetched"
+  },
+  {
+   "expect": {
+    "absent": "download & install",
+    "kind": "Button"
+   },
+   "why": "the row no longer offers it"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

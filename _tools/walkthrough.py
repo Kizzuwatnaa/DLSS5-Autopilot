@@ -43,6 +43,12 @@ fail once that way, and the list says which fault proves which check.
 """
 from __future__ import annotations
 
+import os
+# test and capture windows open off the screens and never take focus
+# (_tools/offscreen.py, ui/src/app.rs); DLSS5_OFFSCREEN=0 shows them
+os.environ.setdefault("DLSS5_OFFSCREEN", "1")
+os.environ.setdefault("DLSS5_LANG", "en")  # DLSS5_LANG=ru/zh-CN for a capture in that language
+
 import sys
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -127,6 +133,15 @@ def _breaks():
     def log_share():
         shell.Shell._set_share = lambda self, v, save: setattr(self, "log_share", v)
 
+    def hero_cap():
+        from core.ui import gamepage as _gp
+        real = _gp.imaging.backdrop
+
+        def uncapped(*a, **kw):
+            kw["max_band"] = 0
+            return real(*a, **kw)
+        _gp.imaging.backdrop = uncapped
+
     def search():
         from core.ui import libpage
         libpage.LibraryPage._typed = lambda self, text: None
@@ -142,6 +157,7 @@ def _breaks():
         "escape": (escape, "Esc does nothing"),
         "log-share": (log_share, "the dragged log height is not saved"),
         "search": (search, "typing in the search box filters nothing"),
+        "hero-cap": (hero_cap, "the game picture is not capped at 40% of the view"),
     }
 
 
@@ -305,8 +321,8 @@ def main() -> int:
         sb.click(c, f"card{idx}", button=3)
         ok("right-click on a card opens its menu", menu_open())
         if menu_open():
-            pick(1)                                           # hide from the list
-            ok("...'hide from the list' takes the card away", "Zeta Racer" not in names_shown() and cards() == 3,
+            pick(1)                                           # remove from library (hide)
+            ok("...'remove from library (hide)' takes the card away", "Zeta Racer" not in names_shown() and cards() == 3,
                names_shown())
             ok("...and is remembered", str(zeta.folder) in (prefs.get("hidden_games") or []))
             sb.click(c, k.find("view", "link"))
@@ -318,8 +334,8 @@ def main() -> int:
                 ok("...and shows them again", "Zeta Racer" in names_shown(), names_shown())
                 idx = names_shown().index("Zeta Racer")
                 sb.click(c, f"card{idx}", button=3)
-                pick(1)                                       # show in the list again
-                ok("...'show in the list again' un-hides it", str(zeta.folder) not in (prefs.get("hidden_games") or []))
+                pick(1)                                       # show in the library again
+                ok("...'show in the library again' un-hides it", str(zeta.folder) not in (prefs.get("hidden_games") or []))
                 app.show_hidden = False
                 app.refresh("library")
                 sb.pump(root, 0.2)
@@ -856,6 +872,47 @@ def main() -> int:
         ok("the walk reached its end", False, f"{type(e).__name__}: {e} (line {where.lineno})")
     if root is not None:
         sb.destroy(root)
+    # ============================================================ play at 200%
+    # A game with a wide picture at 200% in a 1880x990 window: the picture is
+    # at most 40% of the view, so play is on screen as the page opens (no
+    # scroll) and a real click on it starts the game. Fails with the cap off
+    # (--break hero-cap).
+    try:
+        import shutil as _sh
+        from core import autopilot as _ap, covers as _cv
+        from core.ui import art as _art
+        hero_src = Path(__file__).resolve().parents[1] / "rust" / "crates" / "ui" / "checks" / "fixtures" / "hero.png"
+        hd = _cv.ROOT / _cv.key(main_game.folder)
+        hd.mkdir(parents=True, exist_ok=True)
+        _sh.copyfile(hero_src, hd / "got-hero.png")
+        _art._found.clear()
+        library.save(gs, rows, update.VERSION, sm)       # the walk above changed it
+        started = []
+        with patch.object(_ap, "start", lambda g: (started.append(g.name), (True, ""))[1]):
+            app3 = sb.app(scale=2.0, size=(1880, 990), visible="--show" in args)
+            c3, k3 = app3.shell.content, app3.shell.kit
+            sb.pump(app3.root, 0.8)
+            card = None
+            for i in range(20):
+                if any(c3.type(it) == "text" and c3.itemcget(it, "text") == "Walkthrough Game"
+                       for it in c3.find_withtag(f"card{i}")):
+                    card = f"card{i}"
+                    break
+            sb.click(c3, card, settle=0.4)
+            gp = app3.shell.pages["game"]
+            sb.until(app3.root, lambda: bool(gp.backdrops), 10)
+            sb.pump(app3.root, 0.6)
+            play = k3.find("play", "button")
+            box = c3.bbox(play) if play else None
+            top, view = c3.canvasy(0), c3.winfo_height()
+            ok("200%: play is on screen as the game page opens", bool(box) and top == 0 and box[3] <= view,
+               (box, view, card, app3.shell.page.name, k3.controls("button")[:12]))
+            sb.click(c3, play, settle=0.6)
+            sb.until(app3.root, lambda: started, 5)
+            ok("...and a real click on it starts the game", started == ["Walkthrough Game"], started)
+            sb.destroy(app3.root)
+    except Exception as e:
+        ok("200%: play is on screen as the game page opens", False, f"{type(e).__name__}: {e}")
     # ============================================================ after an update
     # The saved library is from another version and cannot be used: the window
     # still opens on the library, and reads it again by itself.

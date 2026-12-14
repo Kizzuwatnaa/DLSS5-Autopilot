@@ -25,6 +25,18 @@
 # (Settings > Pages > Source: GitHub Actions). The page is built in the
 # runner and never committed; until Pages is switched on the publish step
 # fails on its own and the list is still rebuilt.
+#
+# The same script also writes one page per game (_site/games/<slug>/), a
+# searchable index of them (_site/games/), sitemap.xml and robots.txt
+# (.github/scripts/compat_page.py write_games). The site, as Pages serves it:
+#   /                  the list, one row per configuration
+#   /compatibility.json
+#   /games/            the index;  /games/index.json its data
+#   /games/<slug>/     one page per game with a shared result
+#   /doctor/           the log doctor (doctor.yml's artifact, added below)
+#   /sitemap.xml  /robots.txt
+# doctor.yml's pages job runs the same script, so whichever workflow
+# publishes last, all of it goes up together.
 name: compatibility
 
 on:
@@ -37,6 +49,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: read      # the newest log doctor build (doctor.yml), see below
 
 jobs:
   # Its own job and its own concurrency group: the build below cancels a
@@ -97,6 +110,23 @@ jobs:
           REPO: ${{ github.repository }}
           PAGE_DIR: _site
         run: python .github/scripts/compatibility.py
+
+      # Pages serves one artifact for the whole site, and the log doctor
+      # (site/doctor, built by doctor.yml) lives at /doctor/ in it. Its
+      # newest good build rides along here, so publishing the list does not
+      # take the doctor down. Never fatal: without one the list still goes up.
+      - name: Put the newest log doctor beside it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          RUN="$(gh run list --repo "$REPO" --workflow doctor.yml --status success --limit 1 \
+                 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"
+          if [ -n "$RUN" ] && gh run download "$RUN" --repo "$REPO" --name doctor-site --dir _site/doctor; then
+            echo "log doctor from run $RUN"
+          else
+            echo "no log doctor build to add"
+          fi
 
       - name: Hand the page to Pages
         uses: actions/upload-pages-artifact@v3

@@ -1,0 +1,77 @@
+{
+ "clock": 1700000000,
+ "games": [],
+ "answers": {
+  "library.load": [
+   {
+    "games": [],
+    "rows": []
+   }
+  ],
+  "du.load_cache": [
+   {}
+  ],
+  "du.held": [
+   false
+  ],
+  "video.known": [
+   null
+  ],
+  "video.default_dir": [
+   "C:\\Players\\mpc"
+  ],
+  "video.prepare": [
+   {
+    "g": null
+   }
+  ],
+  "mirror.default_dir": [
+   "C:\\Users\\x\\AppData\\Local\\dlss5-autopilot\\mirror"
+  ],
+  "mirror.running_game": [
+   "Cyberpunk2077.exe"
+  ],
+  "mirror.ready": [
+   true
+  ],
+  "mirror.targets": [
+   [
+    "screen 1",
+    "window: Notepad"
+   ]
+  ],
+  "mirror.prepare": [
+   {
+    "log": [
+     "      dlss5-mirror.exe -> mirror"
+    ]
+   }
+  ],
+  "mirror.install": [
+   {
+    "prog": [
+     [
+      0,
+      "ReShade"
+     ],
+     [
+      60,
+      "the feeder"
+     ]
+    ]
+   }
+  ],
+  "mirror.start": [
+   {
+    "pid": 4242
+   }
+  ],
+  "mirror.alive": [
+   true
+  ],
+  "mirror.stop": [
+   null
+  ]
+ },
+ "consume": true
+}

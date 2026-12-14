@@ -18,7 +18,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import log
+from . import log, probe
 
 MAX_LOG = 4 << 20            # the end of any one log that goes into the zip
 
@@ -64,6 +64,19 @@ def _tail_bytes(p: Path, limit: int = MAX_LOG) -> bytes:
         return f.read()
 
 
+def probe_excerpt(install_dir) -> str:
+    """The in-game probe's dlss5-probe.json as the report carries it: its
+    whitelisted fields only (probe.report_lines - no exe path, pid or typed
+    note), one 'key: value' a line. "" when there is no heartbeat."""
+    if not install_dir:
+        return ""
+    lines = probe.report_lines(probe.read(Path(install_dir)))
+    if not lines:
+        return ""
+    return ("dlss5-probe.json, the in-game probe's last launch (whitelisted "
+            "fields only)\n" + "\n".join(lines) + "\n")
+
+
 def save_zip(body: str, install_dir, name: str = "") -> Path | None:
     """The report and the logs it was read from, in one zip on this PC.
     Goes nowhere until the person attaches it. None when it cannot be made."""
@@ -85,14 +98,20 @@ def save_zip(body: str, install_dir, name: str = "") -> Path | None:
                 logs.append((Path(opti).name, Path(opti)))
             # the 32-bit helper's log names the fault #917 needed
             logs.append(("dlss5-feed-host.log", folder / diagnose.model.HOST_LOG))
+            # the amd route's own log, which the report lists and quotes
+            from . import amdnr
+            logs.append((amdnr.LOG, folder / amdnr.LOG))
         try:
             # the standalone add-on keeps its log outside the game folder
             logs.append(("standalone-dlssnr.log", Path(diagnose.model.STANDALONE_LOG)))
         except Exception:
             pass
         logs.append(("autopilot.log", Path(log.path())))
+        excerpt = probe_excerpt(install_dir)
         with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("report.md", body)
+            if excerpt:
+                z.writestr(probe.EXCERPT, excerpt)
             for n, src in logs:
                 try:
                     if src.is_file():

@@ -318,7 +318,8 @@ def _has_exe(folder: Path, limit: int = 400) -> bool:
 
 # ---------------------------------------------------------------- Epic
 
-def scan_epic() -> list[Game]:
+def _scan_epic_items() -> list[Game]:
+    """The classic launcher's .item manifests."""
     man = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / \
         "Epic" / "EpicGamesLauncher" / "Data" / "Manifests"
     if not man.is_dir():
@@ -347,6 +348,66 @@ def scan_epic() -> list[Game]:
                 g.exe = cand
         out.append(g)
     return out
+
+
+# The new Epic Games Launcher ("Early Preview", 0.115, from October 2026) is
+# installed per user and moves the games to %USERPROFILE%\Epic Games. It
+# writes no .item manifests at all: every Epic game vanished from the
+# library without an error (BoilR #641, steam-epic-games #26,
+# Optiscaler-Client #134 - added there in 1.0.9). Its install list is
+# %LOCALAPPDATA%\com.epicgames.eglv2\installations.jsonl, an append-only
+# log: a header line, then one line per state change of an install. The
+# last line of an installationId is its current state; an install still
+# running has complete:false. There is no display name in it.
+EGLV2_DIR = "com.epicgames.eglv2"
+
+
+def _scan_eglv2() -> list[Game]:
+    """The new launcher's installations.jsonl."""
+    la = os.environ.get("LOCALAPPDATA")
+    if not la:
+        return []
+    p = Path(la) / EGLV2_DIR / "installations.jsonl"
+    if not p.is_file():
+        return []
+    try:
+        text = p.read_text(encoding="utf8", errors="replace")
+    except OSError:
+        return []
+    latest: dict[str, dict] = {}
+    for line in text.splitlines():
+        # A preview format, written by another program: a line that does
+        # not parse is skipped, never the whole list.
+        try:
+            d = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        iid, loc = d.get("installationId"), d.get("dir")
+        if not isinstance(iid, str) or not isinstance(loc, str):
+            continue                    # the header line, or an unknown record
+        latest[iid] = d
+    out: list[Game] = []
+    for d in latest.values():
+        if d.get("complete") is not True:
+            continue
+        loc = d["dir"]
+        if not os.path.isabs(loc) or not Path(loc).is_dir():
+            continue
+        g = Game(name=Path(loc).name, folder=Path(loc), source="Epic")
+        launch = d.get("launchExecutable")
+        if isinstance(launch, str) and launch:
+            cand = Path(loc) / launch
+            if cand.is_file():
+                g.exe = cand
+        out.append(g)
+    return out
+
+
+def scan_epic() -> list[Game]:
+    """Epic's installed games: the classic launcher, then the new one."""
+    return _scan_epic_items() + _scan_eglv2()
 
 
 # ---------------------------------------------------------------- GOG
@@ -644,7 +705,9 @@ def is_removable(root: Path) -> bool:
 # "Engine" can be a real game's own folder, and walking past them would
 # have named a Steam title "common".
 GENERIC_DIRS = {"bin", "bin64", "binaries", "win64", "win32", "x64", "x86",
-                "retail", "shipping", "release", "system", "exe", "executable"}
+                "retail", "shipping", "release", "system", "exe", "executable",
+                # #1038: Resident Evil 4 keeps bio4.exe in Bin32
+                "bin32", "x86_64", "bin_x64", "bin_x86"}
 
 
 def display_name(folder: Path) -> str:

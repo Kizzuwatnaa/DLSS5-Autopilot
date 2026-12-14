@@ -1,0 +1,52 @@
+{
+ "clock": 1700000000,
+ "games": [
+  {
+   "name": "XR Game",
+   "folder": "rust\\crates\\ui\\checks\\fixtures\\xrgame",
+   "exe": "rust\\crates\\ui\\checks\\fixtures\\xrgame\\bin\\xr.exe",
+   "bitness": 64,
+   "api": "dx11"
+  },
+  {
+   "name": "Flat Game",
+   "folder": "C:\\Games\\Flat",
+   "exe": "C:\\Games\\Flat\\f.exe",
+   "bitness": 64,
+   "api": "dx11"
+  }
+ ],
+ "answers": {
+  "library.load": [
+   {
+    "games": [
+     {
+      "g": 0
+     },
+     {
+      "g": 1
+     }
+    ],
+    "rows": []
+   }
+  ],
+  "du.load_cache": [
+   {}
+  ],
+  "du.held": [
+   false
+  ],
+  "video.known": [
+   null
+  ],
+  "openxr.existing_registration": [
+   "C:\\Users\\x\\AppData\\Local\\dlss5-autopilot\\openxr\\ReShade64_XR.json"
+  ],
+  "openxr.is_ours": [
+   true
+  ],
+  "openxr.unregister": [
+   true
+  ]
+ }
+}

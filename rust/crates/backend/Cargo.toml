@@ -1,0 +1,68 @@
+[package]
+name = "dlss5-backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The real core behind the window controllers: ctl_game's Core (call by
+# Python name) and ctl's Backend (Core + LibraryCore + DlssCore + VideoCore
+# + WatchCore), over the ported crates, and the window-level calls (update,
+# self-update, report, remix mods, the OpenXR layer).
+
+[lib]
+name = "dlss5_backend"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-installbase.workspace = true
+dlss5-games.workspace = true
+dlss5-gpu.workspace = true
+dlss5-net.workspace = true
+dlss5-prefs.workspace = true
+dlss5-reshade-ini.workspace = true
+dlss5-vulkan.workspace = true
+dlss5-wincrash.workspace = true
+dlss5-anticheat.workspace = true
+dlss5-autotune.workspace = true
+dlss5-dlss.workspace = true
+dlss5-feedcfg.workspace = true
+dlss5-gpupref.workspace = true
+dlss5-installer.workspace = true
+dlss5-mfg.workspace = true
+dlss5-optiscaler.workspace = true
+dlss5-ownfg.workspace = true
+dlss5-reengine.workspace = true
+dlss5-watch.workspace = true
+dlss5-update.workspace = true
+dlss5-autopilot.workspace = true
+dlss5-components.workspace = true
+dlss5-covers.workspace = true
+dlss5-ctl.workspace = true
+dlss5-ctl-game.workspace = true
+dlss5-diagnose.workspace = true
+dlss5-diagnose-model.workspace = true
+dlss5-dlssupdate.workspace = true
+dlss5-library.workspace = true
+dlss5-lookout.workspace = true
+dlss5-profiles.workspace = true
+dlss5-video.workspace = true
+dlss5-remix.workspace = true
+dlss5-remixlist.workspace = true
+dlss5-remixdl.workspace = true
+dlss5-openxr.workspace = true
+dlss5-selfupdate.workspace = true
+dlss5-reportout.workspace = true
+dlss5-benchmark.workspace = true
+dlss5-probe.workspace = true
+dlss5-clip.workspace = true
+dlss5-mirror.workspace = true
+dlss5-setcode = { path = "../setcode" }
+dlss5-sharecard = { path = "../sharecard" }
+dlss5-stream = { path = "../stream" }
+serde_json.workspace = true
+regex.workspace = true
+windows-sys = { workspace = true, features = ["Win32_UI_Shell"] }
+
+[[bin]]
+name = "probe-backend"
+path = "src/bin/probe-backend/main.rs"

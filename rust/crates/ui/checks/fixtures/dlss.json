@@ -1,0 +1,33 @@
+{"clock": 1700000000,
+ "games": [
+  {"name": "Alpha Game", "folder": "C:\\Games\\Alpha", "exe": "C:\\Games\\Alpha\\alpha.exe", "bitness": 64, "api": "dx11"},
+  {"name": "Beta Game", "folder": "C:\\Games\\Beta", "exe": "C:\\Games\\Beta\\beta.exe", "bitness": 64, "api": "dx12"},
+  {"name": "Delta Game", "folder": "C:\\Games\\Delta", "exe": "C:\\Games\\Delta\\delta.exe", "bitness": 64, "api": "dx12"},
+  {"name": "Epsilon Game", "folder": "C:\\Games\\Epsilon", "exe": "C:\\Games\\Epsilon\\eps.exe", "bitness": 64, "api": "dx12"},
+  {"name": "Gamma Game", "folder": "C:\\Games\\Gamma", "exe": "C:\\Games\\Gamma\\gamma.exe", "bitness": 64, "api": "dx11"},
+  {"name": "Half-Life 2", "folder": "C:\\Games\\HL2", "exe": "C:\\Games\\HL2\\hl2.exe", "bitness": 32, "api": "dx9"}],
+ "answers": {
+  "library.load": [{"games": [{"g": 0}, {"g": 1}, {"g": 2}, {"g": 3}, {"g": 4}, {"g": 5}], "rows": []}],
+  "du.load_cache": [{"at": 1699990000, "x86": 1,
+    "seen": ["C:\\Games\\Alpha", "C:\\Games\\Beta", "C:\\Games\\Delta", "C:\\Games\\Epsilon", "C:\\Games\\Gamma", "C:\\Games\\HL2"],
+    "newest": {"dlss": {"version": "310.4.0", "label": "v310.4.0"}, "dlssg": {"version": "310.4.0", "label": "v310.4.0"}},
+    "games": {
+     "C:\\Games\\Alpha": {"entries": [{"rel": "nvngx_dlss.dll", "family": "dlss", "version": "3.7.10", "state": "original"},
+                                      {"rel": "nvngx_dlssg.dll", "family": "dlssg", "version": "3.7.10", "state": "original"}], "anticheat": "", "running": ""},
+     "C:\\Games\\Beta": {"entries": [{"rel": "nvngx_dlss.dll", "family": "dlss", "version": "310.4.0", "state": "updated", "original": "3.5.0", "backup": true}], "anticheat": "", "running": ""},
+     "C:\\Games\\Delta": {"entries": [{"rel": "nvngx_dlss.dll", "family": "dlss", "version": "310.2.1", "state": "install"}], "anticheat": "", "running": ""},
+     "C:\\Games\\Epsilon": {"entries": [{"rel": "nvngx_dlss.dll", "family": "dlss", "version": "3.1.0", "state": "original"}], "anticheat": "Easy Anti-Cheat", "anticheat_found": "EasyAntiCheat_x64.dll", "running": ""},
+     "C:\\Games\\Gamma": {"entries": [{"rel": "nvngx_dlss.dll", "family": "dlss", "version": "2.4.0", "state": "original"}], "anticheat": "", "running": ""}}}],
+  "du.held": [false],
+  "du.held@G:Gamma Game": [true],
+  "du.save_cache": [null],
+  "du.newest": [{"dlss": {"version": "310.4.0", "label": "v310.4.0"}}],
+  "du.scan": [[]],
+  "du.anticheat_info": [["", ""]],
+  "du.update": [{"ok": true, "lines": ["swapped"]}],
+  "du.restore": [{"ok": true, "lines": ["restored"]}],
+  "du.set_held": [null],
+  "watch.procs": [[]],
+  "du.running": [""],
+  "video.known": [null]
+ }}

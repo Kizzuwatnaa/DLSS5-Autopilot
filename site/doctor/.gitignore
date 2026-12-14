@@ -1,0 +1,3 @@
+# built by rust/crates/logdoctor/build-wasm.sh (locally and in doctor.yml)
+doctor.wasm
+build.json

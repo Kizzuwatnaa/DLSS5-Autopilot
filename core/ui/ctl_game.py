@@ -17,6 +17,8 @@ when the page opens; the 1.9 window did it on the Tk thread on every pick.
 """
 from __future__ import annotations
 
+import json
+import math
 import os
 import threading
 import time as _time
@@ -24,17 +26,101 @@ import traceback
 import webbrowser
 from pathlib import Path
 
-from .. import (anticheat, autopilot, autotune, community, components, diagnose, dlss, dxvk,
-                feedcfg, games, gpu, gpupref, installer, log, net, optiscaler, pe, prefs, profiles,
-                reengine, reshade_ini, sources, update, video, watch, wincrash)
+from .. import (amdnr, anticheat, autopilot, autotune, benchmark, clip, community, components, diagnose, dlss,
+                dxvk, feedcfg, games, gpu, gpupref, installer, log, net, optiscaler, pe, prefs, probe, profiles,
+                reengine, reshade_ini, setcode, sharecard, sources, update, video, watch, wincrash)
+from .. import i18n
 from .. import mfg as _mfg
 from .. import ownfg
 from .ctl_library import first_line
 
 AUTO = "auto"
 DLSSD_KEEP = "keep"
+# installer.NR_OFF_ROUTES: the routes whose component has an off switch the
+# tool can set ('test without DLSS 5')
+# Attempt.drawing (the in-game probe's word on an autopilot launch), as the
+# result card's list says it
+DRAWING_WORDS = {"drawing": "the probe saw frames drawn", "no-frames": "the probe saw no frames",
+                 "frames-no-feed": "the probe saw frames but no DLSS 5 feed"}
+NR_OFF_ROUTES = (dlss.NATIVE, dlss.BRIDGE, dlss.FEEDER, dlss.RENODX, dlss.UPLIFT, dlss.OPTI, dlss.AMD,
+                 dlss.FOVEATED)
+# OptiScaler's [Framerate] FramerateLimit, offered in fps (0 = off)
+FPS_CAPS = (0, 30, 40, 45, 50, 60, 72, 90, 100, 120, 144, 165, 240)
+# the look dials in whole percents and where unset (-1) sits on the slider:
+# the shader's / add-on's own value
+LOOK_DIALS = {"hp_strength": (0, 100, 50), "hp_threshold": (50, 98, 80),
+              "look_tone": (0, 100, 100), "look_skin": (0, 100, 100),
+              # the foveated route's NrWorkingScale, in percent (0.10-1.00)
+              "fov_scale": (10, 100, 100)}
+FOV_ROWS = ("fov_scale", "fov_preset", "fov_passes", "fov_foveated")
+# 3.0 "use your own file" (#806): one row per installer.OWN_KINDS entry, the
+# path of the person's file ("" = download it)
+OWN_ROWS = ("own_dlssnr", "own_optiscaler", "own_reshade", "own_feeder")
+# the groups 'reset' sets back, by the settings panel's own groups
+RESET_GROUPS = {
+    "setup": ("opti_proxy", "reshade_proxy", "provider", "renodx", "dlssnr", "dlss", "dlssd") + OWN_ROWS,
+    "picture": ("workres", "preset", "nr_preset", "nr_style", "nr_passes", "hdr", "feeder", "opti_build",
+                "hud_untouched", "fps_cap"),
+    "look": ("highlight_protect", "hp_strength", "hp_threshold", "look_tone", "look_skin", "look_mask"),
+    "extras": ("keep_dlss", "fg", "mfg", "own_fg", "dxvk", "feed_helper", "vr", "vr_headset", "remix_swap",
+               "gpu_pref", "probe", "nr_off"),
+    "foveated": FOV_ROWS,
+}
 F10_CLASH = ("!! the overlay key is F10, which is also the standalone add-on's "
              "before/after key - pick another one under 'overlay key'")
+
+
+SITE_INDEX = "games-index.json"
+
+
+def _site_slugs() -> dict:
+    """{exe name, lower case: its address} out of the site's own
+    /games/index.json - fetched and kept in the cache, the cached copy when
+    the site cannot be reached, {} without either. The site gives a game
+    whose name is taken its exe's name as a suffix; only its index knows."""
+    where = Path(str(net.cache_dir())) / SITE_INDEX
+    try:
+        raw = net.fetch_text(community.PAGE_URL + "games/index.json")
+        raw = raw.decode("utf8") if isinstance(raw, bytes) else raw
+        if not isinstance(raw, str):
+            raise ValueError("no text")
+        try:
+            where.write_text(raw, encoding="utf8")
+        except OSError:
+            pass
+    except Exception:
+        try:
+            raw = where.read_text(encoding="utf8")
+        except (OSError, ValueError):
+            raw = ""
+    try:
+        data = json.loads(raw) if raw else {}
+    except (ValueError, RecursionError):
+        data = {}
+    out: dict = {}
+    for x in (data.get("games") if isinstance(data, dict) else None) or []:
+        if isinstance(x, dict) and isinstance(x.get("x"), str) and isinstance(x.get("s"), str) and x["s"]:
+            out.setdefault(x["x"].lower(), x["s"])
+    return out
+
+
+def _bench_exe(g):
+    """The executable the benchmark and the probe are read beside: the
+    install folder's (ReShade and the probe sit beside the exe that runs),
+    under the game's exe name."""
+    return (Path(g.install_dir) / Path(g.exe).name) if g.exe else None
+
+
+def _bench_request_since(d):
+    """The time of the benchmark request waiting in the install folder, or
+    None (benchmark.parse_request of its file)."""
+    try:
+        with open(Path(d) / benchmark.REQUEST, "rb") as f:
+            raw = f.read(4096)
+    except OSError:
+        return None
+    req = benchmark.parse_request(raw.decode("utf-8", "replace"))
+    return req[1] if req else None
 
 
 def _stopped_reason(g) -> str:
@@ -174,7 +260,10 @@ def fault_in_this_folder(crash, install_dir) -> bool:
         here = str(Path(install_dir).resolve()).replace("/", "\\").lower()
     except (OSError, ValueError, TypeError):
         return True
-    return here.rstrip("\\") in mod.lower()
+    # The folder must be followed by a separator: a bare substring test read
+    # C:\Games\X2\a.dll as inside C:\Games\X, and a fault in
+    # another game overrode "never ran" (ctl-fault-folder).
+    return here.rstrip("\\") + "\\" in mod.lower()
 
 
 # OptiScaler's own unload. A process that faults does not write it: Windows
@@ -307,6 +396,7 @@ class GameControl:
         self._auto_stop = False
         self._community = None
         self._watcher = None
+        self.clipping = False
         self._noted_routes: set = set()
         self._f10_said = None
         self._why_full = self._tier_full = ""
@@ -335,8 +425,21 @@ class GameControl:
         self._measured_rows = None
         self._card_measured = None
         self._noted_routes = set()
+        self._worked = {}
         self.result = None
         self.seen_exe = None
+        # 3.0: the benchmark asked of this game ({"since", "state", "result",
+        # "why"}), the built-in DLSS 5 question answered, crash protection
+        self.bench = None
+        job = getattr(self, "_bench_job", None)
+        if job is not None:
+            try:
+                self.root.after_cancel(job)
+            except Exception:
+                pass
+        self._bench_job = None
+        self._builtin_ok = False
+        self._crash_guard = False
 
     def default_settings(self, g) -> dict:
         try:
@@ -351,6 +454,13 @@ class GameControl:
             "dxvk": False, "mfg": False, "vr": False, "remix_swap": swapped, "gpu_pref": True,
             "feed_helper": False,
             "opti_proxy": "", "reshade_proxy": "", "own_fg": "",
+            # 3.0: the in-game probe (on by default), the switches of Dalga
+            # B/F/G and the look dials (-1: the component's own value)
+            "probe": True, "nr_off": False, "hud_untouched": False, "vr_headset": False, "fps_cap": 0,
+            "fov_scale": -1, "fov_preset": -1, "fov_passes": -1, "fov_foveated": True,
+            "highlight_protect": False, "hp_strength": -1, "hp_threshold": -1,
+            "look_tone": -1, "look_skin": -1, "look_mask": -1,
+            "own_dlssnr": "", "own_optiscaler": "", "own_reshade": "", "own_feeder": "",
         }
 
     def _defaults(self) -> dict:
@@ -400,6 +510,7 @@ class GameControl:
                     "seen": self._seen_other_exe_for(g),
                 }
                 extra.update(self._entry_reads(g, sm))
+                extra.update(self._entry_reads_30(g, sup))
                 self.q.put(("entered", (g, sup, fit, extra)))
             except Exception:
                 log.exception(f"reading {g.name}")
@@ -439,6 +550,76 @@ class GameControl:
             out["manifest"], out["installed_opt"] = {}, None
         return out
 
+    @staticmethod
+    def _entry_reads_30(g, sup) -> dict:
+        """3.0's reads for the page, off the Tk thread, once per entry: does
+        the game ship DLSS 5 itself, a foreign foveated hook in the folder,
+        an update that took our files out, the versions that worked, a
+        crash on launch, the probe's last heartbeat, the benchmark, the
+        launch arguments. Each one alone: one failing read leaves the rest."""
+        out: dict = {}
+        d = g.install_dir
+        try:
+            out["builtin_nr"] = list(dlss.built_in_nr(d, g.folder, evidence=list(getattr(sup, "evidence", None) or [])))
+        except Exception:
+            out["builtin_nr"] = []
+        try:
+            out["cheeky"] = str(pe.cheeky_warning(d) or "")
+        except Exception:
+            out["cheeky"] = ""
+        try:
+            up = installer.game_updated(g)
+            out["updated"] = up if isinstance(up, dict) and up.get("offer") else None
+        except Exception:
+            out["updated"] = None
+        try:
+            # the in-game "works" answer becomes a record here too, not only
+            # when the tool was open as the game closed (ctl_watch)
+            autopilot.probe_verdict(g)
+        except Exception:
+            pass
+        try:
+            out["worked"] = bool(installer.worked_versions(d))
+        except Exception:
+            out["worked"] = False
+        try:
+            co = installer.crash_offer(g)
+            out["crash"] = co if isinstance(co, dict) and co.get("text") else None
+        except Exception:
+            out["crash"] = None
+        try:
+            since = diagnose._installed_at(d)
+        except Exception:
+            since = None
+        try:
+            out["probe"] = probe.read(d, since=since)
+        except Exception:
+            out["probe"] = None
+        try:
+            # this install's run only: an earlier install's would be printed
+            # on the card as this one's
+            st, res, why = benchmark.state(d, _bench_exe(g), since)
+            asked = _bench_request_since(d) if st == "pending" else None
+            out["bench"] = {"since": asked, "state": st, "result": res, "why": why} if st != "none" else None
+        except Exception:
+            out["bench"] = None
+        try:
+            out["launch_args"] = str(prefs.launch_args(d) or "")
+        except Exception:
+            out["launch_args"] = ""
+        try:
+            name, why = installer.alternate_proxy(g)
+            out["alt_proxy"] = [str(name), str(why)] if name else None
+        except Exception:
+            out["alt_proxy"] = None
+        try:
+            cards = gpu.list_adapters()
+            out["adapters"] = [a for a in cards if isinstance(a, dict)] if isinstance(cards, list) else []
+            out["second_gpu"] = gpu.second_gpu_nr(out["adapters"])
+        except Exception:
+            out["adapters"], out["second_gpu"] = [], None
+        return out
+
     def _on_entered(self, payload) -> None:
         g, sup, fit, extra = payload
         if g is not self.game:
@@ -447,6 +628,11 @@ class GameControl:
         self.support, self.route_fit = sup, fit
         self.entry = extra
         self._defaults_for = None
+        # the last benchmark this game ran, unless one asked for now waits
+        if not (isinstance(self.bench, dict) and self.bench.get("since")):
+            self.bench = extra.get("bench")
+        self._bench_on_entry()
+        self._builtin_ok = False
         self.settings["dxvk"] = extra.get("dxvk", False)
         self.seen_exe = extra.get("seen")
         self._why_full = str(sup.reason or "")
@@ -532,10 +718,21 @@ class GameControl:
             vendor = gpu.other_vendor()
         except Exception:
             pass
-        self.write("!! no NVIDIA card detected - dlss 5 will not run here", "warn")
         if vendor == "AMD":
-            for line in gpu.AMD_ANSWER.splitlines():
-                self.write("   " + line.strip())
+            # A Radeon has its own route (amd, TheAutomatic's DLSSNR-AMD):
+            # "will not run here" was the answer before that route existed.
+            try:
+                name, arch = gpu.amd_card()
+                why = gpu.amd_refusal(name, arch)
+            except Exception:
+                why = None
+            if why:
+                self.write(f"!! {why}", "warn")
+            else:
+                self.write("> Radeon card: the amd route (TheAutomatic's DLSSNR-AMD) is the route here - "
+                           "pick it and press install", "head")
+            return
+        self.write("!! no NVIDIA or Radeon card detected - none of the routes can run DLSS 5 on this graphics card", "warn")
 
     def watch_this_game(self, g) -> None:
         if g is None:
@@ -625,6 +822,11 @@ class GameControl:
             s["own_fg"] = ""
         if not self.shown_setting("dlssd"):
             s["dlssd"] = DLSSD_KEEP
+        for key in ("nr_off", "hud_untouched", "vr_headset", "highlight_protect"):
+            if not self.shown_setting(key):
+                s[key] = False
+        if not self.shown_setting("fps_cap"):
+            s["fps_cap"] = 0
         if self.work_applies():
             if path == dlss.OPTI:
                 if s["workres"] == 100 or s["workres"] < 50:
@@ -669,6 +871,15 @@ class GameControl:
                 mine.append(("bad", self._swap_note("nvngx_dlssd.dll")))
             if self.route == dlss.STANDALONE and reshade_ini.overlay_key_name() == "F10":
                 mine.append(("warn", F10_CLASH[3:] if F10_CLASH.startswith("!! ") else F10_CLASH))
+        e = getattr(self, "entry", {}) or {}
+        if g is not None and e.get("builtin_nr"):
+            # the game ships DLSS 5 itself: turning it on in the game beats a mod
+            mine.append(("warn", dlss.built_in_nr_note(self.sm)))
+        if g is not None and e.get("cheeky"):
+            mine.append(("bad", str(e["cheeky"])))
+        if g is not None and self.route == dlss.FOVEATED:
+            mine.append(("info", i18n.t("note.fov_f8")))
+            mine.append(("info", i18n.t("note.fov_vr")))
         self.notes = mine + list(self._route_notes)
 
     @staticmethod
@@ -732,10 +943,10 @@ class GameControl:
             # With 'keep the game's own' on and the game's file beside the
             # executable, the install leaves that file alone and never reads
             # this choice; a game with none still gets the build picked here.
-            "dlss": lambda: r not in (dlss.UPSTREAM, dlss.REMIX, dlss.UPLIFT) and not (
+            "dlss": lambda: r not in (dlss.UPSTREAM, dlss.REMIX, dlss.UPLIFT, dlss.AMD, dlss.FOVEATED) and not (
                 bool(self.settings.get("keep_dlss", True)) and self.shown_setting("keep_dlss")
                 and bool((getattr(self, "entry", {}) or {}).get("dlss_beside"))),
-            "keep_dlss": lambda: r not in (dlss.UPSTREAM, dlss.REMIX, dlss.UPLIFT) and (g is None or g.bitness != 32),
+            "keep_dlss": lambda: r not in (dlss.UPSTREAM, dlss.REMIX, dlss.UPLIFT, dlss.AMD, dlss.FOVEATED) and (g is None or g.bitness != 32),
             "dlssd": lambda: self.has_rr() and reshade_routes,
             "workres": lambda: self.work_applies(),
             "preset": lambda: feeder,
@@ -768,6 +979,40 @@ class GameControl:
             "remix_swap": lambda: bool(g) and remix,
             # only where Windows has two GPUs to choose between (#427)
             "gpu_pref": lambda: bool(g) and gpupref.hybrid(),
+            # 3.0. The in-game probe is an add-on: wherever ReShade loads
+            # add-ons (installer._place_probe), the amd route's ReShade side too
+            "probe": lambda: bool(g) and (reshade_routes or (r == dlss.AMD and self._amd_sub() == amdnr.SUB_RESHADE)),
+            # installer.NR_OFF_ROUTES: the component has an off switch
+            "nr_off": lambda: bool(g) and r in NR_OFF_ROUTES,
+            # installer.hud_applies: the pre-SR forks and the amd route's
+            # OptiScaler plugin read it
+            "hud_untouched": lambda: bool(g) and ((opti and optiscaler.is_presr(str(self.settings.get("opti_build") or "")))
+                                                  or (r == dlss.AMD and self._amd_sub() == amdnr.SUB_OPTI)),
+            # the headset mode is the VR layer without a proxy DLL: under 'vr'
+            "vr_headset": lambda: self.shown_setting("vr") and bool(self.settings.get("vr")),
+            "fps_cap": lambda: bool(g) and opti,
+            # CheekyFoveatedDLSS.ini, the foveated route only (installer.FOVEATED_KEYS)
+            "fov_scale": lambda: bool(g) and r == dlss.FOVEATED,
+            "fov_preset": lambda: bool(g) and r == dlss.FOVEATED,
+            "fov_passes": lambda: bool(g) and r == dlss.FOVEATED,
+            "fov_foveated": lambda: bool(g) and r == dlss.FOVEATED,
+            # installer.HP_ROUTES; the dials only while it is on
+            "highlight_protect": lambda: bool(g) and r in (dlss.FEEDER, dlss.BRIDGE),
+            "hp_strength": lambda: self.shown_setting("highlight_protect") and bool(self.settings.get("highlight_protect")),
+            "hp_threshold": lambda: self.shown_setting("hp_strength"),
+            # installer.look_applies: renodx-dlss SF's look, the renodx route
+            "look_tone": lambda: bool(g) and r == dlss.RENODX,
+            "look_skin": lambda: bool(g) and r == dlss.RENODX,
+            "look_mask": lambda: bool(g) and r == dlss.RENODX,
+            "launch_args": lambda: bool(g) and getattr(g, "kind", "") != "video",
+            # installer.OWN_ROUTES: the routes that install that component;
+            # ReShade's own DLL not where ReShade goes in as a layer or
+            # through DXVK (installer.own_file_problem refuses it there)
+            "own_dlssnr": lambda: bool(g) and r in installer.OWN_ROUTES["dlssnr"],
+            "own_optiscaler": lambda: bool(g) and r in installer.OWN_ROUTES["optiscaler"],
+            "own_reshade": lambda: bool(g) and r in installer.OWN_ROUTES["reshade"] and api not in (
+                "Vulkan", "DX9", "DX8") and not self.settings.get("dxvk") and not self.settings.get("vr"),
+            "own_feeder": lambda: bool(g) and r in installer.OWN_ROUTES["feeder"],
         }
         rule = rules.get(key)
         return bool(rule()) if rule is not None else False
@@ -776,6 +1021,27 @@ class GameControl:
         """Read once when the game is entered (a walk of the whole game folder
         for DLSS-G - never on the Tk thread); False until that read lands."""
         return bool((getattr(self, "entry", {}) or {}).get("mfg"))
+
+    def _look_of(self) -> dict:
+        """The renodx look dials the person set, as Options.look carries
+        them ({reshade_ini.LOOK_KEYS name: percent}, AutoMask 0/1)."""
+        s, out = self.settings, {}
+        for key, name in (("look_tone", "LocalToneStrength"), ("look_skin", "SkinStructureStrength")):
+            v = _dial(s.get(key))
+            if v >= 0:
+                out[name] = v
+        m = _int_or(s.get("look_mask"), -1)
+        if m in (0, 1):
+            out["AutoMask"] = m
+        return out
+
+    def _amd_sub(self) -> str:
+        """The amd route's two shapes (amdnr.sub_route), for the game shown."""
+        g, sup = self.game, self.support
+        if g is None:
+            return ""
+        return amdnr.sub_route(g.api, g.bitness, bool(getattr(sup, "native_dlss", False)),
+                               str(getattr(sup, "upscaler", "") or ""))
 
     def _renodx_local(self, sf: bool):
         """The renodx build of your own for this family, as read on entry."""
@@ -799,6 +1065,8 @@ class GameControl:
             if p.is_file() and not optiscaler.is_optiscaler(p):
                 self.write(f"  note: this game already has its own {value}. It is backed up and restored "
                            f"on uninstall, but another name is safer.")
+        elif key == "opti_build" and s.get("nr_preset") not in optiscaler.nr_presets(str(value or ""), self._sm()):
+            s["nr_preset"] = 0
         elif key == "feeder" and value not in ("stable", "pre"):
             self.write(f"> feeder pinned to {value} - the matching DLSS 5 add-on build is chosen for it")
             self.hdr_note(value)
@@ -968,8 +1236,8 @@ class GameControl:
         if key == "renodx":
             fam = "renodx_sf" if self.route == dlss.RENODX else "renodx"
             out = [(AUTO, "auto")] + [(e["label"], e["label"]) for e in self.catalog.get(fam, [])]
-            # read on entry: find_renodx opens every add-on in Downloads and
-            # on the Desktop, and this list is built on every redraw
+            # read on entry: find_renodx gives only the file the person
+            # picked (or None) - nothing is searched for any more
             found = self._renodx_local(self.route == dlss.RENODX)
             if found:
                 out.insert(1, ("local", f"your file: {found.name}"))
@@ -999,7 +1267,9 @@ class GameControl:
         if key == "hdr":
             return [(k, "auto" if k == -1 else v.lower()) for k, v in feedcfg.HDR.items()]
         if key == "nr_preset":
-            return [(k, "auto" if k == 0 else v.lower()) for k, v in optiscaler.NR_PRESETS.items()]
+            # wilsjo2's INT8/FP8/NVFP4 presets, on the cards they run on
+            return [(k, "auto" if k == 0 else v.lower()) for k, v in optiscaler.nr_presets(
+                str(self.settings.get("opti_build") or ""), self._sm()).items()]
         if key == "nr_style":
             return [(k, v.lower()) for k, v in optiscaler.NR_STYLES.items()]
         if key == "nr_passes":
@@ -1019,6 +1289,14 @@ class GameControl:
                                      if k in ownfg.RECIPES]
         if key == "overlay_key":
             return [(k, k) for k in reshade_ini.OVERLAY_KEYS]
+        if key == "fps_cap":
+            return [(v, "off" if v == 0 else f"{v} fps") for v in FPS_CAPS]
+        if key == "fov_preset":
+            return [(-1, "auto")] + [(v, str(v)) for v in range(0, 8)]
+        if key == "fov_passes":
+            return [(-1, "auto")] + [(v, str(v)) for v in (1, 2, 3)]
+        if key == "look_mask":
+            return [(-1, "auto"), (1, "on"), (0, "off")]
         return []
 
     def auto_says(self, key: str) -> str:
@@ -1075,7 +1353,9 @@ class GameControl:
                 nr["WorkingScale"] = round(optiscaler.NR_SCALE_DEFAULT / 100, 2)
             elif route == dlss.OPTI:
                 nr["WorkingScale"] = round(s["workres"] / 100, 2)
-                if s["nr_preset"]:
+                # a preset another build or card was offered is not this one's
+                if s["nr_preset"] and s["nr_preset"] in optiscaler.nr_presets(
+                        str(s.get("opti_build") or ""), self._sm()):
                     nr["Preset"] = s["nr_preset"]
                 if s["nr_style"]:
                     nr["Style"] = s["nr_style"]
@@ -1090,7 +1370,10 @@ class GameControl:
             # config is the feeder's, [DlssNr] OptiScaler's.
             if extra is not None and not other:
                 if route == dlss.FEEDER:
-                    feed = {**(extra.feed or {}), **feed}
+                    ef = dict(extra.feed or {})
+                    if not self.work_applies(route):
+                        ef.pop("work_resolution", None)
+                    feed = {**ef, **feed}
                 if route == dlss.OPTI:
                     nr = {**(extra.nr or {}), **nr}
             feeder = s.get("feeder", "stable")
@@ -1120,6 +1403,22 @@ class GameControl:
                 opti_build=s["opti_build"] if route == dlss.OPTI else "",
                 own_fg=(s.get("own_fg") or "") if route == dlss.OPTI and vis("own_fg") and not other else "",
                 reshade_proxy=s["reshade_proxy"] if vis("reshade_proxy") else "",
+                # 3.0: every switch to the route it is shown for, never to
+                # another one autopilot builds
+                probe=bool(s.get("probe", True)),
+                nr_off=bool(s.get("nr_off")) and vis("nr_off") and not other,
+                hud_untouched=bool(s.get("hud_untouched")) and vis("hud_untouched") and not other,
+                look=self._look_of() if vis("look_tone") and not other else {},
+                crash_guard=bool(self._crash_guard) and not other,
+                vr_headset=bool(s.get("vr_headset")) and vis("vr_headset") and not other,
+                fps_cap=_int_or(s.get("fps_cap"), 0) if vis("fps_cap") and not other else 0,
+                fov=_fov_of(s) if vis("fov_scale") and not other else {},
+                confirm_builtin_nr=bool(self._builtin_ok),
+                highlight_protect=bool(s.get("highlight_protect")) and vis("highlight_protect") and not other,
+                highlight_strength=_dial(s.get("hp_strength")) if vis("hp_strength") and not other else -1,
+                highlight_threshold=_dial(s.get("hp_threshold")) if vis("hp_threshold") and not other else -1,
+                own_files={k[4:]: str(s[k]) for k in OWN_ROWS
+                           if isinstance(s.get(k), str) and s[k] and vis(k) and not other},
             )
         finally:
             self.route = saved
@@ -1133,16 +1432,33 @@ class GameControl:
             return True
         if not ac.present:
             return True
-        return self.shell.ask(f"{ac.summary} is in this game",
-                              f"{ac.found}.\n\nReShade add-ons and anti-cheat do not coexist: the game may "
-                              f"refuse to start, delete the files, or ban the account. Nobody but you "
-                              f"carries that risk.", verb, "cancel", danger=True)
+        return self.shell.ask(i18n.t("ask.anticheat.title", anticheat=ac.summary),
+                              f"{ac.found}.\n\n" + i18n.t("ask.anticheat.body"),
+                              i18n.t("btn.install_anyway" if verb == "install anyway" else "btn.go_on_anyway"),
+                              i18n.t("btn.cancel"), danger=True)
+
+    def _builtin_asked(self) -> bool:
+        """A game that ships DLSS 5 itself (dlss.built_in_nr, read on entry):
+        turning it on in the game beats a mod, so the person is asked before
+        the first write - once per entry, never for a folder we installed
+        into (installer.builtin_nr_refusal asks the same of the record)."""
+        g = self.game
+        found = [str(x) for x in ((getattr(self, "entry", {}) or {}).get("builtin_nr") or [])]
+        if not found or self._builtin_ok or g is None or g.installed:
+            return True
+        if not self.shell.ask(i18n.t("ask.builtin_nr.title"), i18n.t("ask.builtin_nr.body", files=", ".join(found[:2])),
+                              i18n.t("btn.install_anyway"), i18n.t("btn.cancel")):
+            return False
+        self._builtin_ok = True
+        return True
 
     def install(self) -> None:
         g = self.game
         if self.busy or not g or self.support is None or not installer.check_supported(g)[0]:
             return
         if not self._anticheat_ok("install anyway"):
+            return
+        if not self._builtin_asked():
             return
         self.busy, self.action, self.progress = True, "installing", (0, "starting")
         self.job_game = g
@@ -1250,11 +1566,17 @@ class GameControl:
             # the diagnosis described the install this one replaced: a report
             # made now must not carry it under the new route (#761's class)
             self.forget_diagnosis()
+            # what the folder said before this install is history now: the
+            # probe's last launch, the update that took files out, the crash
+            if isinstance(getattr(self, "entry", None), dict):
+                for k in ("probe", "updated", "crash"):
+                    self.entry[k] = None
+            self._crash_guard = False
         self.watch_refresh()
         self.check_stale()
         if not here:
             # the page shows another game: its steps, result and route are its own
-            self.shell.status(f"{g.name if g is not None else 'the game'}: install complete")
+            self.shell.status(i18n.t("status.game_install_complete", game=g.name if g is not None else 'the game'))
             self.refresh("library", soft=True)
             return
         self._defaults_for = None
@@ -1267,9 +1589,14 @@ class GameControl:
         else:
             self.steps = self.route_steps(route)
         self._write_steps(self.steps)
-        self.result = {"kind": "installed", "warnings": list(rep.warnings),
-                       "title": "installed - not recorded" if installer.record_lost(rep) else "installed"}
-        self.shell.status("install complete")
+        title = "installed - not recorded" if installer.record_lost(rep) else "installed"
+        comps = getattr(rep, "components", None)
+        amd_tag = comps.get("dlssnr-amd") if route == dlss.AMD and isinstance(comps, dict) else None
+        if title == "installed" and isinstance(amd_tag, str) and amd_tag:
+            # the amd route's one component: which DLSSNR-AMD build is in
+            title = f"installed - DLSSNR-AMD {amd_tag}"
+        self.result = {"kind": "installed", "warnings": list(rep.warnings), "title": title}
+        self.shell.status(i18n.t("status.install_complete"))
         self.refresh("game")
 
     def _write_steps(self, steps) -> None:
@@ -1296,7 +1623,7 @@ class GameControl:
         self._idle()
         text = str(text)
         self.write(text, "err")
-        self.shell.status("failed" if here else f"{g.name}: failed")
+        self.shell.status(i18n.t("status.failed") if here else i18n.t("status.game_failed", game=g.name))
         # A traceback's last line is the error; a refusal is the whole text -
         # its last line alone was "That file was not written..." without the
         # sentence that named the file.
@@ -1310,20 +1637,28 @@ class GameControl:
             self.offer_crash_report()
         self.refresh("game")
 
-    def autopilot(self, routes: list | None = None, ask: bool = True) -> None:
+    def autopilot(self, routes: list | None = None, ask: bool = True, skip=()) -> None:
         """Install and test. `routes` and ask=False continue a pass the person
         already agreed to - the "try <route>" a watched game offers after the
-        route it had did not work."""
+        route it had did not work. `skip`: the routes a failed result already
+        had ('let autopilot try the rest')."""
         g = self.game
         if self.busy or not g or self.support is None or not installer.check_supported(g)[0]:
             return
         if not self._anticheat_ok("go on anyway"):
             return
+        if not self._builtin_asked():
+            return
         opt = self.opts()
         offer = list(self.support.options or [self.route])
-        planned = autopilot.plan(self.route or opt.path, offer, self._community, g, klass=self.game_class())
+        planned = autopilot.plan(self.route or opt.path, offer, self._community, g, klass=self.game_class(),
+                                 driver=gpu.driver_version() or "")
         if routes:
             routes = [r for r in routes if r in offer] or planned
+        elif skip:
+            # the plan is capped, and it starts with the route that failed
+            routes = ([r for r in planned if r not in skip]
+                      or [r for r in offer if r not in skip and r not in dlss.NEVER_AUTO])
         else:
             routes = planned
         if not routes:
@@ -1362,7 +1697,8 @@ class GameControl:
         self.write(f"=== {g.name}: autopilot ({', '.join(routes)}) ===", "head")
         # why that order, when other people's results put it there
         try:
-            for name, why in autopilot.plan_reasons(routes, self._community, g, klass=self.game_class()):
+            for name, why in autopilot.plan_reasons(routes, self._community, g, klass=self.game_class(),
+                                                     driver=gpu.driver_version() or ""):
                 if why:
                     self.write(f"> {name}: {why}")
         except Exception:
@@ -1418,8 +1754,12 @@ class GameControl:
             left = ""
         tries = []
         for a in getattr(out, "attempts", []) or []:
-            tries.append({"route": getattr(a, "route", ""), "ok": bool(getattr(a, "loaded", False)),
-                          "note": getattr(a, "note", "") or ("loaded" if getattr(a, "loaded", False) else "")})
+            note = getattr(a, "note", "") or ("loaded" if getattr(a, "loaded", False) else "")
+            # what the in-game probe saw on that launch (Attempt.drawing)
+            seen_ = DRAWING_WORDS.get(str(getattr(a, "drawing", "") or ""), "")
+            if seen_:
+                note = f"{note} - {seen_}" if note else seen_
+            tries.append({"route": getattr(a, "route", ""), "ok": bool(getattr(a, "loaded", False)), "note": note})
         # The pass is remembered: when the game closes and its logs say the
         # route that loaded still did not work, the watcher offers the next.
         plan, before = pass_plan or getattr(self, "_pass_plan", None) or (list(out.tried), [])
@@ -1452,8 +1792,8 @@ class GameControl:
         g = self.game
         if self.busy or not g:
             return
-        if not self.shell.ask("uninstall", f"Remove everything this tool put in {g.name}? The game's own "
-                                           f"files are restored.", "uninstall", "keep", danger=True):
+        if not self.shell.ask(i18n.t("ask.uninstall.title"), i18n.t("ask.uninstall.body", game=g.name),
+                              i18n.t("btn.uninstall"), i18n.t("btn.keep"), danger=True):
             return
         self.busy, self.action = True, "uninstalling"
         self.job_game = g
@@ -1560,10 +1900,10 @@ class GameControl:
                 self.write("   play, then close the game - the answer comes up here by itself"
                            if self.watch_on() else
                            "   the tool is watching for it - play, close the game, then press 'did it work?'")
-            self.shell.status(f"started {name}")
+            self.shell.status(i18n.t("status.started", game=name))
         else:
             self.write(f"> {said or 'it did not start from here'}", "warn")
-            self.shell.status(said or "it did not start from here")
+            self.shell.status(said or i18n.t("status.did_not_start"))
 
     # ---------------------------------------------------------------- checks
     def preview(self) -> None:
@@ -1644,6 +1984,47 @@ class GameControl:
             log.exception("compare window")
             self.shell.error("before / after", f"could not open the comparison:\n{e}")
 
+    def clip_offer(self) -> bool:
+        """'record before/after': a clip of the running game, effect on, off,
+        on - only while the watcher sees this installed game running, the one
+        time the switch has a picture to act on."""
+        g = self.game
+        if g is None or self.clipping or not getattr(g, "installed", False):
+            return False
+        try:
+            return bool(self.is_running(g))
+        except Exception:
+            return False
+
+    def record_clip(self) -> None:
+        g = self.game
+        if not self.clip_offer():
+            return
+        self.clipping = True
+        target = g.exe or g.install_dir
+        self.write(f"> recording {clip.DEFAULT_SECONDS:g} s of {g.name}: the effect goes on, off, on - keep "
+                   f"the game in front", "head")
+
+        def work():
+            try:
+                out = clip.record(target, on_log=lambda t: self.q.put(("log", (f"  {t}", ""))))
+                self.q.put(("clipped", (g, str(out), "")))
+            except Exception as e:
+                self.q.put(("clipped", (g, "", str(e) or type(e).__name__)))
+        threading.Thread(target=work, daemon=True).start()
+        self.refresh("game", soft=True)
+
+    def _on_clipped(self, payload) -> None:
+        g, out, err = payload
+        self.clipping = False
+        name = getattr(g, "name", "the game")
+        if out:
+            self.write(f"> {name}: clip saved - {out}", "ok")
+            self.shell.status(f"clip saved: {Path(out).name}")
+        else:
+            self.write(f"[fail] {name}: no clip - {err}", "err")
+        self.refresh("game", soft=True)
+
     def open_folder(self) -> None:
         if self.game:
             webbrowser.open(str(self.game.install_dir))
@@ -1718,10 +2099,10 @@ class GameControl:
         key = self.settings.get("own_fg") or ""
         if self.busy or key not in ownfg.RECIPES:
             return
-        if not self.shell.ask("forget frame generation files",
+        if not self.shell.ask(i18n.t("ask.forget_fg.title"),
                               f"Delete the tool's copy of {ownfg.label(key)}? Every game that has "
                               f"them installed loses them on its next install or uninstall.",
-                              ok="forget", danger=True):
+                              ok=i18n.t("btn.forget"), cancel=i18n.t("btn.cancel"), danger=True):
             return
         ownfg.forget(key)
         if isinstance(getattr(self, "entry", None), dict):
@@ -1744,9 +2125,14 @@ class GameControl:
     # ---------------------------------------------------------------- profiles
     def profile_names(self) -> list[str]:
         try:
-            return ["(none)"] + profiles.list_profiles()
+            names = profiles.list_profiles()
         except Exception:
             return ["(none)"]
+        if not self.work_applies():
+            # Quality/Balanced/Performance are work-area steps only; on this
+            # route and API nothing reads the work area.
+            names = [n for n in names if not profiles.is_builtin(n)]
+        return ["(none)"] + names
 
     def load_profile(self, name: str) -> None:
         self.profile, self.profile_extra = name, None
@@ -1763,6 +2149,12 @@ class GameControl:
         # no route of its own (Options' default would have moved every game
         # it was picked on to the feeder).
         builtin = profiles.is_builtin(name)
+        if builtin and not self.work_applies():
+            self.profile, self.profile_extra = "(none)", None
+            self.write(f"!! profile '{name}' only sets the work area, which {self.route} does not read "
+                       f"on this game", "warn")
+            self.refresh("game", soft=True)
+            return
         if builtin:
             pass
         elif self.support and opt.path in self.support.options:
@@ -1828,15 +2220,47 @@ class GameControl:
                            ("gpu_pref", opt.gpu_pref), ("feed_helper", getattr(opt, "feed_helper", False))):
             if vis(key):
                 s[key] = bool(value)
+        # 3.0 switches, in the order each decides the next one's row
+        if vis("probe"):
+            s["probe"] = bool(getattr(opt, "probe", True))
+        for key in ("nr_off", "vr_headset", "highlight_protect"):
+            if vis(key):
+                s[key] = bool(getattr(opt, key, False))
+        if vis("fps_cap"):
+            cap = _int_or(getattr(opt, "fps_cap", 0), 0)
+            s["fps_cap"] = cap if cap in FPS_CAPS else 0
+        for key, field_ in (("hp_strength", "highlight_strength"), ("hp_threshold", "highlight_threshold")):
+            if vis(key):
+                v = _dial(getattr(opt, field_, -1))
+                lo, hi, _mid = LOOK_DIALS[key]
+                s[key] = v if lo <= v <= hi else -1
+        fov = getattr(opt, "fov", None)
+        if vis("fov_scale") and isinstance(fov, dict):
+            s.update(_fov_settings(fov))
+        look = getattr(opt, "look", None)
+        if vis("look_tone") and isinstance(look, dict):
+            for key, name in (("look_tone", "LocalToneStrength"), ("look_skin", "SkinStructureStrength")):
+                s[key] = _dial(look.get(name))
+            m = look.get("AutoMask")
+            s["look_mask"] = m if isinstance(m, int) and not isinstance(m, bool) and m in (0, 1) else -1
         if vis("feeder"):
             tag = str(opt.feeder_tag or "")
             s["feeder"] = tag if tag and tag not in ("stable", "pre") else ("pre" if opt.feeder_prerelease
                                                                             else "stable")
         if vis("opti_build") and opt.opti_build in optiscaler.BUILDS:
             s["opti_build"] = opt.opti_build
+        # after the build: only the pre-SR builds read it
+        if vis("hud_untouched"):
+            s["hud_untouched"] = bool(getattr(opt, "hud_untouched", False))
         if vis("own_fg"):
             s["own_fg"] = (opt.own_fg if opt.own_fg in ownfg.RECIPES
                            and not ownfg.forgotten(opt.own_fg) else "")
+        own = getattr(opt, "own_files", None)
+        own = own if isinstance(own, dict) else {}
+        for key in OWN_ROWS:
+            if vis(key):
+                v = own.get(key[4:])
+                s[key] = v if isinstance(v, str) else ""
         if vis("opti_proxy"):
             s["opti_proxy"] = opt.opti_proxy if opt.opti_proxy in optiscaler.PROXY_NAMES else ""
         proxy = str(opt.reshade_proxy or "")
@@ -1859,7 +2283,7 @@ class GameControl:
         self._refresh_notes()
 
     def save_profile(self) -> None:
-        name = self.shell.ask_text("save as a profile", "A name for these settings - pick it on any game.")
+        name = self.shell.ask_text(i18n.t("ask.save_profile.title"), i18n.t("ask.save_profile.body"))
         if not name:
             return
         try:
@@ -1876,7 +2300,8 @@ class GameControl:
         if name == "(none)" or profiles.is_builtin(name):
             self.shell.info("profile", "pick one of your own profiles to delete")
             return
-        if self.shell.ask("delete profile", f"Delete the profile '{name}'?", "delete", "keep", danger=True):
+        if self.shell.ask(i18n.t("ask.delete_profile.title"), i18n.t("ask.delete_profile.body", name=name),
+                          i18n.t("btn.delete"), i18n.t("btn.keep"), danger=True):
             profiles.delete(name)
             self.profile, self.profile_extra = "(none)", None
             self.refresh("game", soft=True)
@@ -1897,8 +2322,16 @@ class GameControl:
         route, applies = self.route, self.work_applies()
         klass = self.game_class()
         offer = list(getattr(self.support, "options", None) or [])
+        want_slugs = getattr(self, "_slugs", None) is None
+        if want_slugs:
+            self._slugs = {}
 
         def work():
+            if want_slugs:
+                try:
+                    self.q.put(("slugs", _site_slugs()))
+                except Exception:
+                    pass
             try:
                 data = community.fetch()
                 entry = community.for_game(data, g)
@@ -1922,15 +2355,45 @@ class GameControl:
                     lines.append(said)
             except Exception:
                 pass
-            self.q.put(("community", (g.install_dir, data, lines, rows)))
+            # a game where every shared result failed: the route on the page
+            # is one nobody has reported here yet
+            try:
+                said = community.untried_note(data, g, route)
+                if said:
+                    lines.append(said)
+            except Exception:
+                pass
+            # "apply what worked (n of m)": the settings enough working
+            # results on this route agree on, as the page's own names
+            worked = None
+            try:
+                got, n, of = community.worked_settings(data, g, route)
+                if got:
+                    worked = (route, community.page_settings(got, route), n, of)
+            except Exception:
+                worked = None
+            # every route reported here failed: the offered ones nobody has
+            # a result for, best-ranked first (the notes promise the list)
+            untried: list = []
+            try:
+                names = community.untried_routes(data, g, offer, klass, drv)
+                if isinstance(names, list) and names and community.untried_note(data, g, names[0]):
+                    untried = [str(x) for x in names if isinstance(x, str)]
+            except Exception:
+                untried = []
+            self.q.put(("community", (g.install_dir, data, lines, rows, worked, untried)))
         threading.Thread(target=work, daemon=True).start()
 
     def _on_community(self, payload) -> None:
-        where, data, lines, rows = payload
+        where, data, lines, rows = payload[:4]
         if data is not None:
             self._community = data
         if self.game is None or self.game.install_dir != where:
             return
+        if len(payload) > 4 and payload[4] is not None:
+            self._worked[payload[4][0]] = payload[4][1:]
+        if len(payload) > 5:
+            self._untried = (str(where), list(payload[5] or []))
         if rows is not None:
             self.others, self.others_for = rows, str(where)
         if lines:
@@ -2031,7 +2494,21 @@ class GameControl:
                        "report, you post it.", "head")
         self._autotune(rep, measured)
         self._windows_crash(rep)
+        if working and self._last_crash is None:
+            self._remember_working("did_it_work")
+        self.reread_session()
         self.refresh("game")
+
+    def _remember_working(self, source: str) -> None:
+        """A session marked as working: the installer writes down the
+        component versions it had, which 'roll back' can later put back."""
+        g = self.game
+        if g is None:
+            return
+        try:
+            installer.remember_working(g.install_dir, source)
+        except Exception as e:
+            log.exception("remember_working", e)
 
     def _record_verdict(self, rep, measured) -> None:
         """What the card says afterwards: only the tool's own reading of a session."""
@@ -2222,7 +2699,10 @@ class GameControl:
                     self.write('> set "aim for" in settings and the next session turns this into a setting, '
                                'not just a number to read.', "head")
                 return
-            sug = autotune.suggest(rows, target, m.resolution, self.route or "", m)
+            # one session of the person's own: the shared results for this
+            # game on this route are the second point
+            sug = autotune.suggest(rows, target, m.resolution, self.route or "", m,
+                                   community.for_game(community.cached(), g))
             if sug is None:
                 return
             self.write("")
@@ -2248,27 +2728,177 @@ class GameControl:
         sug, g = self._tune, self.game
         if sug is None or g is None:
             return
-        d, route = g.install_dir, self.route or ""
         self.settings["workres"] = sug.resolution
+        if not self._write_work(sug.resolution):
+            return
+        self._tune = None
+        self.refresh("game", soft=True)
+
+    # what "apply what worked" says it set, in the page's words
+    WORKED_NAMES = {"workres": "work area", "preset": "preset", "nr_preset": "preset", "nr_style": "style",
+                    "nr_passes": "passes", "opti_build": "build", "dlssnr": "NR build",
+                    "provider": "motion vectors", "fg": "frame generation", "mfg": "frame generation"}
+
+    def _worked_fits(self, key: str, v) -> bool:
+        """A shared value lands only where this page would take it: a row
+        on screen for the route, and a value its dropdown offers (a slider
+        or a toggle: the same kind of value it holds)."""
+        if not self.shown_setting(key):
+            return False
+        try:
+            vals = [c for c, _l in self.choices(key)]
+        except Exception:
+            return False
+        if vals:
+            return any(type(c) is type(v) and c == v for c in vals)
+        cur = self.settings.get(key)
+        return isinstance(v, (bool, int)) and type(v) is type(cur)
+
+    def worked_offer(self):
+        """(settings to change, agreeing, of) for 'apply what worked (n of m)',
+        or None: nothing shared for this route, or the page has it all."""
+        g = self.game
+        if g is None or self.busy:
+            return None
+        got = self._worked.get(self.route or "")
+        if not got:
+            return None
+        page, n, of = got
+        if not isinstance(page, dict):
+            return None
+        todo = {k: v for k, v in page.items()
+                if self._worked_fits(k, v) and not (type(self.settings.get(k)) is type(v)
+                                                    and self.settings.get(k) == v)}
+        return (todo, n, of) if todo else None
+
+    def apply_worked(self) -> None:
+        got = self.worked_offer()
+        if got is None:
+            return
+        todo, n, of = got
+        # the build first: it decides which presets the next row offers
+        keys = sorted(todo, key=lambda k: k != "opti_build")
+        done = []
+        for k in keys:
+            if k != "opti_build" and not self._worked_fits(k, todo[k]):
+                continue
+            self.set_setting(k, todo[k])
+            v = todo[k]
+            said = ("on" if v else "off") if isinstance(v, bool) else (f"{v}%" if k == "workres" else str(v))
+            done.append(f"{self.WORKED_NAMES.get(k, k)} {said}")
+        self.write(f"> set what worked for {n} of {of} people here: {', '.join(done)} - press install to "
+                   f"put it in", "ok")
+        self.refresh("game", soft=True)
+
+    def _write_work(self, res) -> bool:
+        """The work area into the installed game now, the way install writes
+        it: the value is read when the game starts."""
+        d, route = self.game.install_dir, self.route or ""
         try:
             if route == dlss.OPTI:
                 optiscaler.enable_nr(d, log=lambda t: self.write(t),
-                                     settings={"WorkingScale": round(sug.resolution / 100.0, 3)})
+                                     settings={"WorkingScale": round(res / 100.0, 3)})
             else:
-                feedcfg.write(d, {"work_resolution": sug.resolution})
-                self.write(f"      dlss5-feed.cfg: work_resolution={sug.resolution}%")
+                feedcfg.write(d, {"work_resolution": res})
+                self.write(f"      dlss5-feed.cfg: work_resolution={res}%")
         except Exception as e:
             self.write(f"[fail] could not write the setting ({e}) - press install instead, it writes the "
                        f"same value.", "err")
-            return
-        self.write(f"> set to {sug.resolution}%. It is read when the game starts, so it applies to the next run "
+            return False
+        self.write(f"> set to {res}%. It is read when the game starts, so it applies to the next run "
                    f"- play again and press 'did it work?' to see where it landed.", "ok")
-        self._tune = None
-        self.refresh("game", soft=True)
+        return True
+
+    def compare_in_result(self) -> bool:
+        """A working answer carries 'before / after' in its own row: the link
+        in the strip under the buttons then steps aside, one of each."""
+        r, g = self.result, self.game
+        return (isinstance(r, dict) and r.get("kind") == "diagnosis" and bool(r.get("ok"))
+                and g is not None and bool(g.installed))
+
+    WORK_TRY = 50            # 'try work area 50%' under a crash
+
+    def work_area_offer(self) -> bool:
+        """'try work area 50%' under a verdict where the game crashed or closed
+        itself: only where the work area is this route's setting, set above
+        that. A lighter pass is the cheapest thing to try first."""
+        r, g = self.result, self.game
+        if self.busy or g is None or not g.installed or not isinstance(r, dict):
+            return False
+        if r.get("kind") != "diagnosis" or r.get("ok"):
+            return False
+        low = str(r.get("title", "")).lower()
+        if "crash" not in low and "closed itself" not in low and "fault" not in low and self._last_crash is None:
+            return False
+        v = self.settings.get("workres", 100)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return False
+        return v > self.WORK_TRY and self.work_applies()
+
+    def try_work_area(self) -> None:
+        if not self.work_area_offer():
+            return
+        self.set_setting("workres", self.WORK_TRY)
+        self._write_work(self.WORK_TRY)
+
+    def rest_routes(self) -> list:
+        """The routes this game is offered that the failed result has not had:
+        not the route it came from, none its autopilot pass already tried,
+        none autopilot never picks by itself."""
+        g, sup = self.game, self.support
+        if g is None or sup is None:
+            return []
+        r = self.result if isinstance(self.result, dict) else {}
+        rep = self._last_diag if r.get("kind") == "diagnosis" else None
+        done = {str(getattr(rep, "route", "") or self.route or "")}
+        plan = self.plans.get(str(g.install_dir)) if isinstance(self.plans, dict) else None
+        tried = plan.get("tried") if isinstance(plan, dict) else None
+        if isinstance(tried, list):
+            done |= {t for t in tried if isinstance(t, str)}
+        return [o for o in (sup.options or []) if o not in done and o not in dlss.NEVER_AUTO]
+
+    def rest_offer(self) -> bool:
+        """'let autopilot try the rest' under a failed result: an install that
+        stopped on a game with nothing in, or a verdict another route could
+        change (verdicts.route_failed) - and a route left to try."""
+        from .. import verdicts
+        r, g = self.result, self.game
+        if self.busy or g is None or not isinstance(r, dict):
+            return False
+        if r.get("kind") == "failed":
+            if g.installed:
+                return False         # an uninstall or a reinstall stopped: not a route question
+        elif (r.get("kind") != "diagnosis" or r.get("ok") or not r.get("ran")
+              or not verdicts.route_failed(str(r.get("title", "")))):
+            return False
+        ok = (self.entry if isinstance(self.entry, dict) else {}).get("ok", (True, ""))
+        return bool(ok[0]) and bool(self.rest_routes())
+
+    def autopilot_rest(self) -> None:
+        if not self.rest_offer():
+            return
+        rest = self.rest_routes()
+        self.autopilot(skip=[o for o in (self.support.options or []) if o not in rest])
+
+    def share_offer(self) -> bool:
+        """'share result': never for an install with the neural pass off
+        ("test without DLSS 5") - that session is not a result of the route."""
+        e = getattr(self, "entry", {}) or {}
+        man = e.get("manifest")
+        return not ((isinstance(man, dict) and man.get("nr_off"))
+                    or getattr(e.get("installed_opt"), "nr_off", False) is True)
 
     def share_result(self) -> None:
         rep, g = self._last_diag, self.game
         if rep is None or g is None:
+            return
+        # the install's own choices (remember_working refuses the same)
+        try:
+            opt0 = installer.options_from_manifest(g.install_dir)
+        except Exception:
+            opt0 = None
+        if getattr(opt0, "nr_off", False) is True:
+            self.write("!! not shared: this install has 'test without DLSS 5' on - the session says nothing about DLSS 5 on this route. Install again with it off, then share.", "warn")
             return
         route = self.route or ""
         from .. import verdicts
@@ -2279,6 +2909,11 @@ class GameControl:
             # and marked, or a "confirm in the tab" verdict beside it would
             # leave the failure out of the list as an unseen outcome.
             worked, said_by = False, "crash"
+        elif seen is None and probe.user_answer((getattr(self, "entry", {}) or {}).get("probe")) is not None:
+            # the person answered in the game's own overlay (the probe's
+            # works / does not work): asked again here it would be twice
+            worked = bool(probe.user_answer(self.entry.get("probe"))[0])
+            said_by = "person"
         elif seen is None:
             # The logs cannot tell (a route that logs no frames, a second
             # hook beside ours): the person watched the game, so they answer.
@@ -2287,13 +2922,13 @@ class GameControl:
             # never share a success. The next question repeats the answer
             # before anything opens, so a stray Esc here is seen and undone.
             worked = self.shell.ask(
-                "share the result",
-                "The logs this report read cannot show whether DLSS 5 ran - you watched the game. "
-                "Did the DLSS 5 picture show in the game?",
-                "it showed", "it did not")
+                i18n.t("ask.share.title"), i18n.t("ask.did_it_show"),
+                i18n.t("btn.it_showed"), i18n.t("btn.it_did_not"))
             said_by = "person"
         else:
             worked = seen == "worked"
+        if worked:
+            self._remember_working("share_result")
         try:
             name, sm = gpu.detect()
         except Exception:
@@ -2310,7 +2945,9 @@ class GameControl:
             api=str(getattr(g, "api", "") or man.get("api") or ""), build=str(man.get("opti_build") or ""),
             gpu_sm=sm, gpu_name=name or "", driver=gpu.driver_version() or "", version=update.VERSION,
             measured=self.measured_for(route), said_by=said_by,
-            upscaler=self.game_class().partition("/")[2])
+            upscaler=self.game_class().partition("/")[2],
+            settings=community.settings_of(man, route or str(man.get("path") or "")),
+            bench=self._bench_share())
         carried = "your card and driver, this tool's version, whether it worked, and the one-line verdict"
         if rec.get("up"):
             carried = "whether the game ships DLSS, FSR or XeSS, " + carried
@@ -2322,20 +2959,36 @@ class GameControl:
                            if (rec.get("route") or route) == dlss.FEEDER else f", {rec['ms']} ms of model a frame")
                           if rec.get("ms") else "")
                        + (f", {rec['fps']} fps" if rec.get("fps") else "") + ")")
+        chosen = rec.get("set")
+        if isinstance(chosen, dict) and chosen:
+            carried += (", and the settings it was installed with ("
+                        + ", ".join(f"{SHARED_SET_NAMES.get(k, k)} "
+                                    + (("on" if v else "off") if isinstance(v, bool) else str(v))
+                                    for k, v in chosen.items()) + ")")
+        ran = community.bench_words(rec.get("bench"))
+        if ran:
+            carried += f", and the benchmark ({ran})"
         if said_by:
             carried = carried.replace("whether it worked", "that it " + ("worked" if worked else "did not work")
                                       + (" (Windows recorded a crash)" if said_by == "crash"
                                          else " (your answer)"))
-        if not self.shell.ask("share the result",
+        if not self.shell.ask(i18n.t("ask.share.title"),
                               "A browser window opens with the result in it - nothing is sent unless you post "
                               f"it. It carries the game's name and executable, the route and build, the graphics "
                               f"api, {carried}. No paths, no user name, nothing else.",
-                              "open it", "cancel"):
+                              i18n.t("btn.open_it"), i18n.t("btn.cancel")):
             return
         try:
             webbrowser.open(community.issue_url(rec, str(getattr(rep, "verdict", ""))))
         except Exception as e:
             self.write(f"[fail] could not open the browser ({e})", "err")
+
+    def _bench_share(self) -> dict | None:
+        """The benchmark a shared result carries (benchmark.share_fields)."""
+        b = self.bench
+        if not isinstance(b, dict) or b.get("state") != "ok":
+            return None
+        return benchmark.share_fields(b.get("result")) or None
 
     def _seen_other_exe_for(self, g):
         if g is None:
@@ -2373,6 +3026,665 @@ class GameControl:
         self.set_exe(other)
         self.write("  press install to set it up beside the executable that actually runs. the files beside the "
                    "old one stay until you uninstall there.", "warn")
+
+    # ================================================================ 3.0: probe, benchmark, card, code
+    BENCH_TICK_MS = 2000
+
+    def probe_view(self) -> dict | None:
+        """What the in-game probe said about the last launch, for the page:
+        {"state": probe.state(), "vram": its line, "tight": over 90%}, or
+        None when no heartbeat of this install was read."""
+        d = (getattr(self, "entry", {}) or {}).get("probe")
+        if not isinstance(d, dict) or self.game is None:
+            return None
+        try:
+            st = probe.state(d, self._installed_route(), now=_time.time())
+            vram = probe.vram_line(d)
+            tight = bool(probe.vram_tight(d))
+        except Exception:
+            return None
+        if st == "unknown" and not vram:
+            return None
+        return {"state": st, "vram": vram, "tight": tight}
+
+    def reread_session(self) -> None:
+        """After a session: the probe's heartbeat and crash protection's
+        offer again, off the Tk thread."""
+        g = self.game
+        if g is None:
+            return
+
+        def work():
+            out: dict = {}
+            d = g.install_dir
+            try:
+                out["probe"] = probe.read(d, since=diagnose._installed_at(d))
+            except Exception:
+                out["probe"] = None
+            try:
+                co = installer.crash_offer(g)
+                out["crash"] = co if isinstance(co, dict) and co.get("text") else None
+            except Exception:
+                out["crash"] = None
+            try:
+                out["worked"] = bool(installer.worked_versions(d))
+            except Exception:
+                out["worked"] = False
+            self.q.put(("session30", (str(d), out)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_slugs(self, payload) -> None:
+        """The site's addresses (_site_slugs), once per window. No redraw:
+        site_url() is asked when the link is pressed, and a redraw here
+        would move a page the person has scrolled."""
+        if isinstance(payload, dict):
+            self._slugs = payload
+
+    def _on_session30(self, payload) -> None:
+        where, out = payload
+        g = self.game
+        if g is None or str(g.install_dir) != where or not isinstance(getattr(self, "entry", None), dict):
+            return
+        self.entry.update(out)
+        self.refresh("game", soft=True)
+
+    def _installed_route(self) -> str:
+        """The route the folder was installed with (its record); the page's
+        dropdown only before there is one."""
+        man = (getattr(self, "entry", {}) or {}).get("manifest")
+        r = man.get("path") if isinstance(man, dict) else None
+        return r if isinstance(r, str) and r else (self.route or "")
+
+    def _installed_probe(self) -> bool:
+        """Did the install put the probe in? Its add-on in the record's files
+        (an install made with the probe off, or before 3.0, has none)."""
+        man = (getattr(self, "entry", {}) or {}).get("manifest")
+        files = man.get("files") if isinstance(man, dict) else None
+        if not isinstance(files, list):
+            return False
+        want = {n.lower() for n in probe.ADDONS}
+        return any(isinstance(f, str) and f.replace("\\", "/").rsplit("/", 1)[-1].lower() in want for f in files)
+
+    def bench_offer(self) -> bool:
+        """'benchmark 60 s': an installed game whose install carries the probe."""
+        g = self.game
+        return (g is not None and bool(g.installed) and not self.busy and self._installed_probe()
+                and benchmark.available(self._installed_route()))
+
+    def _bench_on_entry(self) -> None:
+        """Entering a game: a run asked for earlier is polled again (leaving
+        the page dropped its timer), and a finished run the in-game tab
+        started goes into the aim-for history when it is newer than it."""
+        g, b = self.game, self.bench
+        if g is None or not isinstance(b, dict):
+            return
+        if b.get("state") == "pending":
+            if b.get("since") is not None and self._bench_job is None:
+                self._bench_job = self.root.after(self.BENCH_TICK_MS, self._bench_tick)
+            return
+        res = b.get("result")
+        if b.get("state") != "ok" or not isinstance(res, dict):
+            return
+        try:
+            utc = res.get("utc")
+            rows = autotune.history(g.install_dir)
+            if isinstance(utc, (int, float)) and any(isinstance(x, dict) and isinstance(x.get("at"), (int, float))
+                                                     and x["at"] >= utc for x in rows or []):
+                return
+            benchmark.remember(g.install_dir, res, self._installed_route())
+        except Exception:
+            log.exception("keeping the benchmark as a work-area sample")
+
+    def run_benchmark(self) -> None:
+        g = self.game
+        if g is None or not self.bench_offer():
+            return
+        if isinstance(self.bench, dict) and self.bench.get("state") == "pending":
+            return
+        try:
+            since = benchmark.request(g.install_dir, _bench_exe(g), benchmark.DEFAULT_SECONDS)
+        except (ValueError, benchmark.BenchError) as e:
+            self.shell.error(i18n.t("bench.title"), str(e))
+            return
+        self.bench = {"since": since, "state": "pending", "result": None, "why": benchmark.PENDING}
+        self.write("")
+        half = benchmark.DEFAULT_SECONDS // 2
+        self.write(f"> benchmark asked of {g.name}: {half} s with ReShade's effects on, then {half} s off. "
+                   f"Start the game (or bring it to the front) and stand somewhere - the probe runs it.", "head")
+        self._bench_job = self.root.after(self.BENCH_TICK_MS, self._bench_tick)
+        self.refresh("game", soft=True)
+
+    def cancel_benchmark(self) -> None:
+        g = self.game
+        b = self.bench
+        if g is None or not isinstance(b, dict) or b.get("state") != "pending":
+            return
+        try:
+            benchmark.cancel(g.install_dir, _bench_exe(g))
+        except Exception:
+            pass
+        if self._bench_job is not None:
+            try:
+                self.root.after_cancel(self._bench_job)
+            except Exception:
+                pass
+            self._bench_job = None
+        self.bench = None
+        self.write("> benchmark cancelled")
+        self.refresh("game", soft=True)
+
+    def _bench_tick(self) -> None:
+        self._bench_job = None
+        g, b = self.game, self.bench
+        if g is None or not isinstance(b, dict) or b.get("state") != "pending":
+            return
+        since = b.get("since")
+
+        def work():
+            try:
+                st, res, why = benchmark.state(g.install_dir, _bench_exe(g), since)
+            except Exception as e:
+                st, res, why = "bad", None, first_line(e)
+            if st == "pending":
+                # a failed run writes no result file; the probe's heartbeat
+                # says so, in its own words
+                try:
+                    msg = benchmark.probe_failed(probe.read(g.install_dir), since)
+                except Exception:
+                    msg = None
+                if msg:
+                    st, res, why = "failed", None, msg
+            self.q.put(("bench", (str(g.install_dir), since, st, res, why)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_bench(self, payload) -> None:
+        where, since, st, res, why = payload
+        g, b = self.game, self.bench
+        if g is None or str(g.install_dir) != where or not isinstance(b, dict) or b.get("since") != since \
+                or b.get("state") != "pending":
+            return
+        if st == "pending":
+            # one chain: a timer already set (by entering the page) is it
+            if self._bench_job is None:
+                self._bench_job = self.root.after(self.BENCH_TICK_MS, self._bench_tick)
+            return
+        self.bench = {"since": since, "state": st, "result": res, "why": why}
+        if st == "ok":
+            sm = benchmark.summary(res)
+            self.write("")
+            self.write("=== benchmark ===", "head")
+            for ln in sm.get("lines", []):
+                self.write(f"> {ln}", "ok")
+            try:
+                if benchmark.remember(g.install_dir, res, self._installed_route()):
+                    self.write("  kept as a work-area sample for this game")
+            except Exception:
+                pass
+        else:
+            self.write(f"!! benchmark: {why}", "warn")
+        self.refresh("game", soft=True)
+
+    def bench_view(self) -> dict | None:
+        """The benchmark for the page: {"state", "on", "off", "why"} with
+        frame rates (owner: FPS, not ms), or None when nothing was asked."""
+        b = self.bench
+        if not isinstance(b, dict):
+            return None
+        st = str(b.get("state") or "")
+        out = {"state": st, "on": None, "off": None, "why": str(b.get("why") or "")}
+        if st == "ok":
+            sm = benchmark.summary(b.get("result"))
+            if not sm:
+                return None
+            out["on"], out["off"] = sm.get("on_fps"), sm.get("off_fps")
+        return out
+
+    def make_card(self) -> None:
+        """'make share card': the game, the card, the route and the
+        benchmark as one picture in Pictures. No signature, no watermark."""
+        g = self.game
+        if g is None or self.busy or not g.installed:
+            return
+        try:
+            name, _sm = gpu.detect()
+        except Exception:
+            name = ""
+        drv = gpu.driver_version() or ""
+        b = self.bench if isinstance(self.bench, dict) and self.bench.get("state") == "ok" else None
+        bench = b.get("result") if b else None
+        route = self.route or ""
+        self.shell.status(i18n.t("card.making"))
+
+        def work():
+            try:
+                path = sharecard.make(g.name, g.exe, route=route, gpu_name=str(name or ""), driver=str(drv),
+                                      bench=bench, version=update.VERSION)
+                self.q.put(("card", (g.name, str(path), "")))
+            except sharecard.CardError as e:
+                self.q.put(("card", (g.name, "", str(e))))
+            except Exception as e:
+                log.exception("share card", e)
+                self.q.put(("card", (g.name, "", first_line(e))))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_card(self, payload) -> None:
+        name, path, said = payload
+        if said:
+            self.shell.error(i18n.t("card.failed"), said)
+            return
+        self.write(f"> share card: {path}", "ok")
+        self.shell.status(i18n.t("card.saved", game=name))
+        try:
+            webbrowser.open(str(Path(path).parent))
+        except Exception as e:
+            self.write(f"[fail] could not open the folder ({e})", "err")
+
+    def settings_code(self) -> str:
+        """The settings code (setcode) for the route and settings on the
+        page, or "" when this route has none."""
+        g, route = self.game, self.route or ""
+        if g is None or not route:
+            return ""
+        try:
+            opt = self.opts()
+        except Exception:
+            return ""
+        man = {"path": route, "components": {"dlssnr": opt.dlssnr} if opt.dlssnr else {},
+               "nr": dict(opt.nr or {}), "opti_build": opt.opti_build, "fg": bool(opt.fg),
+               "feed_cfg": dict(opt.feed or {}), "provider": opt.provider, "mfg": bool(opt.mfg)}
+        try:
+            return setcode.encode(route, community.settings_of(man, route))
+        except Exception:
+            return ""
+
+    # ---------------------------------------------------------- launch the game elsewhere
+    def steam_shortcut(self) -> None:
+        """'add to Steam': the game's launch arguments into Steam's shortcut
+        list, for every Steam account on this PC. While Steam runs nothing is
+        written: autopilot.steam_shortcut says the steps to do it by hand."""
+        g = self.game
+        if g is None or self.busy:
+            return
+        try:
+            running = bool(autopilot.steam_running())
+            files = list(autopilot.shortcut_files() or [])
+        except Exception as e:
+            self.shell.error(i18n.t("launch.steam_title"), first_line(e))
+            return
+        if not files:
+            self.shell.error(i18n.t("launch.steam_title"), i18n.t("launch.no_steam"))
+            return
+        said = []
+        for f in (files[:1] if running else files):
+            try:
+                r = autopilot.steam_shortcut(f, g, running)
+                text = str(r[1]) if isinstance(r, (list, tuple)) and len(r) == 2 else ""
+            except Exception as e:
+                text = first_line(e)
+            if text and text not in said:
+                said.append(text)
+        if not said:
+            return
+        self.write("> add to Steam: " + " / ".join(" ".join(s.split()) for s in said))
+        self.shell.info(i18n.t("launch.steam_title"), "\n\n".join(said))
+
+    def copy_launch(self, what: str) -> None:
+        """'copy command line' / 'copy Playnite action': the game with its
+        launch arguments, for a launcher this tool does not write to."""
+        g = self.game
+        if g is None:
+            return
+        try:
+            if what == "playnite":
+                d = autopilot.playnite_action(g)
+                text = "\n".join(f"{k}: {v}" for k, v in d.items()) if isinstance(d, dict) else ""
+            else:
+                text = str(autopilot.launch_line(g) or "")
+        except Exception as e:
+            self.shell.error(i18n.t("launch.copy_title"), first_line(e))
+            return
+        if not text:
+            self.shell.error(i18n.t("launch.copy_title"), i18n.t("launch.no_exe"))
+            return
+        put = getattr(self, "_to_clipboard", None)
+        if put is not None and put(text):
+            self.shell.status(i18n.t("launch.copied"))
+        else:
+            self.shell.info(i18n.t("launch.copy_title"), text)
+
+    def copy_code(self) -> None:
+        code = self.settings_code()
+        if not code:
+            self.shell.error(i18n.t("code.title"), i18n.t("code.none"))
+            return
+        put = getattr(self, "_to_clipboard", None)
+        if put is not None and put(code):
+            self.shell.status(i18n.t("code.copied", code=code))
+            self.write(f"> settings code: {code}")
+        else:
+            self.shell.info(i18n.t("code.title"), code)
+
+    def paste_code(self, text: str | None = None) -> None:
+        """'paste code': a code from the site or a friend, onto this page.
+        The route must be one this game is offered; every value is checked
+        against the dropdown it lands in, as 'apply what worked' does."""
+        g = self.game
+        if g is None or self.busy or self.support is None:
+            return
+        if text is None:
+            text = self.shell.ask_text(i18n.t("code.paste_title"), i18n.t("code.paste_prompt"))
+        if not text or not str(text).strip():
+            return
+        try:
+            route, sets = setcode.decode(str(text))
+        except setcode.CodeError as e:
+            self.shell.error(i18n.t("code.title"), _code_error(str(e)))
+            return
+        if route not in (self.support.options or []):
+            self.shell.error(i18n.t("code.title"), i18n.t("code.not_here", route=community.route_name(route)))
+            return
+        if route != self.route:
+            self.set_setting("route", route)
+        page = community.page_settings(sets, route)
+        if not isinstance(page, dict):
+            page = {}
+        done, skipped = [], []
+        for k in sorted(page, key=lambda k: k != "opti_build"):
+            v = page[k]
+            said = ("on" if v else "off") if isinstance(v, bool) else (f"{v}%" if k == "workres" else str(v))
+            if k != "opti_build" and not self._worked_fits(k, v):
+                # a value this game's page does not offer (another card's
+                # preset, a row this route hides): said, never dropped quietly
+                skipped.append(f"{self.WORKED_NAMES.get(k, k)} {said}")
+                continue
+            self.set_setting(k, v)
+            done.append(f"{self.WORKED_NAMES.get(k, k)} {said}")
+        self.write(f"> settings code {setcode.normal(str(text))}: {route}"
+                   + (f", {', '.join(done)}" if done else "") + " - press install to put it in", "ok")
+        if skipped:
+            self.write(f"  not used here (this game's page does not offer it): {', '.join(skipped)}", "warn")
+        self.shell.status(i18n.t("code.applied"))
+        self.refresh("game", soft=True)
+
+    def community_line(self) -> dict | None:
+        """The line at the top of the game page: what the shared results say
+        for this game - {"ok", "n", "route", "url"} - or None."""
+        g = self.game
+        rows = getattr(self, "others", None) if getattr(self, "others_for", None) == str(getattr(g, "install_dir", "")) else None
+        if g is None or not rows:
+            return None
+        route, ok, n = rows[0]
+        return {"ok": ok, "n": n, "route": route, "url": self.site_url()}
+
+    def site_url(self) -> str:
+        """This game's page on the compatibility site (/games/<slug>/), when
+        the shared results know it; the site's own list otherwise."""
+        g = self.game
+        if g is None:
+            return community.PAGE_URL
+        try:
+            entry = community.for_game(getattr(self, "_community", None) or {}, g)
+        except Exception:
+            entry = None
+        name = entry.get("name") if isinstance(entry, dict) and isinstance(entry.get("name"), str) else ""
+        exe = Path(str(g.exe)).stem if g.exe else ""
+        # the site's own address when its index is here; else its rule
+        # (compat_page.slugs): the name, the exe's name when the name is the
+        # exe or has no letters, "game" without either
+        known = (getattr(self, "_slugs", None) or {}).get(Path(str(g.exe)).name.lower()) if g.exe else None
+        stem = slugify(exe) or "game"
+        slug = known or ((slugify(name or g.name) if (name or g.name) != (Path(str(g.exe)).name if g.exe else "")
+                          else stem) or stem)
+        return community.PAGE_URL + (f"games/{slug}/" if entry else "")
+
+    def open_site(self) -> None:
+        try:
+            webbrowser.open(self.site_url())
+        except Exception as e:
+            self.write(f"[fail] could not open the browser ({e})", "err")
+
+    # ---------------------------------------------------------- repair, rollback, crash
+    def repair_offer(self) -> str:
+        """The update-repair sentence (installer.game_updated), or ""."""
+        g = self.game
+        up = (getattr(self, "entry", {}) or {}).get("updated")
+        if g is None or self.busy or not isinstance(up, dict) or not up.get("offer"):
+            return ""
+        return str(up.get("text") or "")
+
+    def repair(self) -> None:
+        if self.repair_offer():
+            self._job("repair")
+
+    def rollback_offer(self) -> bool:
+        """'go back to what worked' under a failed answer on a game whose
+        earlier session was marked as working."""
+        r, g = self.result, self.game
+        if self.busy or g is None or not g.installed or not isinstance(r, dict):
+            return False
+        if r.get("kind") != "diagnosis" or r.get("ok"):
+            return False
+        return bool((getattr(self, "entry", {}) or {}).get("worked"))
+
+    def rollback(self) -> None:
+        g = self.game
+        if g is None or not self.rollback_offer():
+            return
+        try:
+            chk = installer.rollback_check(g)
+        except Exception as e:
+            self.shell.error(i18n.t("rollback.title"), first_line(e))
+            return
+        if not isinstance(chk, dict) or not chk.get("ok"):
+            self.shell.error(i18n.t("rollback.title"), str((chk or {}).get("text") or ""))
+            return
+        if not self.shell.ask(i18n.t("rollback.title"), str(chk.get("text") or ""), i18n.t("btn.rollback"),
+                              i18n.t("btn.cancel")):
+            return
+        self._job("rollback")
+
+    def crash_offer_text(self) -> str:
+        """Crash protection's question after a crash on launch, or ""."""
+        co = (getattr(self, "entry", {}) or {}).get("crash")
+        if self.busy or self.game is None or not self.game.installed or not isinstance(co, dict):
+            return ""
+        return str(co.get("text") or "") if co.get("offer") else ""
+
+    # ---------------------------------------------------------- 3.0: own files, proxy name, cards
+    OWN_TYPES = {"dlssnr": [("nvngx_dlssnr.dll", "nvngx_dlssnr.dll"), ("dll", "*.dll")],
+                 "optiscaler": [("OptiScaler package", "*.zip *.7z")],
+                 "reshade": [("ReShade DLL", "ReShade64.dll ReShade32.dll *.dll")],
+                 "feeder": [("DLSS5-Feeder add-on", "*.addon64 *.addon32")]}
+
+    def own_value(self, key: str) -> str:
+        """The file name a 'your own file' row shows, "" for the download."""
+        v = self.settings.get(key)
+        return Path(v).name if isinstance(v, str) and v else ""
+
+    def pick_own(self, key: str) -> None:
+        """'choose...' on a 'your own file' row: the file, checked the way
+        a download is (installer.own_file_problem) before it is kept."""
+        g = self.game
+        if g is None or self.busy or key not in OWN_ROWS or not self.shown_setting(key):
+            return
+        kind = key[4:]
+        from tkinter import filedialog
+        p = filedialog.askopenfilename(title=f"your own {installer.OWN_NAMES[kind]}", parent=self.root,
+                                       filetypes=self.OWN_TYPES[kind] + [("all files", "*.*")])
+        if not p:
+            return
+        p = str(Path(p))
+        try:
+            why = installer.own_file_problem(kind, p, g, self.opts())
+        except Exception as e:
+            why = first_line(e)
+        if why:
+            self.shell.error(i18n.t("set.own_file"), str(why))
+            return
+        self.settings[key] = p
+        self.write(f"> {installer.OWN_NAMES[kind]}: your own file {Path(p).name} - press install to use it", "ok")
+        self.refresh("game", soft=True)
+
+    def clear_own(self, key: str) -> None:
+        if key not in OWN_ROWS or self.busy or not self.settings.get(key):
+            return
+        self.settings[key] = ""
+        self.refresh("game", soft=True)
+
+    def alt_proxy_offer(self) -> str:
+        """installer.alternate_proxy's sentence: the game ran and never loaded
+        the proxy, and another name this route loads under is free; ""."""
+        g = self.game
+        alt = (getattr(self, "entry", {}) or {}).get("alt_proxy")
+        if self.busy or g is None or not g.installed or not isinstance(alt, list) or len(alt) != 2:
+            return ""
+        key = "opti_proxy" if self._installed_route() == dlss.OPTI else "reshade_proxy"
+        if self.route != self._installed_route() or not self.shown_setting(key):
+            return ""
+        return str(alt[1])
+
+    def alt_proxy_name(self) -> str:
+        alt = (getattr(self, "entry", {}) or {}).get("alt_proxy")
+        return str(alt[0]) if isinstance(alt, list) and len(alt) == 2 else ""
+
+    def use_alt_proxy(self) -> None:
+        """Install again under the other name."""
+        if not self.alt_proxy_offer():
+            return
+        key = "opti_proxy" if self.route == dlss.OPTI else "reshade_proxy"
+        self.set_setting(key, self.alt_proxy_name())
+        self.install()
+
+    def adapters_view(self) -> dict | None:
+        """The PC's graphics cards for the settings: [(name, memory, arch)]
+        and, with two or more, why NR cannot run on the second one."""
+        e = getattr(self, "entry", {}) or {}
+        cards = e.get("adapters")
+        if not isinstance(cards, list) or not cards:
+            return None
+        rows = []
+        for a in cards:
+            mb = a.get("vram_mb")
+            mem = f"{mb / 1024:.0f} GB" if isinstance(mb, int) and not isinstance(mb, bool) and mb >= 1024 else (
+                f"{mb} MB" if isinstance(mb, int) and not isinstance(mb, bool) and mb > 0 else "")
+            rows.append((str(a.get("name") or a.get("vendor") or "?"), mem, str(a.get("arch") or "")))
+        sec = e.get("second_gpu")
+        why = str(sec.get("why") or "") if isinstance(sec, dict) and len(rows) > 1 else ""
+        return {"cards": rows, "why": why}
+
+    def untried_line(self) -> str:
+        """The offered routes nobody has shared a result for in this game,
+        best-ranked first, when every route reported here failed; ""."""
+        g = self.game
+        hit = getattr(self, "_untried", None)
+        if g is None or not hit or hit[0] != str(g.install_dir) or not hit[1]:
+            return ""
+        return i18n.t("page.untried", routes=", ".join(community.route_name(r) for r in hit[1]))
+
+    def install_nr_off(self) -> None:
+        """Install again with the neural pass off - crash protection's answer."""
+        if not self.crash_offer_text():
+            return
+        self._crash_guard = True
+        self.set_setting("nr_off", True)
+        self.install()
+
+    def _job(self, kind: str) -> None:
+        """repair / rollback: an install with the folder's own record, as
+        installer.repair / installer.rollback run it."""
+        g = self.game
+        if self.busy or g is None:
+            return
+        self.busy, self.action, self.progress = True, "installing", (0, "starting")
+        self.job_game = g
+        self.result = None
+        route = self.route
+        self.write("")
+        self.write(f"=== {g.name}: {kind} ===", "head")
+        self.refresh("game", soft=True)
+        fn = installer.repair if kind == "repair" else installer.rollback
+
+        def work():
+            try:
+                rep = fn(g, on_step=lambda i, n, name: self.q.put(("step", (i, n, name))),
+                         on_prog=lambda p, m: self.q.put(("prog", (p, m))),
+                         on_log=lambda t: self.q.put(("log", t)))
+                self.q.put(("installed", (g, rep, route)))
+            except installer.InstallError as e:
+                self.q.put(("fail", (g, str(e))))
+            except Exception as e:
+                log.exception(kind, e)
+                self.q.put(("fail", (g, traceback.format_exc())))
+        threading.Thread(target=work, daemon=True).start()
+
+    # ---------------------------------------------------------- launch arguments, groups, notes
+    def launch_args(self) -> str:
+        return str((getattr(self, "entry", {}) or {}).get("launch_args") or "")
+
+    def edit_launch_args(self) -> None:
+        g = self.game
+        if g is None or self.busy:
+            return
+        text = self.shell.ask_text(i18n.t("set.launch_args"), i18n.t("set.launch_args.prompt"), self.launch_args())
+        if text is None:
+            return
+        try:
+            kept = prefs.set_launch_args(g.install_dir, text)
+        except Exception as e:
+            self.shell.error(i18n.t("set.launch_args"), first_line(e))
+            return
+        if isinstance(getattr(self, "entry", None), dict):
+            self.entry["launch_args"] = str(kept or "")
+        self.write(f"> launch arguments: {kept}" if kept else "> launch arguments cleared")
+        self.refresh("game", soft=True)
+
+    def group_changed(self, group: str) -> bool:
+        return any(self.shown_setting(k) and self.changed(k) for k in RESET_GROUPS.get(group, ()))
+
+    def reset_group(self, group: str) -> None:
+        """One group of the settings panel back to auto, the rest kept."""
+        keys = RESET_GROUPS.get(group)
+        if not keys or self.game is None or self.busy:
+            return
+        d = self._defaults()
+        for k in keys:
+            if k == "dxvk":
+                self.settings["dxvk"] = bool((getattr(self, "entry", {}) or {}).get("dxvk"))
+            elif k == "workres":
+                self.settings["workres"] = optiscaler.NR_SCALE_DEFAULT if self.route == dlss.OPTI else 100
+            elif k in d:
+                self.settings[k] = d[k]
+        self._refresh_notes()
+        self.write(f"> {group} settings are back on auto")
+        self.refresh("game", soft=True)
+
+    def option_note(self, key: str) -> str:
+        """One line about the value chosen in a dropdown, where its name alone
+        does not say it (ISTEK 7); "" elsewhere."""
+        v = self.settings.get(key)
+        num = isinstance(v, int) and not isinstance(v, bool)    # True is not a value of these
+        if key == "opti_build":
+            full = optiscaler.BUILDS.get(str(v or ""), "")
+            rest = full.split("  -  ", 1)[1] if "  -  " in full else ""
+            return i18n.t_or(f"opt.opti_build.{v or 'default'}", rest)
+        if key == "nr_preset" and num and v:
+            name = str(optiscaler.NR_PRESETS.get(v, "")).lower()
+            fam = "int8" if "int8" in name else "fp8" if "fp8" in name else "nvfp4" if "nvfp4" in name else ""
+            if fam:
+                return i18n.t(f"opt.nr_preset.{fam}")
+            return ""
+        if key == "preset" and num:
+            label = str(feedcfg.PRESETS.get(v, ""))
+            if "legacy CNN" in label:
+                return i18n.t("opt.preset.cnn")
+            if "transformer" in label:
+                return i18n.t("opt.preset.transformer")
+            return ""
+        if key == "nr_passes" and num and v in (2, 3):
+            return i18n.t("opt.nr_passes.n", n=v)
+        if key == "fps_cap" and num and v:
+            return i18n.t("opt.fps_cap.on")
+        return ""
 
     # ================================================================ what to do in the game
     def route_steps(self, route: str, running: bool = False) -> list[tuple[str, str]]:
@@ -2421,12 +3733,32 @@ class GameControl:
                     ("step", "NR stage: Present works in every game; After DLSS runs before the hud in "
                              "64-bit d3d11/d3d12/vulkan games that use dlss"),
                     ("note", "resolution and pass count in the same tab are the fps levers")]
+        elif route == dlss.FOVEATED:
+            out += [("note", "no reshade here - CheekyFoveatedDLSS has its own loader"),
+                    ("step", "turn the game's own DLSS ON - it runs at full cost only in the centre"),
+                    ("step", "press F8 for CheekyFoveatedDLSS's own menu")]
         elif route == dlss.UPSTREAM:
             out += [("note", "reshade's overlay will say 'no .fx files found' - normal on this route"),
                     ("step", "keep the game's own DLSS ON - the network runs before it"),
                     ("step", f"press {key} to open reshade, then the 'NR Pre-Upscale' tab"),
                     ("step", "using DLSS Frame Generation? set cadence to Quality (every frame)"),
                     ("step", "turn OFF the game's own MSAA/SSAA")]
+        elif route == dlss.AMD:
+            sup = self.support
+            sub = amdnr.sub_route(g.api if g else "", g.bitness if g else None,
+                                  bool(getattr(sup, "native_dlss", False)), str(getattr(sup, "upscaler", "") or ""))
+            if sub == amdnr.SUB_OPTI:
+                out += [("step", "turn DLSS, FSR or XeSS on in the game's own settings - DLSSNR-AMD runs as an "
+                                 "OptiScaler plugin on that pass"),
+                        ("step", "press End for NR Control: every NR setting is there"),
+                        ("note", "Insert opens OptiScaler's own menu - upscaling and frame generation only")]
+            else:
+                out += [("step", f"press {key} to open reshade, then its Add-ons page - DLSSNR-AMD's settings "
+                                 f"are there"),
+                        ("note", f"the same settings are in {amdnr.INI} in the game folder")]
+            out.append(("note", "Radeon RX 7000 and 700M/800M graphics run NR only with ACO Mode on - "
+                                + ("NR Control" if sub == amdnr.SUB_OPTI else "the Add-ons page") + " has it"))
+            out.append(("note", f"its log is {amdnr.LOG} in the game folder"))
         elif route in (dlss.NATIVE, dlss.BRIDGE):
             out += [("note", "reshade's overlay will say 'no .fx files found' - normal on this route"),
                     ("step", f"press {key} to open reshade, then the DLSS 5 tab"),
@@ -2468,6 +3800,71 @@ class GameControl:
             out.append(("warn", "RTX 20/30: the pass is heavy on your card - lower the work area or turn v-sync "
                                 "off if the drop is too much"))
         return out
+
+
+# A shared result's settings (community.SET_KEYS), named in the consent
+# question before anything opens
+SHARED_SET_NAMES = {"fg": "frame generation", "mv": "motion vectors", "nr": "NR build", "ob": "OptiScaler build",
+                    "pa": "passes", "pr": "preset", "st": "style", "wa": "work area"}
+
+
+_CODE_KEYS = {setcode.NOT_A_CODE: "code.not_a_code", setcode.NEWER: "code.newer", setcode.TYPO: "code.typo",
+              setcode.NO_ROUTE: "code.no_route", setcode.OUT_OF_RANGE: "code.out_of_range"}
+
+
+def _code_error(text: str) -> str:
+    """setcode's sentence in the window's language."""
+    key = _CODE_KEYS.get(text)
+    return i18n.t(key) if key else text
+
+
+def _int_or(v, default: int) -> int:
+    """A whole number setting (not a bool), or `default`."""
+    return v if isinstance(v, int) and not isinstance(v, bool) else default
+
+
+def _fov_of(s) -> dict:
+    """Options.fov from the foveated rows: CheekyFoveatedDLSS.ini keys, a row
+    on auto left out (the component's own value)."""
+    out = {}
+    sc = _int_or(s.get("fov_scale"), -1)
+    if 10 <= sc <= 100:
+        out["NrWorkingScale"] = sc / 100
+    p = _int_or(s.get("fov_preset"), -1)
+    if 0 <= p <= 7:
+        out["NrPreset"] = p
+    n = _int_or(s.get("fov_passes"), -1)
+    if 1 <= n <= 3:
+        out["NrPasses"] = n
+    out["NrFoveated"] = bool(s.get("fov_foveated", True))
+    return out
+
+
+def _fov_settings(fov: dict) -> dict:
+    """The foveated rows from an install's Options.fov (a record a person can
+    edit: every key checked against its range)."""
+    def num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+    sc, p, n, f = (fov.get(k) for k in ("NrWorkingScale", "NrPreset", "NrPasses", "NrFoveated"))
+    # half away from zero, as the Rust twin rounds (round() would take 12.5 to 12)
+    return {"fov_scale": int(math.floor(sc * 100 + 0.5)) if num(sc) and 0.1 <= sc <= 1.0 else -1,
+            "fov_preset": p if isinstance(p, int) and not isinstance(p, bool) and 0 <= p <= 7 else -1,
+            "fov_passes": n if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 3 else -1,
+            "fov_foveated": bool(f) if isinstance(f, (bool, int)) else True}
+
+
+def _dial(v) -> int:
+    """A look dial as Options carries it: 0-100, or -1 for the component's own."""
+    v = _int_or(v, -1)
+    return v if 0 <= v <= 100 else -1
+
+
+def slugify(text: str) -> str:
+    """The compatibility site's address for a name (compat_page.slugify)."""
+    import re
+    import unicodedata
+    t = unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode()
+    return "-".join(re.findall(r"[a-z0-9]+", t.lower()))[:60].strip("-")
 
 
 def _api_label(api: str) -> str:

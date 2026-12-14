@@ -1,0 +1,42 @@
+{
+ "why": "a search that finds nothing offers 'add a game' and it opens the folder picker",
+ "fixture": "fixture_library.json",
+ "page": "library",
+ "scales": [
+  1.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "type": "zzz"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "exists": "add a game  -  pick the folder it is in",
+    "kind": "Link"
+   },
+   "why": "an empty search offers to add a game"
+  },
+  {
+   "click": "add a game  -  pick the folder it is in",
+   "kind": "Link"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "opened_has": "picker: select the game folder"
+   },
+   "why": "the link asks for the game folder"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

@@ -1,9 +1,21 @@
-"""The video page: DLSS 5 on a file, a link, a webcam or a screen."""
+"""The video page: DLSS 5 on a file, a link, a webcam or a screen, and on
+any window through the mirror (core/mirror.py, experimental)."""
 from __future__ import annotations
 
-from .. import video
+from .. import mirror, video
+from ..i18n import t, t_or
 from . import theme as T
 from .shell import Page
+
+# video.SCALES / video.STYLES are compared and stored as they are; these are
+# only what is drawn for them
+SCALE_KEYS = {"native": "video.scale_native", "4K (3840 wide)": "video.scale_4k"}
+
+
+def _bw(label: str, floor: int, bold: bool = False) -> int:
+    """A button as wide as its words (glyph and padding included), never
+    narrower than the English layout's width."""
+    return max(T.px(floor), T.width(label, T.mono(11, bold)) + T.px(62))
 
 
 class VideoPage(Page):
@@ -16,8 +28,11 @@ class VideoPage(Page):
         self.url_field = None
 
     def shown(self):
-        if video.known() is not None and self.app.cameras is None:
-            self.app.list_sources()
+        a = self.app
+        if video.known() is not None and a.cameras is None:
+            a.list_sources()
+        if a.mirror_proc is None and not a.mirror_busy:
+            a.mirror_look()
 
     def refresh(self) -> int:
         self.shell.redraw()
@@ -37,7 +52,7 @@ class VideoPage(Page):
         try:
             if not self.c.type(line):
                 return False
-            b.set(label=f"{busy}  ·  {p}%", progress=max(0, min(100, p)) / 100)
+            b.set(label=f"{t_or('video.busy_' + busy, busy)}  \u00b7  {p}%", progress=max(0, min(100, p)) / 100)
             self.c.itemconfigure(line, text=T.fit(str(m), T.mono(9), w))
         except Exception:
             return False
@@ -49,8 +64,8 @@ class VideoPage(Page):
         tags = ("page",)
         w = min(width - 2 * pad, T.px(1100))
         # the same header as the library and remix
-        c.create_text(pad, T.px(50), text="video", font=T.mono(22, True), fill=T.TEXT, anchor="w", tags=tags)
-        c.create_text(pad + T.px(2), T.px(84), text="dlss 5 on a video file, a YouTube link, a webcam or your screen",
+        c.create_text(pad, T.px(50), text=t("title.video"), font=T.mono(22, True), fill=T.TEXT, anchor="w", tags=tags)
+        c.create_text(pad + T.px(2), T.px(84), text=t("page.video_sub"),
                       font=T.mono(10), fill=T.MUTED, anchor="w", tags=tags)
         y = T.px(130)
         g = video.known()
@@ -58,7 +73,8 @@ class VideoPage(Page):
         self._busy = None
         if busy:
             p, m = a.video_progress or (0, "")
-            b = k.button(pad, y, T.px(420), f"{busy}  \u00b7  {p}%", None, glyph="refresh", kind="primary", tags=tags)
+            b = k.button(pad, y, T.px(420), f"{t_or('video.busy_' + busy, busy)}  \u00b7  {p}%", None, glyph="refresh",
+                         kind="primary", tags=tags)
             b.set(progress=p / 100)
             line = c.create_text(pad, y + T.px(66), text=T.fit(str(m), T.mono(9), w), font=T.mono(9), fill=T.DIM,
                                  anchor="w", tags=tags)
@@ -66,100 +82,186 @@ class VideoPage(Page):
             y += T.px(100)
         if g is None:
             # what it can do, as four tiles, then the one thing to press
-            tiles = (("file", "a video file", "anything MPC-HC plays"),
-                     ("link", "a YouTube link", "live, or saved first for 4K"),
-                     ("camera", "a webcam", "live, frame by frame"),
-                     ("screen", "your screen", "a window or the desktop"))
+            tiles = (("file", "video.tile_file"), ("link", "video.tile_link"),
+                     ("camera", "video.tile_camera"), ("screen", "video.tile_screen"))
             cols = 4 if w >= T.px(1000) else 2
             gap = T.px(14)
             tw = (w - gap * (cols - 1)) / cols
             th = T.px(92)
-            for i, (glyph, head, line) in enumerate(tiles):
+            for i, (glyph, key) in enumerate(tiles):
                 tx, ty = pad + (i % cols) * (tw + gap), y + (i // cols) * (th + gap)
                 c.create_rectangle(tx, ty, tx + tw, ty + th, fill=T.SURF, outline="", tags=tags)
                 k.glyph(tx + T.px(30), ty + th / 2, glyph, T.AMBER, 16, tags=tags)
-                c.create_text(tx + T.px(60), ty + T.px(36), text=head, font=T.mono(10, True), fill=T.TEXT,
-                              anchor="w", tags=tags)
-                c.create_text(tx + T.px(60), ty + T.px(60), text=T.fit(line, T.mono(9), tw - T.px(72)),
+                c.create_text(tx + T.px(60), ty + T.px(36), text=T.fit(t(key), T.mono(10, True), tw - T.px(72)),
+                              font=T.mono(10, True), fill=T.TEXT, anchor="w", tags=tags)
+                c.create_text(tx + T.px(60), ty + T.px(60), text=T.fit(t(key + "_sub"), T.mono(9), tw - T.px(72)),
                               font=T.mono(9), fill=T.MUTED, anchor="w", tags=tags)
             y += ((len(tiles) + cols - 1) // cols) * (th + gap) + T.px(18)
             if not busy:
-                k.button(pad, y, T.px(280), "set up the player", a.video_setup, glyph="download", kind="primary",
-                         tags=tags, tip=f"a portable {video.PLAYER} in a folder you choose, nothing else is written")
-                hint = f"a portable {video.PLAYER}, in a folder you choose  \u00b7  F6 turns dlss 5 on and off while it plays"
-                c.create_text(pad + T.px(300), y + T.px(23), text=T.fit(hint, T.mono(9), width - 2 * pad - T.px(300)),
+                label = t("btn.setup_player")
+                bw = _bw(label, 280, True)
+                k.button(pad, y, bw, label, a.video_setup, glyph="download", kind="primary",
+                         tags=tags, tip=t("video.setup_tip", player=video.PLAYER))
+                hint = t("video.setup_hint", player=video.PLAYER)
+                hx = pad + bw + T.px(20)
+                # two short lines beside the button rather than a cut one: the
+                # cut half is the F6 key
+                c.create_text(hx, y + T.px(23), text=hint, width=pad + w - hx,
                               font=T.mono(9), fill=T.DIM, anchor="w", tags=tags)
                 y += T.px(80)
+            y = self._mirror(pad, y, w)
             return y + T.px(40)
         # the player itself
         x = pad
         if not busy:
             if g.installed:
-                bb = k.button(x, y, T.px(250), "open the player", a.video_open_player, glyph="play", kind="primary",
-                              tags=tags)
-                x += T.px(262)
-                k.button(x, y, T.px(300), "neural rendering on/off (F6)", a.video_toggle, glyph="refresh", tags=tags)
-                x += T.px(312)
-                k.button(x, y, T.px(180), "settings", lambda: a.open_game(g), glyph="gear", tags=tags)
+                label = t("btn.open_player")
+                bw = _bw(label, 250, True)
+                k.button(x, y, bw, label, a.video_open_player, glyph="play", kind="primary", tags=tags)
+                x += bw + T.px(12)
+                label = t("btn.nr_toggle")
+                bw = _bw(label, 300)
+                if x + bw > pad + w:
+                    x, y = pad, y + T.px(58)
+                k.button(x, y, bw, label, a.video_toggle, glyph="refresh", tags=tags)
+                x += bw + T.px(12)
+                label = t("btn.settings")
+                bw = _bw(label, 180)
+                if x + bw > pad + w:
+                    x, y = pad, y + T.px(58)
+                k.button(x, y, bw, label, lambda: a.open_game(g), glyph="gear", tags=tags)
             else:
-                k.button(x, y, T.px(250), "install", lambda: a.open_game(g), glyph="download", kind="primary",
-                         tags=tags, tip="installs into the player like into a game")
+                label = t("btn.install")
+                k.button(x, y, _bw(label, 250, True), label, lambda: a.open_game(g), glyph="download", kind="primary",
+                         tags=tags, tip=t("video.install_tip"))
         y += T.px(80)
-        # a link
-        y = self._section("a link", pad, y, w)
+        # a link: the box and its two buttons on one row, or the buttons under
+        # the box when the box would be narrower than its placeholder's start
+        y = self._section(t("video.sec_link"), pad, y, w)
         prev = self.url_field.get() if self.url_field else a.video_url
-        fw = w - T.px(420)
-        self.url_field = k.field(pad, y, fw, "https://...   (the clipboard is used when empty)", glyph="link",
+        play_l, dl_l = t("btn.play"), t("btn.download_play")
+        play_w, dl_w = _bw(play_l, 120), _bw(dl_l, 260)
+        beside = play_w + dl_w + T.px(40)
+        one_row = w - beside >= T.px(260)
+        fw = w - beside if one_row else w
+        self.url_field = k.field(pad, y, fw, t("video.url_hint"), glyph="link",
                                  on_enter=lambda: a.video_play_url(self.url_field.get()), tags=tags, value=prev)
-        k.button(pad + fw + T.px(12), y, T.px(120), "play", lambda: a.video_play_url(self.url_field.get()),
+        bx, by = (pad + fw + T.px(12), y) if one_row else (pad, y + T.px(52))
+        k.button(bx, by, play_w, play_l, lambda: a.video_play_url(self.url_field.get()),
                  glyph="play", h=T.px(40), tags=tags, enabled=not busy)
-        k.button(pad + fw + T.px(144), y, T.px(260), "download, then play",
+        k.button(bx + play_w + T.px(12), by, dl_w, dl_l,
                  lambda: a.video_download(self.url_field.get()), glyph="download", h=T.px(40), tags=tags,
                  enabled=not busy)
-        y += T.px(58)
-        k.toggle(pad, y + T.px(8), "4K when downloading", a.video_full, lambda v: setattr(a, "video_full", v),
-                 tags=tags)
-        k.link(pad + T.px(300), y + T.px(8), "downloads folder", lambda: a.video_folder("downloads"),
+        y = by + T.px(58)
+        full_l = t("video.full")
+        k.toggle(pad, y + T.px(8), full_l, a.video_full, lambda v: setattr(a, "video_full", v), tags=tags)
+        lx = pad + max(T.px(300), T.px(30) + T.width(full_l, T.mono(10)) + T.px(30))
+        k.link(lx, y + T.px(8), t("video.downloads_folder"), lambda: a.video_folder("downloads"),
                glyph="folder", tags=tags)
         y += T.px(48)
         # a file
-        y = self._section("a file", pad, y, w)
-        tag, wid = k.link(pad, y + T.px(10), "open a video file...", a.video_open_file, glyph="file", colour=T.TEXT,
-                          tags=tags)
+        y = self._section(t("video.sec_file"), pad, y, w)
+        k.link(pad, y + T.px(10), t("video.open_file"), a.video_open_file, glyph="file", colour=T.TEXT, tags=tags)
         y += T.px(46)
         # render
-        y = self._section("render a file through dlss 5", pad, y, w)
+        y = self._section(t("video.sec_render"), pad, y, w)
         dw = T.px(220)
-        k.dropdown(pad, y, dw, a.video_scale, [(s, s) for s in video.SCALES], lambda v: setattr(a, "video_scale", v),
-                   label="size", tags=tags, enabled=not busy)
-        k.dropdown(pad + dw + T.px(16), y, dw, a.video_style, list(video.STYLES.items()),
-                   lambda v: setattr(a, "video_style", v), label="style", tags=tags, enabled=not busy)
-        k.button(pad + 2 * dw + T.px(32), y + T.px(16), T.px(290), "pick a video and render it", a.video_render,
+        k.dropdown(pad, y, dw, a.video_scale, [(s, t_or(SCALE_KEYS.get(s, ""), s)) for s in video.SCALES],
+                   lambda v: setattr(a, "video_scale", v), label=t("video.size"), tags=tags, enabled=not busy)
+        k.dropdown(pad + dw + T.px(16), y, dw, a.video_style,
+                   [(n, t_or("video.style_" + str(s), str(s))) for n, s in video.STYLES.items()],
+                   lambda v: setattr(a, "video_style", v), label=t("video.style"), tags=tags, enabled=not busy)
+        label = t("btn.render_video")
+        rw = _bw(label, 290)
+        rx, ry = (pad + 2 * dw + T.px(32), y) if 2 * dw + T.px(32) + rw <= w else (pad, y + T.px(70))
+        k.button(rx, ry + T.px(16), rw, label, a.video_render,
                  glyph="play", h=T.px(38), tags=tags, enabled=not busy and g.installed,
-                 tip="runs the model on every frame and writes a new file")
-        k.link(pad + 2 * dw + T.px(32), y + T.px(74), "rendered folder", lambda: a.video_folder("processed"),
+                 tip=t("video.render_tip"))
+        k.link(rx, ry + T.px(74), t("video.rendered_folder"), lambda: a.video_folder("processed"),
                glyph="folder", tags=tags)
-        y += T.px(110)
+        y = ry + T.px(110)
         # capture
-        y = self._section("webcam and screen", pad, y, w)
-        for kind, label, items, cur in (("webcam", "webcam", a.cameras, a.camera),
-                                        ("screen", "screen", a.screens, a.screen)):
+        y = self._section(t("video.sec_capture"), pad, y, w)
+        for kind, items, cur in (("webcam", a.cameras, a.camera), ("screen", a.screens, a.screen)):
             if items is None:
-                opts, value = [("", "looking...")], ""
+                opts, value = [("", t("video.looking"))], ""
             elif not items:
-                opts, value = [("", "none found")], ""
+                opts, value = [("", t("video.none_found"))], ""
             else:
                 opts, value = [(i, i) for i in items], cur
             k.dropdown(pad, y, T.px(420), value, opts,
                        lambda v, kind=kind: setattr(a, "camera" if kind == "webcam" else "screen", v),
-                       label=label, tags=tags, enabled=bool(items))
-            k.button(pad + T.px(436), y + T.px(16), T.px(120), "start", lambda kind=kind: a.capture_start(kind),
+                       label=t("video." + kind), tags=tags, enabled=bool(items))
+            start_l, stop_l = t("btn.start"), t("btn.stop")
+            start_w, stop_w = _bw(start_l, 120), _bw(stop_l, 110)
+            cx, cy = (pad + T.px(436), y) if T.px(448) + start_w + stop_w <= w else (pad, y + T.px(62))
+            k.button(cx, cy + T.px(16), start_w, start_l, lambda kind=kind: a.capture_start(kind),
                      glyph="play", h=T.px(38), tags=tags, enabled=bool(items) and g.installed)
-            k.button(pad + T.px(568), y + T.px(16), T.px(110), "stop", a.capture_stop, glyph="close", h=T.px(38),
-                     tags=tags)
-            y += T.px(76)
-        k.link(pad, y + T.px(6), "look again", a.list_sources, glyph="refresh", colour=T.DIM, tags=tags)
-        return y + T.px(60)
+            k.button(cx + start_w + T.px(12), cy + T.px(16), stop_w, stop_l, a.capture_stop,
+                     glyph="close", h=T.px(38), tags=tags)
+            y = cy + T.px(76)
+        k.link(pad, y + T.px(6), t("video.look_again"), lambda: (a.list_sources(), a.mirror_look()),
+               glyph="refresh", colour=T.DIM, tags=tags)
+        y += T.px(60)
+        y = self._mirror(pad, y, w)
+        return y + T.px(40)
+
+    def _mirror(self, x, y, w):
+        """DLSS 5 on any window: a picker of windows and screens, one button
+        whose label is the next step, and one line saying why or what now."""
+        a, c, k = self.app, self.c, self.kit
+        tags = ("page",)
+        state = a.mirror_state()
+        y = self._section(t("mirror.label"), x, y, w)
+        items = a.mirror_targets
+        if items is None:
+            opts, value = [("", t("video.looking"))], ""
+        elif not items:
+            opts, value = [("", t("video.none_found"))], ""
+        else:
+            opts, value = [(i, i) for i in items], a.mirror_target
+        free = state in ("ready", "absent", "error")
+        k.dropdown(x, y, T.px(420), value, opts, lambda v: setattr(a, "mirror_target", v),
+                   label=t("mirror.target"), tags=tags, enabled=bool(items) and free)
+        busy = state in ("setting up", "starting")
+        if state == "running":
+            label, glyph, kind, cmd = t("mirror.stop"), "close", "secondary", a.mirror_go
+        elif busy:
+            p = (a.mirror_progress or (0, ""))[0]
+            word = t("mirror.busy_setup") if state == "setting up" else t("mirror.busy_start")
+            label, glyph, kind, cmd = f"{word}  \u00b7  {p}%", "refresh", "secondary", None
+        elif state == "absent" or (a.mirror_seen is not None and not a.mirror_seen[1]):
+            label, glyph, kind, cmd = t("mirror.setup_start"), "download", "secondary", a.mirror_go
+        else:
+            label, glyph, kind, cmd = t("mirror.start"), "play", "secondary", a.mirror_go
+        bw = max(_bw(label, 260, True), _bw(t("mirror.setup_start"), 260, True))
+        bx, by = (x + T.px(436), y) if T.px(436) + bw <= w else (x, y + T.px(62))
+        enabled = state == "running" or (free and bool(items))
+        b = k.button(bx, by + T.px(16), bw, label, cmd, glyph=glyph, kind=kind, h=T.px(38), tags=tags,
+                     enabled=enabled or busy, tip=t("mirror.blurb", hotkey=mirror.HOTKEY))
+        if busy:
+            b.set(progress=max(0, min(100, (a.mirror_progress or (0, ""))[0])) / 100)
+        y = by + T.px(76)
+        if state == "running":
+            text, colour = t("mirror.line_running", target=a.mirror_on, hotkey=mirror.HOTKEY), T.OK
+        elif busy:
+            text, colour = str((a.mirror_progress or (0, ""))[1]), T.DIM
+        elif state == "reading":
+            text, colour = t("video.looking"), T.DIM
+        elif state == "refused":
+            text, colour = t("mirror.game_running", game=a.mirror_seen[0]), T.AMBER
+        elif state == "error":
+            text, colour = a.mirror_error, T.WARN
+        elif state == "ready":
+            text, colour = t("mirror.line_ready", hotkey=mirror.HOTKEY), T.DIM
+        else:
+            text, colour = t("mirror.line_absent"), T.DIM
+        if text:
+            item = c.create_text(x, y, text=" ".join(text.split()), font=T.mono(9), fill=colour, anchor="nw",
+                                 width=w, tags=tags)
+            box = c.bbox(item)
+            y += (box[3] - box[1] if box else T.px(16)) + T.px(8)
+        return y
 
     def _section(self, title, x, y, w):
         c = self.c

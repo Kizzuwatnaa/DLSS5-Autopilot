@@ -1,0 +1,81 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "3.0.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+# every crate another crate depends on (cargo warns on an unused entry)
+dlss5-core = { path = "crates/core" }
+dlss5-i18n = { path = "crates/i18n" }
+dlss5-drivernote = { path = "crates/drivernote" }
+dlss5-installbase = { path = "crates/installbase" }
+dlss5-games = { path = "crates/games" }
+dlss5-gpu = { path = "crates/gpu" }
+dlss5-amdnr = { path = "crates/amdnr" }
+dlss5-clip = { path = "crates/clip" }
+dlss5-probe = { path = "crates/probe" }
+dlss5-net = { path = "crates/net" }
+dlss5-prefs = { path = "crates/prefs" }
+dlss5-reshade-ini = { path = "crates/reshade_ini" }
+dlss5-selfupdate = { path = "crates/selfupdate" }
+dlss5-update = { path = "crates/update" }
+dlss5-verdicts = { path = "crates/verdicts" }
+dlss5-vulkan = { path = "crates/vulkan" }
+dlss5-wincrash = { path = "crates/wincrash" }
+dlss5-anticheat = { path = "crates/anticheat" }
+dlss5-autotune = { path = "crates/autotune" }
+dlss5-child = { path = "crates/child" }
+dlss5-dlss = { path = "crates/dlss" }
+dlss5-dxvk = { path = "crates/dxvk" }
+dlss5-feedcfg = { path = "crates/feedcfg" }
+dlss5-gpupref = { path = "crates/gpupref" }
+dlss5-installer = { path = "crates/installer" }
+dlss5-mfg = { path = "crates/mfg" }
+dlss5-openxr = { path = "crates/openxr" }
+dlss5-optiscaler = { path = "crates/optiscaler" }
+dlss5-ownfg = { path = "crates/ownfg" }
+dlss5-reengine = { path = "crates/reengine" }
+dlss5-refw = { path = "crates/refw" }
+dlss5-remix = { path = "crates/remix" }
+dlss5-watch = { path = "crates/watch" }
+dlss5-app = { path = "crates/app" }
+dlss5-autopilot = { path = "crates/autopilot" }
+dlss5-backend = { path = "crates/backend" }
+dlss5-compare = { path = "crates/compare" }
+dlss5-components = { path = "crates/components" }
+dlss5-covers = { path = "crates/covers" }
+dlss5-ctl = { path = "crates/ctl" }
+dlss5-ctl-game = { path = "crates/ctl_game" }
+dlss5-diagnose = { path = "crates/diagnose" }
+dlss5-diagnose-model = { path = "crates/diagnose_model" }
+dlss5-dlssupdate = { path = "crates/dlssupdate" }
+dlss5-library = { path = "crates/library" }
+dlss5-lookout = { path = "crates/lookout" }
+dlss5-profiles = { path = "crates/profiles" }
+dlss5-remixdl = { path = "crates/remixdl" }
+dlss5-remixlist = { path = "crates/remixlist" }
+dlss5-reportout = { path = "crates/reportout" }
+dlss5-sessioncard = { path = "crates/sessioncard" }
+dlss5-video = { path = "crates/video" }
+dlss5-mirror = { path = "crates/mirror" }
+dlss5-benchmark = { path = "crates/benchmark" }
+flate2 = "1"
+crc32fast = "1"
+regex = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+memchr = "2"
+sha2 = "0.10"
+serde = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_System_Com", "Win32_Security"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,22 @@
+[package]
+name = "dlss5-components"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "dlss5_components"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-installbase.workspace = true
+dlss5-net.workspace = true
+dlss5-gpu.workspace = true
+dlss5-amdnr.workspace = true
+dlss5-dlss.workspace = true
+dlss5-optiscaler.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-components"
+path = "src/bin/probe-components.rs"

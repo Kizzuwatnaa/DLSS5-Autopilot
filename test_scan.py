@@ -265,7 +265,7 @@ class ScanTests(unittest.TestCase):
         self.assertFalse(app.busy)
         self.assertEqual(card["kind"], "ready")
         self.assertNotIn(card["status"], ("reading...", "unreadable", "unsupported"))
-        app.shell.status.assert_called_with("scan complete: 1 games")
+        app.shell.status.assert_called_with("scan complete: 1 game")
         app.shell.busy.assert_called_with("")
 
     def test_unreadable_games_do_not_trigger_another_folder_search(self):

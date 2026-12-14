@@ -1,0 +1,69 @@
+{
+ "games": [
+  {
+   "name": "Scanned Game",
+   "folder": "C:\\Games\\libcheck\\scanned",
+   "exe": "C:\\Games\\libcheck\\scanned\\game.exe",
+   "bitness": 64,
+   "api": "DX12",
+   "source": "steam"
+  },
+  {
+   "name": "Hand Added",
+   "folder": "C:\\Games\\libcheck\\hand",
+   "exe": "C:\\Games\\libcheck\\hand\\game.exe",
+   "bitness": 64,
+   "api": "DX12",
+   "source": "Manual"
+  }
+ ],
+ "prefs": {
+  "manual_folders": [
+   "C:\\Games\\libcheck\\hand"
+  ]
+ },
+ "answers": {
+  "library.load": [
+   {
+    "games": [
+     {
+      "g": 0
+     },
+     {
+      "g": 1
+     }
+    ],
+    "rows": [],
+    "changed": []
+   }
+  ],
+  "games.quick_scan": [
+   {
+    "gs": [
+     {
+      "g": 0
+     }
+    ],
+    "fresh": []
+   }
+  ],
+  "games.scan_all": [
+   {
+    "gs": [
+     {
+      "g": 0
+     }
+    ]
+   }
+  ],
+  "art.find": [
+   {
+    "accent": "#4fa3e0",
+    "cover": ""
+   }
+  ],
+  "art.peek": [
+   null
+  ]
+ }
+}

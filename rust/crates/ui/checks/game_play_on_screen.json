@@ -1,0 +1,12 @@
+{"why": "a game with a wide picture: play is on screen as the page opens at 200%, and a real click on it starts the game (the picture is at most 40% of the view)",
+ "fixture": "fixture_game.json",
+ "art": {"Cyberpunk 2077": "fixtures/hero.png"},
+ "scales": [2.0],
+ "steps": [
+  {"wait": 1200},
+  {"open": 1}, {"wait": 2500},
+  {"expect": {"on_screen": "play", "kind": "Button"}, "why": "play is on screen without scrolling"},
+  {"expect": {"on_screen": "did it work?", "kind": "Button"}, "why": "and the check beside it"},
+  {"click": "play", "kind": "Button"}, {"wait": 1000},
+  {"expect": {"called": "autopilot.start"}, "why": "play starts the game"},
+  {"quit": true}]}

@@ -1,0 +1,15 @@
+[package]
+name = "dlss5-diagnose-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-vulkan.workspace = true
+serde_json.workspace = true
+windows-sys = { workspace = true }
+
+[[bin]]
+name = "probe-diagnose_model"
+path = "src/bin/probe-diagnose_model.rs"

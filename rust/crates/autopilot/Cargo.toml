@@ -1,0 +1,29 @@
+[package]
+name = "dlss5-autopilot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "dlss5_autopilot"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-installbase.workspace = true
+dlss5-games.workspace = true
+dlss5-net.workspace = true
+dlss5-vulkan.workspace = true
+dlss5-wincrash.workspace = true
+dlss5-installer.workspace = true
+dlss5-dlss.workspace = true
+dlss5-anticheat.workspace = true
+dlss5-watch.workspace = true
+dlss5-child.workspace = true
+dlss5-probe.workspace = true
+dlss5-prefs.workspace = true
+dlss5-stream = { path = "../stream" }
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-autopilot"
+path = "src/bin/probe-autopilot.rs"

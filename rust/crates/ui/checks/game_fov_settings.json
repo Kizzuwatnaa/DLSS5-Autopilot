@@ -1,0 +1,15 @@
+{"why": "the foveated route: its four rows (Options.fov) read back from the install record, and the group reset",
+ "fixture": "fixture_fov.json",
+ "scales": [1.0, 2.0, 3.5],
+ "steps": [
+  {"wait": 1200},
+  {"open": 1}, {"wait": 1500},
+  {"click": "settings", "kind": "Button"}, {"wait": 700},
+  {"expect": {"exists": "full DLSS 5 in the centre only", "kind": "Toggle"}, "why": "NrFoveated"},
+  {"expect": {"exists": "preset", "kind": "Dropdown"}, "why": "NrPreset 0-7"},
+  {"expect": {"exists": "passes", "kind": "Dropdown"}, "why": "NrPasses 1-3"},
+  {"expect": {"exists": "reset", "kind": "Link"}, "why": "the record differs from auto: the group's reset shows"},
+  {"click": "full DLSS 5 in the centre only", "kind": "Toggle"}, {"wait": 600},
+  {"expect": {"exists": "full DLSS 5 in the centre only", "kind": "Toggle"}, "why": "the row stays after a real click"},
+  {"expect": {"absent": "report it"}, "why": "no internal error"},
+  {"quit": true}]}

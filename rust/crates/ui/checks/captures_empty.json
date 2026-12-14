@@ -1,0 +1,44 @@
+{
+ "why": "a folder with no captures in it",
+ "fixture": "fixtures/captures.json",
+ "page": "captures",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "state: the capture folders hold no captures yet",
+    "kind": "Mark"
+   },
+   "why": "an empty folder is its own state"
+  },
+  {
+   "expect": {
+    "exists": "open pictures folder",
+    "kind": "Link"
+   },
+   "why": "the folder that exists can be opened"
+  },
+  {
+   "click": "open pictures folder",
+   "kind": "Link"
+  },
+  {
+   "expect": {
+    "opened_has": "caphome_empty"
+   },
+   "why": "it opens"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "env": {
+  "DLSS5_CAPTURE_ROOT": "rust\\crates\\ui\\checks\\fixtures\\caphome_empty"
+ }
+}

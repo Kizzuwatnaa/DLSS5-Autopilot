@@ -1,0 +1,29 @@
+{
+ "why": "ctrl+O opens the folder picker",
+ "fixture": "fixture_library.json",
+ "page": "library",
+ "scales": [
+  1.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "key": "O",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "opened_has": "picker: select the game folder"
+   },
+   "why": "ctrl+O asks for the game folder"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

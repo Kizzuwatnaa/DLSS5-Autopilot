@@ -1,0 +1,184 @@
+{
+ "why": "the four dropdowns show their default, the wheel leaves them, a pick sets them",
+ "fixture": "fixtures/video_player.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "value": "size",
+    "kind": "Dropdown",
+    "is": "native"
+   },
+   "why": "size shows its default"
+  },
+  {
+   "expect": {
+    "value": "style",
+    "kind": "Dropdown",
+    "is": "0"
+   },
+   "why": "style shows its default"
+  },
+  {
+   "expect": {
+    "value": "webcam",
+    "kind": "Dropdown",
+    "is": "Cam A"
+   },
+   "why": "the webcam is the first found"
+  },
+  {
+   "expect": {
+    "value": "screen",
+    "kind": "Dropdown",
+    "is": "Screen 1"
+   },
+   "why": "the screen is the first found"
+  },
+  {
+   "wheel": "size",
+   "kind": "Dropdown",
+   "dy": 1
+  },
+  {
+   "wheel": "size",
+   "kind": "Dropdown",
+   "dy": -1
+  },
+  {
+   "wheel": "style",
+   "kind": "Dropdown",
+   "dy": 1
+  },
+  {
+   "wheel": "webcam",
+   "kind": "Dropdown",
+   "dy": -1
+  },
+  {
+   "wheel": "screen",
+   "kind": "Dropdown",
+   "dy": -1
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "value": "size",
+    "kind": "Dropdown",
+    "is": "native"
+   },
+   "why": "the wheel did not change size"
+  },
+  {
+   "expect": {
+    "value": "style",
+    "kind": "Dropdown",
+    "is": "0"
+   },
+   "why": "the wheel did not change style"
+  },
+  {
+   "expect": {
+    "value": "webcam",
+    "kind": "Dropdown",
+    "is": "Cam A"
+   },
+   "why": "the wheel did not change the webcam"
+  },
+  {
+   "expect": {
+    "value": "screen",
+    "kind": "Dropdown",
+    "is": "Screen 1"
+   },
+   "why": "the wheel did not change the screen"
+  },
+  {
+   "click": "size",
+   "kind": "Dropdown"
+  },
+  {
+   "click": "2x",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "value": "size",
+    "kind": "Dropdown",
+    "is": "2x"
+   },
+   "why": "a pick sets size"
+  },
+  {
+   "click": "style",
+   "kind": "Dropdown"
+  },
+  {
+   "click": "cinematic",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "value": "style",
+    "kind": "Dropdown",
+    "is": "2"
+   },
+   "why": "a pick sets style"
+  },
+  {
+   "click": "webcam",
+   "kind": "Dropdown"
+  },
+  {
+   "click": "Cam B",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "value": "webcam",
+    "kind": "Dropdown",
+    "is": "Cam B"
+   },
+   "why": "a pick sets the webcam"
+  },
+  {
+   "click": "screen",
+   "kind": "Dropdown"
+  },
+  {
+   "click": "Screen 2",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "value": "screen",
+    "kind": "Dropdown",
+    "is": "Screen 2"
+   },
+   "why": "a pick sets the screen"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

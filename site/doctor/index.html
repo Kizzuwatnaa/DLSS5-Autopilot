@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DLSS 5 log doctor</title>
+<meta name="description" content="Drop your DLSS 5 logs and read what went wrong. Runs in your browser; nothing is uploaded.">
+<style>
+  :root {
+    --bg: #0a0b0d; --surf: #14161a; --surf2: #1b1e23; --line: #23272d;
+    --text: #ece9e2; --muted: #8c929b; --dim: #5a6069; --amber: #e6ac50;
+    --ok: #86d493; --warn: #ec6f5f; --log: #08090b;
+    --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font: 15px/1.55 var(--mono); }
+  main { max-width: 920px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; color: var(--amber); font-weight: 700; }
+  h2 { font-size: 13px; margin: 28px 0 8px; color: var(--muted); font-weight: 400; text-transform: uppercase; letter-spacing: .08em; }
+  p { margin: 0 0 10px; }
+  a { color: var(--amber); }
+  a:hover { color: var(--text); }
+  .lead { color: var(--muted); margin-bottom: 22px; }
+  .private { color: var(--ok); font-size: 13px; }
+  #drop {
+    border: 1px dashed var(--line); background: var(--surf); padding: 18px; text-align: center;
+    color: var(--muted); cursor: pointer;
+  }
+  #drop.over, #drop:hover { border-color: var(--amber); color: var(--text); }
+  #drop:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  #picked { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  #picked li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border-bottom: 1px solid var(--line); }
+  #picked button { background: none; border: 0; color: var(--dim); cursor: pointer; font: inherit; }
+  #picked button:hover { color: var(--warn); }
+  textarea, input, select {
+    width: 100%; background: var(--log); color: var(--text); border: 1px solid var(--line);
+    font: 13px/1.45 var(--mono); padding: 8px 10px;
+  }
+  textarea { min-height: 120px; resize: vertical; }
+  textarea:focus, input:focus, select:focus { outline: none; border-color: var(--amber); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 14px; }
+  details.more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px; }
+  details.more summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 12px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+  button.go {
+    background: var(--amber); color: var(--bg); border: 0; padding: 10px 22px; font: 700 15px var(--mono); cursor: pointer;
+  }
+  button.go:hover { filter: brightness(1.1); }
+  button.go:disabled { background: var(--surf2); color: var(--dim); cursor: default; }
+  button.plain { background: var(--surf2); color: var(--text); border: 1px solid var(--line); padding: 9px 16px; font: 14px var(--mono); cursor: pointer; }
+  button.plain:hover { border-color: var(--amber); }
+  #status { color: var(--muted); font-size: 13px; }
+  #result { margin-top: 30px; border-top: 1px solid var(--line); padding-top: 18px; }
+  #headline { font-size: 19px; font-weight: 700; color: var(--amber); margin: 0 0 10px; }
+  #headline.good { color: var(--ok); }
+  #whose { padding: 10px 12px; background: var(--surf); border-left: 3px solid var(--amber); margin-bottom: 6px; }
+  #whose b { color: var(--text); }
+  #steps { padding-left: 22px; margin: 0; }
+  #steps li { margin-bottom: 10px; }
+  .newer { color: var(--warn); }
+  .note { color: var(--muted); font-size: 13px; }
+  .finding { border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .finding .lvl { display: inline-block; min-width: 46px; font-size: 12px; color: var(--dim); }
+  .finding .lvl.bad { color: var(--warn); }
+  .finding .lvl.warn { color: var(--amber); }
+  .finding .lvl.ok { color: var(--ok); }
+  .finding .detail { color: var(--muted); font-size: 13px; margin: 4px 0 0 46px; white-space: pre-wrap; }
+  footer { margin-top: 44px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--dim); font-size: 12px; }
+  footer a { color: var(--muted); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>DLSS 5 log doctor</h1>
+  <p class="lead">Drop the logs a DLSS 5 install left in the game folder and read what went wrong, whose bug it is, and what to do next. It reads the logs of the components listed below, whichever tool installed them.</p>
+  <p class="private">Nothing leaves this browser: the logs are read here, in this tab, and sent nowhere.</p>
+
+  <h2>1. Logs</h2>
+  <div id="drop" tabindex="0" role="button" aria-describedby="drop-help">
+    Drop files here, or click to pick them
+    <div id="drop-help" class="note">ReShade.log, dlss5-feed.log, OptiScaler.log, dlssnr-amd.log, dlss5-bridge.log, standalone-dlssnr.log, remix-dxvk.log, OptiScaler.ini, ReShade.ini, or a DLSS5-Autopilot bug report</div>
+  </div>
+  <input id="files" type="file" multiple hidden>
+  <ul id="picked"></ul>
+  <label for="paste">Or paste a log, or a whole DLSS5-Autopilot bug report</label>
+  <textarea id="paste" spellcheck="false" placeholder="paste here"></textarea>
+
+  <details class="more" id="more">
+    <summary>2. What you know (optional - a report already carries all of this)</summary>
+    <div class="grid">
+      <div>
+        <label for="route">Route</label>
+        <select id="route">
+          <option value="">read it from the logs</option>
+          <option value="feeder">feeder (DLSS5-Feeder)</option>
+          <option value="bridge">bridge (dlss5-bridge)</option>
+          <option value="upstream">upstream (neural-upstream)</option>
+          <option value="standalone">standalone (DLSS5-Reshade-AIO)</option>
+          <option value="optiscaler">optiscaler (OptiScaler DLSS-NR build)</option>
+          <option value="renodx">renodx (RenoDX DLSS 5 build)</option>
+          <option value="native">native (RenoDX add-on alone)</option>
+          <option value="uplift">uplift (GITC-Uplift)</option>
+          <option value="remix">remix (RTX Remix runtime)</option>
+          <option value="amd">amd (DLSSNR-AMD)</option>
+        </select>
+      </div>
+      <div>
+        <label for="api">Graphics API</label>
+        <select id="api">
+          <option value="">not sure</option>
+          <option>DX12</option><option>DX11</option><option>DX10</option><option>DX9</option>
+          <option>DX8</option><option>Vulkan</option><option>OpenGL</option>
+        </select>
+      </div>
+      <div>
+        <label for="bits">Game is</label>
+        <select id="bits"><option value="">64-bit</option><option value="32">32-bit</option></select>
+      </div>
+      <div>
+        <label for="started">Did the game start?</label>
+        <select id="started">
+          <option value="">it started (or not sure)</option>
+          <option value="closed itself">it started, then closed itself</option>
+          <option value="never started">it never started</option>
+        </select>
+      </div>
+      <div>
+        <label for="gpu">Driver version</label>
+        <input id="gpu" placeholder="e.g. 591.44" autocomplete="off">
+      </div>
+      <div>
+        <label for="exe">Game executable</label>
+        <input id="exe" placeholder="e.g. Game-Win64-Shipping.exe" autocomplete="off">
+      </div>
+    </div>
+    <label for="event">Windows fault, if Event Viewer has one ("Faulting module name" line)</label>
+    <input id="event" placeholder="e.g. Game.exe faulted in dxgi.dll 0xc0000005" autocomplete="off">
+  </details>
+
+  <div class="row">
+    <button class="go" id="go" disabled>Read the logs</button>
+    <button class="plain" id="clear" type="button">Clear</button>
+    <span id="status" role="status">Loading the diagnosis...</span>
+  </div>
+
+  <section id="result" hidden aria-live="polite">
+    <p id="headline"></p>
+    <div id="whose"></div>
+    <div id="newer"></div>
+    <h2>What to do</h2>
+    <ol id="steps"></ol>
+    <div id="notes"></div>
+    <h2>Everything it found</h2>
+    <div id="findings"></div>
+  </section>
+
+  <footer>
+    <p><a href="https://github.com/Kizzuwatnaa/DLSS5-Autopilot/releases/latest">Get DLSS5-Autopilot</a>, which installs DLSS 5 and reads these logs for you.
+      &nbsp;|&nbsp; <a id="bug" href="https://github.com/Kizzuwatnaa/DLSS5-Autopilot/issues/new">Report a bug</a> (attach the logs yourself; this page sends nothing).</p>
+    <p id="credits">The components these logs come from, and their authors:
+      <a href="https://github.com/crosire/reshade">ReShade</a> (crosire) &middot;
+      <a href="https://github.com/jlrouzies-fr/DLSS5-Feeder">DLSS5-Feeder</a> (jlrouzies-fr) &middot;
+      <a href="https://github.com/NIGos/dlss5-bridge">dlss5-bridge</a> (NIGos) &middot;
+      <a href="https://github.com/matiasLombo/neural-upstream">neural-upstream</a> (matiasLombo) &middot;
+      <a href="https://github.com/kibblerz/DLSS5-Reshade-AIO">DLSS5-Reshade-AIO</a> (kibblerz) &middot;
+      <a href="https://github.com/clshortfuse/renodx">RenoDX DLSS 5 add-ons</a> (Krish, ShortFuse) &middot;
+      <a href="https://github.com/ghostinthecamera/GITC-Uplift">GITC-Uplift</a> (ghostinthecamera) &middot;
+      <a href="https://github.com/optiscaler/OptiScaler">OptiScaler</a> and its DLSS-NR forks by
+      <a href="https://github.com/Dagherbou/OptiScaler_DLSSNR">Dagherbou</a>,
+      <a href="https://github.com/y4my4my4m/OptiScaler_DLSSNR_Multipass_MFG">y4my4my4m</a>,
+      <a href="https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass">wilsjo2</a>,
+      <a href="https://github.com/Janblade/OptiScaler-F5-DLSSNR-Multipass">Janblade</a> and
+      <a href="https://github.com/jlrouzies-fr/OptiScaler-DLSSNR-PreSR-Multipass">jlrouzies-fr</a> &middot;
+      <a href="https://github.com/lunks/dxvk-remix-plus-dlssnr">dxvk-remix-plus-dlssnr</a> (lunks) &middot;
+      <a href="https://github.com/TheAutomatic/DLSSNR-AMD">DLSSNR-AMD</a> (TheAutomatic).</p>
+    <p id="stamp">Diagnosis from DLSS5-Autopilot.</p>
+  </footer>
+</main>
+<script src="doctor.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

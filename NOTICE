@@ -9,3 +9,17 @@ its release archives.
 
 The component-by-component list, with each project and its licence, is
 in README.md under "Credits and licensing".
+
+The dlss5-probe ReShade add-on (probe/, shipped as dlss5-probe.addon64 and
+dlss5-probe.addon32) is built from this repository's source together with:
+
+- ReShade add-on headers (probe/third_party/reshade/include), crosire/reshade
+  v6.8.0, commit 18deaa52de0c425a78b329e9cb3c497281cd00ec, BSD-3-Clause
+  (the header files say BSD-3-Clause OR MIT); probe/third_party/reshade/LICENSE.md.
+  https://github.com/crosire/reshade
+- Dear ImGui header (probe/third_party/imgui), ocornut/imgui v1.92.5-docking,
+  commit af84778eeaab75bee0b54420f3157cf3ee00618f, MIT;
+  probe/third_party/imgui/LICENSE.txt. https://github.com/ocornut/imgui
+- stb_image_write.h (probe/third_party/stb), nothings/stb v1.19, commit
+  6b5799bae8a1fe3792691ef4b72ae26434c3e799, public domain or MIT (the
+  licence text is at the end of the file). https://github.com/nothings/stb

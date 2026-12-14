@@ -1,0 +1,29 @@
+{
+ "clock": 1700000000,
+ "games": [],
+ "answers": {
+  "library.load": [
+   {
+    "games": [],
+    "rows": []
+   }
+  ],
+  "du.load_cache": [
+   {}
+  ],
+  "du.held": [
+   false
+  ],
+  "video.known": [
+   null
+  ],
+  "video.default_dir": [
+   "C:\\Players\\mpc"
+  ],
+  "video.prepare": [
+   {
+    "g": null
+   }
+  ]
+ }
+}

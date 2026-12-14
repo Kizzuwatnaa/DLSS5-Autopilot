@@ -1,0 +1,72 @@
+{
+ "why": "at 350% the rail folds the last pages into 'more': its menu opens them, the rail keeps whole items",
+ "scales": [
+  3.5
+ ],
+ "steps": [
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "exists": "nav_more",
+    "kind": "Item"
+   },
+   "why": "the rail has a more item at 350%"
+  },
+  {
+   "expect": {
+    "whole": "Item",
+    "label": "nav_"
+   },
+   "why": "every rail item is whole"
+  },
+  {
+   "click": "nav_more"
+  },
+  {
+   "expect": {
+    "layers_min": 1
+   },
+   "why": "more opens its menu"
+  },
+  {
+   "click": "remix",
+   "kind": "MenuRow"
+  },
+  {
+   "expect": {
+    "page": "remix"
+   },
+   "why": "more: remix"
+  },
+  {
+   "click": "nav_more"
+  },
+  {
+   "click": "vr",
+   "kind": "MenuRow"
+  },
+  {
+   "expect": {
+    "page": "vr"
+   },
+   "why": "more: vr"
+  },
+  {
+   "click": "nav_more"
+  },
+  {
+   "click": "nav_more"
+  },
+  {
+   "expect": {
+    "layers": 0
+   },
+   "why": "a second click on more closes it"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

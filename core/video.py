@@ -376,7 +376,7 @@ def _probe(folder: Path, src: Path) -> tuple[int, int, float, int]:
         [str(tools_dir(folder) / FFPROBE), "-v", "error", "-select_streams", "v:0",
          "-show_entries", "stream=width,height,r_frame_rate,nb_frames",
          "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1",
-         str(src)], capture_output=True, text=True,
+         str(src)], capture_output=True, text=True, encoding="utf-8", errors="replace",
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
     d = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
     if "width" not in d:

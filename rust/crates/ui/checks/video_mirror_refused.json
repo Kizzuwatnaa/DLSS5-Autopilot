@@ -1,0 +1,63 @@
+{
+ "why": "a running game greys the mirror's button; it comes back when the game closes",
+ "fixture": "fixtures/video_mirror_refused.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "enabled": "start the mirror",
+    "kind": "Button",
+    "is": false
+   },
+   "why": "a game runs: greyed"
+  },
+  {
+   "expect": {
+    "enabled": "window or screen",
+    "kind": "Dropdown",
+    "is": false
+   },
+   "why": "and so is its picker"
+  },
+  {
+   "click": "start the mirror",
+   "kind": "Button"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "not_called": "mirror.prepare"
+   },
+   "why": "a grey button starts nothing"
+  },
+  {
+   "fake": {
+    "mirror.running_game": [
+     ""
+    ]
+   }
+  },
+  {
+   "wait": 6500
+  },
+  {
+   "expect": {
+    "enabled": "start the mirror",
+    "kind": "Button",
+    "is": true
+   },
+   "why": "the game closed: it looks again"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

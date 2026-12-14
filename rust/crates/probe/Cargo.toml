@@ -1,0 +1,16 @@
+[package]
+name = "dlss5-probe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "dlss5_probe"
+
+[dependencies]
+dlss5-core.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-probe"
+path = "src/bin/probe-probe.rs"

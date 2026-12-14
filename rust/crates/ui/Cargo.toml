@@ -1,0 +1,67 @@
+[package]
+name = "dlss5-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "ui-preview"
+path = "src/bin/ui-preview.rs"
+
+[dependencies]
+dlss5-i18n.workspace = true
+dlss5-drivernote.workspace = true
+dlss5-prefs.workspace = true
+dlss5-core.workspace = true
+serde_json.workspace = true
+flate2.workspace = true
+regex.workspace = true
+dlss5-games.workspace = true
+dlss5-net.workspace = true
+dlss5-covers.workspace = true
+dlss5-ctl-game.workspace = true
+dlss5-ctl.workspace = true
+dlss5-diagnose-model.workspace = true
+dlss5-installbase.workspace = true
+dlss5-installer.workspace = true
+dlss5-compare.workspace = true
+dlss5-update.workspace = true
+dlss5-app.workspace = true
+dlss5-sessioncard.workspace = true
+dlss5-verdicts.workspace = true
+dlss5-dlssupdate.workspace = true
+dlss5-video.workspace = true
+# the real core behind the window (src/bin/dlss5-autopilot.rs, visual.rs)
+dlss5-backend.workspace = true
+dlss5-dlss.workspace = true
+# The window. wgpu, not glow: on Windows wgpu draws through Direct3D 12 and,
+# where the driver is missing or broken (Microsoft Basic Display Adapter, a
+# VM, a remote desktop), falls back to WARP, Windows' own software D3D12
+# device. glow needs a real OpenGL 2+ driver and stops with "no suitable
+# pixel format" on those machines. See HANDOFF.md.
+eframe = { version = "=0.37.0", default-features = false, features = ["wgpu", "clipboard"] }
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_GdiPlus",
+    "Win32_Graphics_Dwm",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_Threading",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Com",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+] }

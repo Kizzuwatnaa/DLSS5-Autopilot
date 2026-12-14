@@ -1,0 +1,39 @@
+[package]
+name = "dlss5-net"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# core/net.py and core/sources.py import each other, so they are one crate.
+#
+# TLS: rustls with the Windows certificate store (rustls-native-certs) plus
+# Mozilla's bundle (webpki-roots) in one root store - the same union
+# net.ssl_context() builds out of Windows' store and certifi (#54: a fresh
+# Windows 11 has a handful of roots and fetches the rest on demand, which
+# only CryptoAPI asks for). A corporate or antivirus root in the Windows
+# store stays trusted. rustls reports a failed verification as a typed
+# error, which fetch.rs words the way OpenSSL does so untrusted() can branch
+# on the reason text exactly as the Python does (#175).
+
+[dependencies]
+dlss5-core.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+sha2.workspace = true
+flate2.workspace = true
+crc32fast.workspace = true
+ureq = { version = "2", default-features = false, features = ["tls"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"
+webpki-roots = "0.26"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_Security"] }
+
+[[bin]]
+name = "probe-net"
+path = "src/bin/probe-net.rs"
+
+[[bin]]
+name = "probe-sources"
+path = "src/bin/probe-sources.rs"

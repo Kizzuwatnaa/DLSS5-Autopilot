@@ -25,7 +25,7 @@ __all__ = [
     "_addon_switch", "_addons", "_anything_of_ours", "_area",
     "_attached", "_biggest", "_crash_verdict", "_dlss_mod",
     "_dxvk_gone", "_engine_says_not_dxgi", "_family", "_fault_chain",
-    "_feed_shaders", "_fresh", "_game_ran", "_in",
+    "_feed_shaders", "_feeder_shaders_gone", "_fresh", "_game_ran", "_in",
     "_install_crash", "_installed_at", "_last_feed_session", "_last_session",
     "_NET_VERDICTS", "_exc_line", "_net_cause", "_net_stop",
     "_launcher_installed", "_layer_gone", "_live_evidence", "_loaded_block",
@@ -1093,6 +1093,8 @@ def _route_from_files(install_dir: Path) -> str:
         return "standalone"
     if there("gitc-uplift.addon64", "gitc-uplift.addon32"):
         return "uplift"
+    if there("dlssnr_amd.addon64", "dlssnr_amd.addon32", "dlssnr-amd.ini"):
+        return "amd"
     # Last: the feeder and the bridge put renodx-dlss5.addon64 down too. The
     # RenoDX route's own build has a different name; the native route is
     # the one left with the plain add-on and nothing else.
@@ -1111,6 +1113,15 @@ def _anything_of_ours(install_dir: Path) -> str:
                 return n
         except OSError:
             pass
+    # The amd route's files - unless DLSSNR-AMD's own installer put them
+    # there, which leaves its record (dlssnr-amd-install.txt) beside them.
+    try:
+        if not (install_dir / "dlssnr-amd-install.txt").is_file():
+            for n in ("dlssnr_amd.addon64", "dlssnr_amd.addon32", "dlssnr-amd.ini"):
+                if (install_dir / n).is_file():
+                    return n
+    except OSError:
+        pass
     # Nothing this tool writes on the Remix route sits beside the executable:
     # the runtime files go inside .trex and the option into rtx.conf. Without
     # this, a Remix install whose record is gone was told "nothing is
@@ -1290,6 +1301,34 @@ def _feed_shaders(install_dir: Path | None,
         if not (install_dir / f).is_file():
             gone.append(base)
     return recorded, gone
+
+
+def _feeder_shaders_gone(install_dir: Path | None, man: dict | None) -> list[str]:
+    """The feeder's shaders the install wrote down and that are gone now.
+
+    DLSS5_Feed.fx and the motion-vector provider's shader. Recorded-and-
+    gone only, like _feed_shaders: #1086 had lumenite_Kernel.fx missing in
+    its own file list and was answered "inconclusive" and "check the
+    overlay for a compile error".
+    """
+    if install_dir is None or not man:
+        return []
+    want = {"dlss5_feed.fx"}
+    try:
+        prov = model.PROVIDER_FX.get(man.get("provider"))
+    except TypeError:
+        prov = None
+    if prov:
+        want.add(prov.lower())
+    gone = []
+    for f in man.get("files") or []:
+        if not isinstance(f, str):
+            continue
+        base = f.replace("\\", "/").rsplit("/", 1)[-1]
+        if base.lower() in want and not (install_dir / f).is_file() \
+                and base not in gone:
+            gone.append(base)
+    return gone
 
 
 def _stale_install(rep: "Report", man: dict) -> None:

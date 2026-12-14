@@ -1,0 +1,35 @@
+{
+ "why": "allow updates takes the mark off",
+ "fixture": "fixtures/dlss.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "not_called": "du.set_held"
+   },
+   "why": "nothing marked yet"
+  },
+  {
+   "click": "allow updates",
+   "kind": "Link"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "called": "du.set_held"
+   },
+   "why": "the mark was taken off"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

@@ -1,9 +1,9 @@
 # DLSS 5 in a headset
 
-Short version: the tool can put the neural pass where the headset looks, and
-nobody here has been able to watch it happen. This page says exactly what
-runs, what is registered on your PC, and what is still unproven, so a report
-from somebody with a headset can settle it.
+Short version: the tool registers ReShade's OpenXR layer, and ReShade loads
+into the headset image. The DLSS 5 pass does not run on that image with the
+current add-ons - the headset keeps the game's own picture. This page says
+what runs, what is registered on your PC, and what is known from a headset.
 
 ## Why a proxy DLL is not enough
 
@@ -47,18 +47,17 @@ it is, lists the games in your library that carry OpenXR's own loader
 through OpenXR), and has the one button that takes **our** registration out
 again. Uninstalling the last VR install removes it too.
 
-## What is proven, and what is not
+## What is known
 
 | | |
 |---|---|
-| the layer registers, the files land, uninstall removes it | runs here, in the suite and by hand |
-| the feeder / bridge / DLSS 5 add-on inside an OpenXR swapchain | **never tried in a headset** - there is none on this machine |
+| the layer registers, the files land, uninstall removes it | yes |
+| ReShade loads into an OpenXR game and sees its swapchain | yes (#90, Quest 3: the layer loaded, `xrCreateSwapchain` in ReShade.log) |
+| the DLSS 5 pass on the headset image | **no** - the feeder, the standalone add-on and GITC-Uplift have no OpenXR code; in #90 the feed stopped after starting, and the standalone route did not run in the headset either |
 | SteamVR-only titles | out of reach of this layer |
 
-If you have a headset: install with the box ticked, play, and press **did it
-work?** or share the result. That report goes into the same shared list as
-every other one, and it is the only thing that can turn the table above into
-an answer.
+DLSS 5 in a headset needs an add-on that runs on the OpenXR swapchain, and
+none of the current ones does. A report from a headset still goes into the shared list like any other.
 
 ## If it does not work
 

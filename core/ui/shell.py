@@ -18,6 +18,7 @@ import tkinter as tk
 from .. import log, prefs, update
 from . import theme as T
 from . import win
+from ..i18n import t
 from .kit import Kit, Layer
 from .motion import Motion, ink_on, mix
 
@@ -145,6 +146,10 @@ class Shell:
         self.watching = None          # (on, label) from the controller
         self.on_watch = None
         self.on_help = None           # list of (label, cmd) for the help menu
+        self.on_palette = None        # list of palette.Item for Ctrl+K
+        self.on_language = None       # opens the language menu (the What's new card's "choose")
+        self.palette = None           # the Ctrl+K palette on screen, if any
+        self.whats_new = None         # the What's new card on screen, if any
         self.log_open = False
         self.dialog: "Dialog | None" = None      # the question on screen, if any
 
@@ -167,6 +172,10 @@ class Shell:
         # ever, and every later launch then met the "already open" guard.
         root.bind("<Destroy>", lambda e: self._answer_dialog() if e.widget is root else None, add="+")
         root.bind("<Control-h>", lambda e: None if self._in_text(e) else self.home())
+        # Ctrl+K from anywhere, a search box included; a second one closes it
+        root.bind("<Control-k>", self._ctrl_k)
+        self.kit.ctrl_k = self._ctrl_k
+        root.bind("<Control-K>", self._ctrl_k)
         root.bind("<KeyPress>", self._key, add="+")
 
     # ============================================================ pages
@@ -354,14 +363,57 @@ class Shell:
         if self.page is not None and not self._in_text(e):
             self.page.key(e)
 
+    def _ctrl_k(self, _e=None):
+        if self.dialog is None:
+            self.open_palette()
+        return "break"
+
+    # ============================================================ Ctrl+K, What's new
+    def open_palette(self) -> None:
+        """The search over pages, games, the game's actions and help. Open
+        already: closed (the second Ctrl+K)."""
+        if self.palette is not None:
+            self.close_palette()
+            return
+        from .palette import Palette
+        self.kit.close_all()
+        self.kit._hide_tip()
+        try:
+            items = list(self.on_palette() if callable(self.on_palette) else [])
+        except Exception:
+            log.exception("the palette's rows")
+            items = []
+        self.palette = Palette(self, items)
+
+    def close_palette(self) -> None:
+        p = self.palette
+        if p is not None and p.layer in self.kit.layers:
+            self.kit.remove(p.layer, animate=False)
+        self.palette = None
+
+    def show_whats_new(self) -> None:
+        from .palette import WhatsNew
+        self.close_whats_new()
+        self.kit.close_all()
+        self.whats_new = WhatsNew(self)
+
+    def close_whats_new(self) -> None:
+        w = self.whats_new
+        if w is None:
+            return
+        for layer in [x for x in self.kit.layers if x.tag == w.TAG]:
+            self.kit.remove(layer, animate=False)
+        self.whats_new = None
+
     # ============================================================ rail
     # A page's `rail` is its index here: "dlss" sits after the games it is about.
     RAIL_ITEMS = (("library", "game", "games"), ("dlss", "chip", "dlss"),
                   ("video", "video", "video"), ("remix", "remix", "remix"),
-                  ("vr", "headset", "vr"))
+                  ("vr", "headset", "vr"), ("deck", "deck", "deck"),
+                  ("captures", "camera", "captures"))
     # The pages a person can take off the rail (#293). Games and dlss stay:
     # one is home, the other is where every game's DLSS files are.
-    HIDEABLE = ("video", "remix", "vr")
+    HIDEABLE = ("video", "remix", "vr", "deck", "captures")
 
     def rail_hidden(self) -> set:
         """The rail items switched off. settings.json is a file a person can
@@ -385,9 +437,9 @@ class Shell:
 
     def _rail_item_menu(self, page: str) -> None:
         self.kit.close_all()
-        self.rail_menu([(f"hide {page} from the sidebar",
+        self.rail_menu([(t("nav.hide", page=t("nav." + page)),
                          lambda: self.set_rail_hidden(page, True)),
-                        ("games > view > sidebar pages brings it back", lambda: None, False)],
+                        (t("nav.hide_back"), lambda: None, False)],
                        f"nav_{page}", T.px(440), max_rows=2)
 
     # The rail's shapes, roomiest first; draw_rail takes the first one that
@@ -405,6 +457,8 @@ class Shell:
         ((False, False, 0, 26, 42, 19, 19, 15, 0, 0), (62, 24, 18, 18, 18, 0, 0)),
     )
     RAIL_GAP = 6                     # between the last page and watch
+    # the key that does what a rail item does, shown beside it
+    RAIL_KEYS = {"library": "ctrl+h"}
 
     @classmethod
     def rail_shape(cls, h: int, n: int):
@@ -452,9 +506,10 @@ class Shell:
                     k.on_click("logo", self._rail_nav("library"))
             except Exception:
                 pass
-        items = [(p, g, lb, self._rail_nav(p)) for p, g, lb in shown]
+        # the words are read at draw time: a language switch redraws the rail
+        items = [(p, g, t("nav." + lb), self._rail_nav(p)) for p, g, lb in shown]
         if more:
-            items.append(("more", "more", "more", lambda more=more: self._rail_more(more)))
+            items.append(("more", "more", t("nav.more"), lambda more=more: self._rail_more(more)))
         for i, (page, glyph, label, go) in enumerate(items):
             y = T.px(first + i * step)
             on = page == active or (page == "more" and active in [m[0] for m in more])
@@ -468,14 +523,19 @@ class Shell:
             parts = [k.glyph(rw / 2, y + T.px(gdy), glyph, col, gsize, tags=tag)]
             if labels:
                 parts.append(k.text(rw / 2, y + T.px(ldy), label, col, 8, anchor="center", tags=tag))
-            self._rail_hover(tag, parts, None if on else (T.MUTED, T.DIM), None if labels else label)
+            key = self.RAIL_KEYS.get(page, "")
+            self._rail_hover(tag, parts, None if on else (T.MUTED, T.DIM),
+                             None if labels else (f"{label}   {key}" if key else label))
             k.on_click(tag, go)
+            if labels and key:
+                k.tip(tag, key)
             if page in self.HIDEABLE:
                 k._bind(tag, "<Button-3>", lambda _e, page=page: self._rail_item_menu(page),
                         role="menu")
         # watcher and help at the bottom
         w_off, h_off, bup, wdown, hdown, bldy, bgdy = bottom
         on, label = self.watching or (False, "watch off")
+        label = self.watch_label(label)
         y = h - T.px(w_off)
         c.create_rectangle(T.px(4), y - T.px(bup), rw - T.px(4), y + T.px(wdown), fill=T.RAIL,
                            outline="", tags="nav_watch")
@@ -491,11 +551,22 @@ class Shell:
                            outline="", tags="nav_help")
         parts = [k.glyph(rw / 2, y + T.px(bgdy), "help", T.DIM, 13, tags="nav_help")]
         if labels:
-            parts.append(k.text(rw / 2, y + T.px(bldy), "help", T.DIM, 7, anchor="center",
+            parts.append(k.text(rw / 2, y + T.px(bldy), t("nav.help"), T.DIM, 7, anchor="center",
                                 tags="nav_help"))
-        self._rail_hover("nav_help", parts, (T.MUTED, T.DIM), None if labels else "help")
+        self._rail_hover("nav_help", parts, (T.MUTED, T.DIM), None if labels else t("nav.help"))
         k.on_click("nav_help", self.open_help)
         k.prune()
+
+    @staticmethod
+    def watch_label(label: str) -> str:
+        """The watcher's rail word in the window's language. The controller
+        keeps writing the English ("watch off" / "watching N"); only the
+        drawing translates it."""
+        if label == "watch off":
+            return t("nav.watch_off")
+        if isinstance(label, str) and label.startswith("watching "):
+            return t("nav.watching", n=label[len("watching "):])
+        return label
 
     def _rail_hover(self, tag: str, parts: list, colours, hint) -> None:
         """Brighten an item under the pointer and, when the rail is too short
@@ -535,7 +606,7 @@ class Shell:
     def _rail_more(self, pages) -> None:
         """The pages a very short rail had no room for, as a menu beside it."""
         self.kit.close_all()
-        self.rail_menu([(label, self._rail_nav(p)) for p, _g, label in pages],
+        self.rail_menu([(t("nav." + label), self._rail_nav(p)) for p, _g, label in pages],
                        "nav_more", T.px(260), max_rows=len(pages))
 
     def _rail_nav(self, page):
@@ -594,10 +665,11 @@ class Shell:
         h = T.px(34)
         c.create_line(T.px(24), 0, w - T.px(24), 0, fill=T.LINE)
         text = self.busy_text or self.status_text
+        if text == "ready":                  # stored English, drawn in the window's language
+            text = t("status.ready")
         col = T.AMBER if self.busy_text else T.DIM
         k.text(T.px(44), h / 2, T.fit(text, T.mono(9), w - T.px(200)), col, 9)
-        label = "log"
-        tag, wid = k.link(w - T.px(44), h / 2, label, lambda: self.toggle_log(),
+        tag, wid = k.link(w - T.px(44), h / 2, t("shell.log"), lambda: self.toggle_log(),
                           glyph="up" if not self.log_open else "down", colour=T.DIM,
                           hot=T.TEXT, anchor="e")
         k.prune()          # redrawn on every status line: its old link's handlers go
@@ -635,14 +707,14 @@ class Shell:
         y = T.px(17)
         c.create_line(0, 0, w, 0, fill=T.LINE)
         c.create_rectangle(w / 2 - T.px(20), T.px(5), w / 2 + T.px(20), T.px(7), fill=T.LINE, outline="")
-        k.text(T.px(40), y, "what the tool is doing", T.DIM, 9)
+        k.text(T.px(40), y, t("title.log"), T.DIM, 9)
         x = w - T.px(40)
-        for label, glyph, cmd in (("close", "down", lambda: self.toggle_log(False)),
-                                  ("pop out", "link", self.pop_log),
-                                  ("open file", "folder", self.open_log_file),
-                                  ("copy", "copy", self.copy_log),
-                                  ("clear", "trash", self.clear_log)):
-            tag, wid = k.link(x, y, label, cmd, glyph=glyph, colour=T.DIM, anchor="e")
+        for key, glyph, cmd in (("btn.close", "down", lambda: self.toggle_log(False)),
+                                ("log.pop_out", "link", self.pop_log),
+                                ("log.open_file", "folder", self.open_log_file),
+                                ("log.copy", "copy", self.copy_log),
+                                ("log.clear", "trash", self.clear_log)):
+            tag, wid = k.link(x, y, t(key), cmd, glyph=glyph, colour=T.DIM, anchor="e")
             x -= wid + T.px(28)
         k.prune()
 
@@ -727,7 +799,7 @@ class Shell:
     def copy_log(self) -> None:
         self.root.clipboard_clear()
         self.root.clipboard_append(self.log_text.get("1.0", "end-1c"))
-        self.status("the log is on the clipboard")
+        self.status(t("status.log_clipboard"))
 
     def open_log_file(self) -> None:
         import subprocess
@@ -737,7 +809,7 @@ class Shell:
                 log.write("log opened from the window")
             subprocess.Popen(["explorer", "/select,", str(p)])
         except Exception:
-            self.info("log file", str(getattr(log, "path", lambda: "")()))
+            self.info(t("title.log"), str(getattr(log, "path", lambda: "")()))
 
     def pop_log(self) -> None:
         w = getattr(self, "_logwin", None)
@@ -749,28 +821,28 @@ class Shell:
         except tk.TclError:
             pass
         w = tk.Toplevel(self.root)
-        w.title(f"{TITLE} - what the tool is doing")
+        w.title(f"{TITLE} - {t('title.log')}")
         w.configure(bg=T.LOG_BG)
         w.geometry(f"{T.px(900)}x{T.px(600)}")
         win.dark_titlebar(w)
-        t = tk.Text(w, bg=T.LOG_BG, fg=T.MUTED, font=T.mono(9), borderwidth=0, wrap="word",
+        tx = tk.Text(w, bg=T.LOG_BG, fg=T.MUTED, font=T.mono(9), borderwidth=0, wrap="word",
                     spacing1=2, highlightthickness=0, padx=T.px(16), pady=T.px(10))
-        t.pack(fill="both", expand=True)
+        tx.pack(fill="both", expand=True)
         for tag, colour in (("ok", T.OK), ("err", T.WARN), ("warn", T.AMBER), ("head", T.TEXT)):
-            t.tag_configure(tag, foreground=colour)
-        t.insert("1.0", self.log_text.get("1.0", "end-1c"))
+            tx.tag_configure(tag, foreground=colour)
+        tx.insert("1.0", self.log_text.get("1.0", "end-1c"))
         for tag in ("ok", "err", "warn", "head"):
             r = self.log_text.tag_ranges(tag)
             for a, b in zip(r[0::2], r[1::2]):
-                t.tag_add(tag, a, b)
-        t.see("end")
-        t.config(state="disabled")
+                tx.tag_add(tag, a, b)
+        tx.see("end")
+        tx.config(state="disabled")
 
         def closed():
             self.log_popped = None
             w.destroy()
         w.protocol("WM_DELETE_WINDOW", closed)
-        self._logwin, self.log_popped = w, t
+        self._logwin, self.log_popped = w, tx
 
     # ============================================================ banner
     def banner(self, key: str, text: str, actions=(), colour=T.AMBER) -> None:
@@ -821,7 +893,9 @@ class Shell:
         c.delete("toast")
         self._toast_n = getattr(self, "_toast_n", 0) + 1
         tag = f"toast{self._toast_n}"
-        w = T.px(400)
+        # wide enough for its buttons: two long labels ran past the card
+        bws = [T.width(label, T.mono(10, True)) + T.px(32) for label, _cmd, _p in actions]
+        w = max(T.px(400), T.px(44) + sum(bws) + T.px(10) * max(0, len(bws) - 1))
         lines = 1 + (1 if text else 0)
         h = T.px(28) * lines + T.px(34) + (T.px(44) if actions else 0)
         vx2 = c.canvasx(c.winfo_width())
@@ -837,8 +911,7 @@ class Shell:
         if text:
             k.text(x + T.px(22), y + T.px(54), T.fit(text, T.mono(9), w - T.px(40)), T.MUTED, 9, tags=tags)
         bx = x + T.px(22)
-        for label, cmd, primary in actions:
-            bw = T.width(label, T.mono(10, True)) + T.px(32)
+        for (label, cmd, primary), bw in zip(actions, bws):
             k.button(bx, y + h - T.px(44), bw, label,
                      (lambda cmd=cmd: (self._toast_out(tag), cmd())),
                      kind="primary" if primary else "secondary", accent=accent, h=T.px(32),
@@ -884,16 +957,19 @@ class Shell:
     def ask(self, title: str, text: str, ok: str = "ok", cancel: str | None = "cancel",
             danger: bool = False, accent: str = T.AMBER) -> bool:
         """A modal question inside the window's look. Blocks until answered."""
+        # the default words are translated here; a caller's own label comes translated
+        ok = t("btn.ok") if ok == "ok" else ok
+        cancel = t("btn.cancel") if cancel == "cancel" else cancel
         return bool(Dialog(self, title, text, ok, cancel, danger, accent).run())
 
     def info(self, title: str, text: str) -> None:
-        Dialog(self, title, text, "ok", None, False, T.AMBER).run()
+        Dialog(self, title, text, t("btn.ok"), None, False, T.AMBER).run()
 
     def error(self, title: str, text: str) -> None:
-        Dialog(self, title, text, "ok", None, False, T.WARN, glyph="warn").run()
+        Dialog(self, title, text, t("btn.ok"), None, False, T.WARN, glyph="warn").run()
 
     def ask_text(self, title: str, prompt: str, initial: str = "") -> str | None:
-        return Dialog(self, title, prompt, "save", "cancel", False, T.AMBER, entry=initial).run()
+        return Dialog(self, title, prompt, t("btn.save"), t("btn.cancel"), False, T.AMBER, entry=initial).run()
 
 
 class Dialog:
@@ -1061,11 +1137,14 @@ class Dialog:
             if grab:
                 self.scrim.grab_set()
             # the keyboard goes to the field when there is one, and a caret
-            # already inside the card is left where the person put it
+            # already inside the card is left where the person put it. A caret
+            # in the window behind (the library's search box) is not: Escape
+            # and Return went to that field and the question never closed
             here = self.card.focus_get()
+            inside = here is not None and str(here).startswith(str(self.card))
             if self.field is not None and here is not self.field.entry:
                 self.field.entry.focus_force()
-            elif here is None:
+            elif not inside:
                 self.card.focus_force()
         except tk.TclError:
             pass

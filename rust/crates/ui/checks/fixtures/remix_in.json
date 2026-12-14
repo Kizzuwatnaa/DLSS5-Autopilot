@@ -1,0 +1,107 @@
+{
+ "clock": 1700000000,
+ "games": [
+  {
+   "name": "Half-Life 2",
+   "folder": "C:\\Games\\HL2",
+   "exe": "C:\\Games\\HL2\\hl2.exe",
+   "bitness": 32,
+   "api": "dx9"
+  }
+ ],
+ "answers": {
+  "library.load": [
+   {
+    "games": [
+     {
+      "g": 0
+     }
+    ],
+    "rows": []
+   }
+  ],
+  "du.load_cache": [
+   {}
+  ],
+  "du.held": [
+   false
+  ],
+  "video.known": [
+   null
+  ],
+  "remixlist.BUILT_IN": [
+   [
+    {
+     "game": "Portal",
+     "mod": "Portal with RTX",
+     "url": "https://example.invalid/portal",
+     "note": "ships with Remix",
+     "installable": false
+    }
+   ]
+  ],
+  "remixlist.MODS": [
+   [
+    {
+     "game": "Half-Life 2",
+     "mod": "HL2 RTX",
+     "url": "https://example.invalid/hl2",
+     "note": "a community remaster",
+     "installable": true
+    },
+    {
+     "game": "Max Payne",
+     "mod": "Max Payne RTX",
+     "url": "https://example.invalid/maxpayne",
+     "note": "",
+     "installable": false
+    }
+   ]
+  ],
+  "remixlist.MORE": [
+   [
+    [
+     "remix showcase",
+     "https://example.invalid/showcase"
+    ]
+   ]
+  ],
+  "remixlist.for_library": [
+   [
+    [
+     0,
+     {
+      "game": "Half-Life 2",
+      "mod": "HL2 RTX",
+      "url": "https://example.invalid/hl2",
+      "note": "a community remaster",
+      "installable": true
+     }
+    ]
+   ]
+  ],
+  "remix.is_remix_game": [
+   true
+  ],
+  "remixdl.installed": [
+   {
+    "files": [
+     "a.dll",
+     "b.dll"
+    ]
+   }
+  ],
+  "remixdl.install": [
+   [
+    "a.dll",
+    "b.dll"
+   ]
+  ],
+  "remixdl.remove": [
+   [
+    "a.dll",
+    "b.dll"
+   ]
+  ]
+ }
+}

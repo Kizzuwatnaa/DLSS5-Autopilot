@@ -1,0 +1,164 @@
+{
+ "why": "remove from library: a game added by hand goes, a scanned game is hidden and the label says so; nothing asks",
+ "fixture": "fixtures/library_manual.json",
+ "page": "library",
+ "scales": [
+  1.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "click": "Hand Added",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "remove from library",
+    "kind": "MenuRow"
+   },
+   "why": "an added game is removed outright"
+  },
+  {
+   "expect": {
+    "absent": "remove from library (hide)",
+    "kind": "MenuRow"
+   },
+   "why": "not hidden"
+  },
+  {
+   "click": "remove from library",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "dialog": false
+   },
+   "why": "no question: 'add a game' undoes it"
+  },
+  {
+   "expect": {
+    "absent": "Hand Added",
+    "kind": "Item"
+   },
+   "why": "the card went"
+  },
+  {
+   "expect": {
+    "status_has": "'add a game' brings it back"
+   },
+   "why": "the status says how to get it back"
+  },
+  {
+   "click": "Scanned Game",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "remove from library (hide)",
+    "kind": "MenuRow"
+   },
+   "why": "a scanned game would come back, so it is hidden"
+  },
+  {
+   "click": "remove from library (hide)",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "absent": "Scanned Game",
+    "kind": "Item"
+   },
+   "why": "the card went"
+  },
+  {
+   "expect": {
+    "exists": "show all games",
+    "kind": "Link"
+   },
+   "why": "the empty library offers the way back"
+  },
+  {
+   "click": "view",
+   "kind": "Link"
+  },
+  {
+   "click": "show hidden games",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "exists": "Scanned Game",
+    "kind": "Item"
+   },
+   "why": "view > show hidden games shows it again, greyed"
+  },
+  {
+   "expect": {
+    "absent": "Hand Added",
+    "kind": "Item"
+   },
+   "why": "the removed one does not"
+  },
+  {
+   "click": "Scanned Game",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "show in the library again",
+    "kind": "MenuRow"
+   },
+   "why": "a hidden game offers to come back"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "scan",
+   "kind": "Button"
+  },
+  {
+   "click": "rescan  -  look",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "absent": "Hand Added",
+    "kind": "Item"
+   },
+   "why": "a rescan (the store's games only) does not bring the removed game back"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

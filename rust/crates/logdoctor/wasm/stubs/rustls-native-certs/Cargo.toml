@@ -1,0 +1,11 @@
+# Stand-in for rustls-native-certs 0.8 in the log doctor's wasm build ONLY
+# (build-wasm.sh). A browser has no certificate store, and the doctor never
+# opens a connection.
+[package]
+name = "rustls-native-certs"
+version = "0.8.5"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+rustls-pki-types = "1"

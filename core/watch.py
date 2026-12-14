@@ -348,6 +348,10 @@ _OTHER_PROCESS_DIRS = ("host64",)
 # arrives when the model first runs, so its absence beside a "no neural
 # frame yet" verdict is pending, not a fault (#232).
 ESSENTIAL = ("nvngx_dlssnr.dll",)
+# The in-game probe is ours but not the route's: it does not load on a
+# ReShade whose overlay interface differs from the one it was built against,
+# and the route works without it, so its absence is no fault of the install.
+NOT_ESSENTIAL = ("dlss5-probe.addon64", "dlss5-probe.addon32")
 
 
 def _other_process(rel: str) -> bool:
@@ -394,7 +398,7 @@ def essential(name: str, proxy: str = "", also=()) -> bool:
     DXVK's DLLs on a DXVK install, where the proxy is a Vulkan layer and
     DXVK not loading is the fault itself (#224)."""
     low = str(name).lower()
-    return low in ESSENTIAL or low.endswith((".addon64", ".addon32")) \
+    return low in ESSENTIAL or (low.endswith((".addon64", ".addon32")) and low not in NOT_ESSENTIAL) \
         or (bool(proxy) and low == str(proxy).lower()) \
         or low in {str(a).lower() for a in also or ()}
 

@@ -1,0 +1,17 @@
+DLSS 5 NR runtime for the Steam Deck (EXPERIMENTAL)
+
+This is TheAutomatic's DLSSNR-AMD: https://github.com/TheAutomatic/DLSSNR-AMD, branch dlssnr_rdna2_port_evaluation,
+built unchanged from commit 17816daac5fddc69b01c66f3bcdd2e78650f7594 except for the patch named below.
+- The RDNA2 port is based on work by Matheus Ferreira de Souza (https://github.com/MatheusFerreiraS), ported and
+  adapted by Haoz (see NOTICE, section 5).
+- DLSSNR-AMD itself builds on mochizuki0323's DLSSNR-AMD (https://gitlab.com/mochizuki0323/DLSSNR-AMD, MIT).
+- Third-party parts (OptiScaler, ReShade, DXVK, Vulkan-Loader and others) keep their own licences: THIRD_PARTY.md, NOTICE.
+
+Licence: PolyForm Noncommercial 1.0.0 (LICENSE). Free for noncommercial use only. If you paid for this, ask for a refund.
+
+Packaged by DLSS5-Autopilot (https://github.com/Kizzuwatnaa/DLSS5-Autopilot) with one patch, decknr-rdna2-vit-gemm.patch
+(NOTICE, section 6): an int8 kernel for the network's ViT GEMMs (NR_DECKNR_VIT=1), a lower resolution floor
+(NR_DECKNR_LOWRES=1) and the network on every Nth frame only (NR_DECKNR_INTERLEAVE=N). All three are opt-in: without
+the three variables the runtime behaves as TheAutomatic built it.
+
+No NVIDIA file is in this package. The model is extracted on your machine from your own nvngx_dlssnr.dll 310.9.16.

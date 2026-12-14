@@ -28,6 +28,8 @@ read from the report instead of from this machine's AppData.
 """
 from __future__ import annotations
 
+import os
+os.environ["DLSS5_LANG"] = "en"  # the suites and baselines read English labels
 import argparse
 import json
 import re

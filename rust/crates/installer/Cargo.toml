@@ -1,0 +1,41 @@
+[package]
+name = "dlss5-installer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "dlss5_installer"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-installbase.workspace = true
+dlss5-games.workspace = true
+dlss5-gpu.workspace = true
+dlss5-net.workspace = true
+dlss5-prefs.workspace = true
+dlss5-reshade-ini.workspace = true
+dlss5-vulkan.workspace = true
+dlss5-dxvk.workspace = true
+dlss5-dlss.workspace = true
+dlss5-amdnr.workspace = true
+dlss5-mfg.workspace = true
+dlss5-ownfg.workspace = true
+dlss5-optiscaler.workspace = true
+dlss5-remix.workspace = true
+dlss5-reengine.workspace = true
+dlss5-anticheat.workspace = true
+dlss5-refw.workspace = true
+dlss5-gpupref.workspace = true
+dlss5-openxr.workspace = true
+dlss5-feedcfg.workspace = true
+dlss5-autotune.workspace = true
+dlss5-update.workspace = true
+dlss5-watch.workspace = true
+dlss5-probe.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+
+[[bin]]
+name = "probe-installer"
+path = "src/bin/probe-installer.rs"

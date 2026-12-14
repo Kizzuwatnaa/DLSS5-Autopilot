@@ -1,0 +1,12 @@
+{"why": "before / after closes on Esc and on a click on the dim, and the page under it stays",
+ "steps": [
+  {"wait": 800},
+  {"run": "compare.fixture", "arg": "pair", "ms": 300}, {"until": "refresh", "ms": 4000},
+  {"key": "Escape"}, {"wait": 300},
+  {"expect": {"absent": "refresh"}, "why": "esc closes the card"},
+  {"expect": {"page": "library"}, "why": "esc went to the card, not back from the page"},
+  {"run": "compare.fixture", "arg": "pair", "ms": 300}, {"until": "refresh", "ms": 4000},
+  {"press_at": [6, 6]}, {"wait": 300},
+  {"expect": {"absent": "refresh"}, "why": "a click on the dim closes the card"},
+  {"expect": {"page": "library"}, "why": "the click on the dim went nowhere else"},
+  {"quit": true}]}

@@ -1,0 +1,131 @@
+# The public log doctor (site/doctor): the diagnosis of the Rust port,
+# built for the browser, published with GitHub Pages at <pages>/doctor/
+# beside the compatibility list.
+#
+# It must never fall behind the app, so it is rebuilt whenever the
+# diagnosis or anything it reads moves, on every release tag, and once a
+# week (the compatibility workflow fetches the newest doctor build as an
+# artifact, and artifacts expire).
+#
+# The page is only published when the doctor answers every stored report
+# the way _tools/verdict_check.py does (verdict_baseline.json): a build that
+# fails the comparison stops before the pages job, and the page that is up
+# stays up.
+#
+# Pages serves ONE artifact for the whole site, so the pages job below
+# rebuilds the compatibility list too (.github/scripts/compatibility.py
+# only reads issues) and puts the doctor beside it - publishing the doctor
+# alone would take the list down. The compatibility workflow does the
+# mirror image: it adds the newest doctor build to what it publishes.
+name: doctor
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "rust/crates/diagnose/**"
+      - "rust/crates/diagnose_model/**"
+      - "rust/crates/verdicts/**"
+      - "rust/crates/logdoctor/**"
+      - "rust/crates/core/**"
+      - "rust/crates/net/src/sources.rs"
+      - "rust/Cargo.lock"
+      - "rust/rust-toolchain.toml"
+      - "site/doctor/**"
+      - "_tools/reports/**"
+      - "_tools/verdict_baseline.json"
+      - ".github/workflows/doctor.yml"
+    tags: ["v*"]
+  schedule:
+    - cron: "41 5 * * 1"        # weekly, so the artifact the compatibility run fetches never expires
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned Rust toolchain and the wasm target
+        working-directory: rust
+        run: |
+          CHANNEL="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
+          [ -n "$CHANNEL" ] || { echo "::error::no channel in rust-toolchain.toml"; exit 1; }
+          rustup toolchain install "$CHANNEL" --profile minimal --target wasm32-wasip1 --no-self-update
+          rustc --version
+          clang --version | head -1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The diagnosis from this commit, as doctor.wasm, and the stamp the
+      # page prints (version, commit, date).
+      - name: Build the doctor
+        run: bash rust/crates/logdoctor/build-wasm.sh site/doctor
+
+      # Every stored report through the wasm, as the page runs it, against
+      # the verdict _tools/verdict_check.py recorded for it. Any difference
+      # fails the job, and the pages job does not run.
+      - name: The doctor answers like verdict_check
+        run: node rust/crates/logdoctor/test/compare.js --min 20
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doctor-site
+          path: |
+            site/doctor/index.html
+            site/doctor/doctor.js
+            site/doctor/page.js
+            site/doctor/doctor.wasm
+            site/doctor/build.json
+          retention-days: 90
+          if-no-files-found: error
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    # Pages is switched on by the repository owner (Settings > Pages >
+    # Source: GitHub Actions); until then this fails without turning the
+    # build red, exactly as the compatibility workflow's pages job does.
+    continue-on-error: true
+    permissions:
+      contents: read
+      issues: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+
+      # The compatibility list and the per-game pages (/games/, sitemap.xml,
+      # robots.txt - compat_page.write_games) as their own workflow builds
+      # them; the file it
+      # also writes (docs/compatibility.json) is not committed from here.
+      - name: Rebuild the compatibility list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PAGE_DIR: _site
+        run: python .github/scripts/compatibility.py
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: doctor-site
+          path: _site/doctor
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Publish the page
+        id: deployment
+        uses: actions/deploy-pages@v4

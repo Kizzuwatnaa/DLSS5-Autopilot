@@ -1,0 +1,345 @@
+[
+ {
+  "id": "sources-cache",
+  "req": {
+   "op": "archive_name",
+   "build": "",
+   "dir": "{base}\\r39",
+   "setup": [
+    {
+     "path": "api/d43261d17c05adb94a071db41170b13b.json",
+     "hex": "fffe00"
+    }
+   ]
+  },
+  "py": {
+   "err": "UnicodeDecodeError",
+   "msg": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/d43261d17c05adb94a071db41170b13b.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  },
+  "rs": {
+   "ok": "",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/d43261d17c05adb94a071db41170b13b.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  }
+ },
+ {
+  "id": "sources-cache",
+  "req": {
+   "op": "archive_name",
+   "build": "y4my4my4m",
+   "dir": "{base}\\r79",
+   "setup": [
+    {
+     "path": "api/59cbe998403e59ff62e76bcc0511d40f.json",
+     "hex": "fffe00"
+    }
+   ]
+  },
+  "py": {
+   "err": "UnicodeDecodeError",
+   "msg": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/59cbe998403e59ff62e76bcc0511d40f.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  },
+  "rs": {
+   "ok": "",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/59cbe998403e59ff62e76bcc0511d40f.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  }
+ },
+ {
+  "id": "sources-cache",
+  "req": {
+   "op": "archive_name",
+   "build": "wilsjo2",
+   "dir": "{base}\\r119",
+   "setup": [
+    {
+     "path": "api/74cf05f69518f7193be7ac2c3a7ce48c.json",
+     "hex": "fffe00"
+    }
+   ]
+  },
+  "py": {
+   "err": "UnicodeDecodeError",
+   "msg": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/74cf05f69518f7193be7ac2c3a7ce48c.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  },
+  "rs": {
+   "ok": "",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/74cf05f69518f7193be7ac2c3a7ce48c.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  }
+ },
+ {
+  "id": "sources-cache",
+  "req": {
+   "op": "archive_name",
+   "build": "wilsjo2-mfg",
+   "dir": "{base}\\r159",
+   "setup": [
+    {
+     "path": "api/74cf05f69518f7193be7ac2c3a7ce48c.json",
+     "hex": "fffe00"
+    }
+   ]
+  },
+  "py": {
+   "err": "UnicodeDecodeError",
+   "msg": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/74cf05f69518f7193be7ac2c3a7ce48c.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  },
+  "rs": {
+   "ok": "",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/74cf05f69518f7193be7ac2c3a7ce48c.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  }
+ },
+ {
+  "id": "sources-cache",
+  "req": {
+   "op": "archive_name",
+   "build": "janblade",
+   "dir": "{base}\\r199",
+   "setup": [
+    {
+     "path": "api/9014c2c3c4eb15aaf7bd8311d8089e04.json",
+     "hex": "fffe00"
+    }
+   ]
+  },
+  "py": {
+   "err": "UnicodeDecodeError",
+   "msg": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/9014c2c3c4eb15aaf7bd8311d8089e04.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  },
+  "rs": {
+   "ok": "",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/9014c2c3c4eb15aaf7bd8311d8089e04.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  }
+ },
+ {
+  "id": "sources-cache",
+  "req": {
+   "op": "archive_name",
+   "build": "jlrouzies",
+   "dir": "{base}\\r239",
+   "setup": [
+    {
+     "path": "api/8dbd27797295c20318a56140a1714ac4.json",
+     "hex": "fffe00"
+    }
+   ]
+  },
+  "py": {
+   "err": "UnicodeDecodeError",
+   "msg": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/8dbd27797295c20318a56140a1714ac4.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  },
+  "rs": {
+   "ok": "",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/8dbd27797295c20318a56140a1714ac4.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  }
+ },
+ {
+  "id": "sources-cache",
+  "req": {
+   "op": "archive_name",
+   "build": "nope",
+   "dir": "{base}\\r279",
+   "setup": [
+    {
+     "path": "api/d43261d17c05adb94a071db41170b13b.json",
+     "hex": "fffe00"
+    }
+   ]
+  },
+  "py": {
+   "err": "UnicodeDecodeError",
+   "msg": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/d43261d17c05adb94a071db41170b13b.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  },
+  "rs": {
+   "ok": "",
+   "calls": [],
+   "sleeps": [],
+   "fallback": null,
+   "files": [
+    [
+     "api/d43261d17c05adb94a071db41170b13b.json",
+     3,
+     "ba778c0261008c8f"
+    ]
+   ],
+   "log": [],
+   "cb": [],
+   "runs": [],
+   "backups": []
+  }
+ }
+]

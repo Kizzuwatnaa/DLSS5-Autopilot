@@ -1,0 +1,36 @@
+{
+ "why": "a row's update swaps that game's files",
+ "fixture": "fixtures/dlss.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "not_called": "du.update"
+   },
+   "why": "nothing updated yet"
+  },
+  {
+   "click": "update",
+   "kind": "Button",
+   "nth": 0
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "called": "du.update"
+   },
+   "why": "the update ran"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

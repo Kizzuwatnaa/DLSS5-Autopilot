@@ -173,38 +173,101 @@ def other_vendor() -> str | None:
     return None
 
 
-# What to say to somebody on an AMD card, and why the tool does not simply
-# install something. Both community routes exist and neither can be fetched:
-#
-#   zmodelerlover/dlss5-neural-amd  MIT, one release, the .addon64 is there -
-#       but the two files it refuses to run without (dlssnr_amd_pass1.dll and
-#       dlssnr_on_amd_weights.bin) are only in a Discord channel. This tool
-#       downloads from publishers' releases and bundles nothing; a Discord
-#       invite is neither.
-#   danielblnc's build  closed source, and its source has been asked for on
-#       GitHub after Defender flagged the executable. Not something to point
-#       people at from inside an installer.
-#
-# Checked 2026-09-09. If either publishes the whole thing in a release under
-# a licence that allows fetching, this becomes a route.
+# AMD. TheAutomatic/DLSSNR-AMD runs DLSS 5's neural-rendering network on
+# Radeon through Vulkan (vetted CLEAN 2026-12-12, see upstream_watch). It is
+# the "amd" route (core/amdnr.py): RDNA4 is its main target, RDNA3 and
+# RDNA3.5 run it on Windows as experimental; its Windows package does not
+# support anything older, and its RDNA 2 port runs here only on the Deck.
+# The two HIP projects this answer used to name (a runtime kept in a Discord
+# channel, and a closed-source build) are still not fetchable.
 AMD_ANSWER = (
-    "This is an AMD card, and DLSS 5 neural rendering runs inside NVIDIA's "
-    "own nvngx_dlssnr.dll - there is no NVIDIA runtime here for it to use.\n"
-    "Two people have made the network itself run on Radeon through HIP, and "
-    "their users report it working: RDNA 3 / RDNA 4 with HIP 7, Direct3D 12. "
-    "The cost is "
-    "heavy - one reported RX 9070 XT run dropped from about 80 fps to about "
-    "12. Neither can be installed from here, and the reason is not "
-    "caution:\n"
-    "  - the open one (zmodelerlover/dlss5-neural-amd) publishes the add-on, "
-    "but the runtime DLL and the weights it refuses to start without are "
-    "only in a Discord channel - this tool downloads from release pages and "
-    "bundles nothing;\n"
-    "  - the other one is closed source and its own users have asked for the "
-    "source after Windows Defender flagged it.\n"
-    "So: the route is real, the pieces are not fetchable yet. When either "
-    "project ships the whole thing in a release, it becomes a route here."
+    "This is an AMD card. DLSS 5's neural rendering normally runs inside "
+    "NVIDIA's own nvngx_dlssnr.dll, which cannot run on Radeon - so on this "
+    "card the tool installs TheAutomatic's DLSSNR-AMD instead (route 'amd'), "
+    "which runs the same network on Radeon through Vulkan.\n"
+    "  - Radeon RX 9000 (RDNA4): its main target;\n"
+    "  - Radeon RX 7000 and the Radeon 700M/800M graphics (RDNA3 / RDNA3.5): "
+    "experimental;\n"
+    "  - older Radeon cards (RX 6000 and before): DLSSNR-AMD's Windows "
+    "package does not support them; this tool runs its RDNA 2 port only on "
+    "the Steam Deck.\n"
+    "The model is read out of NVIDIA's nvngx_dlssnr.dll 310.9.16, which the "
+    "tool downloads for it; that DLL is never loaded or run. DirectX 10/11/12 "
+    "games go through ReShade, 64-bit games with a DLSS, FSR or XeSS option "
+    "through OptiScaler."
 )
+
+# Radeon names by architecture, from model numbers only: "AMD Radeon(TM)
+# Graphics" (an iGPU that names nothing) stays unknown.
+_AMD_RDNA4 = (r"\bRX\s*90[5-9]0\b", r"\bAI\s*PRO\s*R9\d{3}\b")
+_AMD_RDNA3 = (r"\bRX\s*7\d{3}\b", r"\bPRO\s*W7\d{3}\b",
+              r"\bRADEON\s*(?:\(TM\)\s*)?7[4-8]0M\b",
+              r"\bRADEON\s*(?:\(TM\)\s*)?8[4-9]0M\b",
+              r"\bRADEON\s*(?:\(TM\)\s*)?80[4-6]0S\b")
+_AMD_OLD = (r"\bRX\s*[56]\d{3}\b", r"\bRX\s*[45]\d0\b", r"\bVEGA\b",
+            r"\bR[579]\s+\d{3}", r"\bPRO\s*W[56]\d{3}\b",
+            r"\bRADEON\s*(?:\(TM\)\s*)?6[1-8]0M\b", r"\bHD\s*\d{4}\b")
+
+
+def amd_arch(name: str | None) -> str | None:
+    """"rdna4" / "rdna3" (3.5 included) / "old" for a Radeon name, None for
+    anything else - another vendor, or a Radeon whose name has no model."""
+    n = (name or "").upper()
+    if "RADEON" not in n and not re.search(r"\bAMD\b", n):
+        return None
+    for arch, pats in (("rdna4", _AMD_RDNA4), ("rdna3", _AMD_RDNA3),
+                       ("old", _AMD_OLD)):
+        if any(re.search(p, n) for p in pats):
+            return arch
+    return None
+
+
+_AMD_RANK = {"rdna4": 3, "rdna3": 2, None: 1, "old": 0}
+
+
+def is_nvidia(name: str | None) -> bool:
+    """An NVIDIA adapter by its name, whether or not its model is known."""
+    n = (name or "").upper()
+    return sm_for_name(n) is not None or any(k in n for k in ("NVIDIA", "GEFORCE", "QUADRO"))
+
+
+def amd_card_from(names: list[str]) -> tuple[str | None, str | None]:
+    """(name, arch) of the Radeon the amd route runs on, or (None, None).
+
+    Only on a PC with no NVIDIA card: a laptop with a Radeon iGPU beside an
+    RTX card runs NVIDIA's own routes. An NVIDIA card whose model
+    sm_for_name cannot read (GTX 900, MX) is still an NVIDIA card - its
+    answer is the NVIDIA one, never the amd route. Of several Radeons the
+    newest; one whose model cannot be read comes back with arch None."""
+    if any(is_nvidia(n) for n in names):
+        return None, None
+    best: tuple[str | None, str | None] = (None, None)
+    for n in names:
+        low = n.lower()
+        if not any(k in low for k in ("radeon", "amd ", "advanced micro")):
+            continue
+        arch = amd_arch(n)
+        if best[0] is None or _AMD_RANK[arch] > _AMD_RANK[best[1]]:
+            best = (n, arch)
+    return best
+
+
+def amd_card() -> tuple[str | None, str | None]:
+    return amd_card_from(_adapters())
+
+
+def amd_refusal(name: str | None, arch: str | None) -> str | None:
+    """Why the amd route cannot run on this Radeon, or None: RDNA4, RDNA3,
+    and a Radeon whose model cannot be read (refusing that one would refuse
+    the people the name table got wrong)."""
+    if arch == "old":
+        return (f"{name or 'This Radeon'} is older than RDNA3 (RX 7000). "
+                f"DLSSNR-AMD runs on Radeon RX 9000 (RDNA4), and on RX 7000 "
+                f"and the Radeon 700M/800M graphics (RDNA3 / RDNA3.5) as "
+                f"experimental. Its Windows package does not support older "
+                f"Radeon cards (RX 6000 and before); this tool runs its RDNA 2 "
+                f"port only on the Steam Deck.")
+    return None
 
 
 def label(sm: int | None) -> str:
@@ -518,3 +581,191 @@ def check(path: Path, sm: int | None) -> tuple[bool | None, str]:
         return True, f"compatible with your card (file supports: {listed})"
     return False, (f"THIS BUILD WILL NOT RUN ON YOUR CARD. It contains no code for "
                    f"{label(sm)}. File supports: {listed}")
+
+
+# ------------------------------------------------------------ adapters, and NR on a second GPU
+#
+# Asked for in 3.0: run NR on a second GPU. Checked against every component
+# the tool installs (2026-12-13), and none can:
+#   - DLSS5-Feeder: the host64 helper creates its device with a null adapter
+#     (DXGI's default) and the add-on uses the game's; the frame crosses as
+#     shared NT handles and shared D3D12 fences, which are same-adapter only.
+#     The author answered the request itself (feeder issue #71, closed) and
+#     #100 shows what a split does: "cross-process fence import failed".
+#   - DLSS5-Reshade-AIO (standalone): matches the adapter LUID on purpose to
+#     prevent cross-GPU sharing.
+#   - DLSSNR-AMD: its Vulkan device is made on the adapter the game renders
+#     with, matched by LUID (nr_pe_bridge.hpp); no override.
+#   - OptiScaler: NR runs on the game's device; PreferDedicatedGpu moves the
+#     GAME, not the NR pass.
+# So the tool lists the adapters and says plainly that it cannot be done; it
+# writes no setting, because nothing would read one.
+
+VENDORS = {0x10DE: "NVIDIA", 0x1002: "AMD", 0x1022: "AMD", 0x8086: "Intel",
+           0x1414: "Microsoft"}
+
+SECOND_GPU_WHY = (
+    "Not possible with the current components. The feeder, the standalone "
+    "add-on, OptiScaler and DLSSNR-AMD all run NR on the GPU the game draws "
+    "on: they share the game's frame and fences with it, and Windows cannot "
+    "share those between two GPUs.")
+ONE_GPU_WHY = "This PC has one GPU."
+
+
+def _whole(v) -> int:
+    """An int field of a DXGI description; anything else is 0."""
+    return v if isinstance(v, int) and not isinstance(v, bool) else 0
+
+
+def luid_text(high: int, low: int) -> str:
+    """A LUID the way the feeder's logs print it: %08lX:%08lX, high first."""
+    return f"{_whole(high) & 0xFFFFFFFF:08X}:{_whole(low) & 0xFFFFFFFF:08X}"
+
+
+def adapter_entry(desc: dict) -> dict:
+    """One DXGI adapter description as list_adapters reports it."""
+    name = desc.get("name")
+    name = name.strip() if isinstance(name, str) else ""
+    vid = _whole(desc.get("vendor_id"))
+    vendor = VENDORS.get(vid, f"{vid & 0xFFFFFFFF:04X}" if vid else "")
+    sm = sm_for_name(name) if vendor == "NVIDIA" else None
+    arch = label(sm) if sm is not None else (amd_arch(name) if vendor == "AMD" else None)
+    return {
+        "luid": luid_text(desc.get("luid_high"), desc.get("luid_low")),
+        "name": name,
+        "vendor": vendor,
+        "vendor_id": vid,
+        "device_id": _whole(desc.get("device_id")),
+        "vram_mb": _whole(desc.get("vram")) >> 20,
+        "sm": sm,
+        "arch": arch,
+        # NGX exists only on an NVIDIA card with tensor cores
+        "dlss": vendor == "NVIDIA" and sm is not None and no_dlss(name, sm) is None,
+    }
+
+
+def _dxgi_descs() -> list[dict] | None:
+    """The hardware adapters DXGI lists, in its order, or None."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("a", ctypes.c_uint32), ("b", ctypes.c_uint16),
+                        ("c", ctypes.c_uint16), ("d", ctypes.c_ubyte * 8)]
+
+        class DESC1(ctypes.Structure):
+            _fields_ = [("Description", ctypes.c_wchar * 128),
+                        ("VendorId", wintypes.UINT), ("DeviceId", wintypes.UINT),
+                        ("SubSysId", wintypes.UINT), ("Revision", wintypes.UINT),
+                        ("DedicatedVideoMemory", ctypes.c_size_t),
+                        ("DedicatedSystemMemory", ctypes.c_size_t),
+                        ("SharedSystemMemory", ctypes.c_size_t),
+                        ("LuidLow", wintypes.DWORD), ("LuidHigh", wintypes.LONG),
+                        ("Flags", wintypes.UINT)]
+
+        # IID_IDXGIFactory1 {770aae78-f26f-4dba-a829-253c83d1b387}
+        iid = GUID(0x770AAE78, 0xF26F, 0x4DBA,
+                   (ctypes.c_ubyte * 8)(0xA8, 0x29, 0x25, 0x3C, 0x83, 0xD1, 0xB3, 0x87))
+        dxgi = ctypes.WinDLL("dxgi")
+        factory = ctypes.c_void_p()
+        if dxgi.CreateDXGIFactory1(ctypes.byref(iid), ctypes.byref(factory)) != 0:
+            return None
+
+        def method(obj, index, *argtypes):
+            vtbl = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
+            return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argtypes)(vtbl[index])
+
+        out: list[dict] = []
+        try:
+            enum1 = method(factory, 12, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p))
+            for i in range(16):
+                adapter = ctypes.c_void_p()
+                if enum1(factory, i, ctypes.byref(adapter)) != 0:
+                    break                    # DXGI_ERROR_NOT_FOUND: the end
+                try:
+                    d = DESC1()
+                    if (method(adapter, 10, ctypes.POINTER(DESC1))(adapter, ctypes.byref(d)) == 0
+                            and not d.Flags & 2):          # DXGI_ADAPTER_FLAG_SOFTWARE
+                        out.append({"name": d.Description, "vendor_id": int(d.VendorId),
+                                    "device_id": int(d.DeviceId),
+                                    "vram": int(d.DedicatedVideoMemory),
+                                    "luid_high": int(d.LuidHigh), "luid_low": int(d.LuidLow)})
+                finally:
+                    method(adapter, 2)(adapter)         # Release
+        finally:
+            method(factory, 2)(factory)
+        return out
+    except Exception:
+        return None
+
+
+def list_adapters() -> list[dict]:
+    """Every hardware GPU DXGI lists, first = DXGI's default adapter."""
+    return [adapter_entry(d) for d in _dxgi_descs() or []]
+
+
+def second_gpu_nr(adapters: list[dict]) -> dict:
+    """Can NR run on a second GPU here: never, with today's components.
+
+    state "one_gpu" or "no_component"; `dlss_cards` counts the cards NGX
+    would accept, so the UI can say what the machine has."""
+    hw = [a for a in adapters if isinstance(a, dict)]
+    return {
+        "possible": False,
+        "state": "one_gpu" if len(hw) < 2 else "no_component",
+        "why": ONE_GPU_WHY if len(hw) < 2 else SECOND_GPU_WHY,
+        "adapters": len(hw),
+        "dlss_cards": sum(1 for a in hw if a.get("dlss") is True),
+    }
+
+
+# The feeder's own adapter lines (DLSS5-Feeder, LogHostAdapter and
+# LogAdapterIdentity, and the D3D11 opener's game adapter):
+#   [host] device adapter: <name>  LUID HHHHHHHH:LLLLLLLL  PCI ...
+#   [feed] private device adapter: <name>  LUID ...
+#   [feed] adapter: <name>  LUID ...                    (the game's, D3D11)
+_ADAPTER_LINE = re.compile(
+    r"\[(host|feed)\] (.*?)adapter: (.+?)  LUID ([0-9A-Fa-f]{8}:[0-9A-Fa-f]{8})")
+
+
+def log_adapters(text) -> list[dict]:
+    """The adapters a feeder log says its devices sit on, in order.
+
+    who: "helper" (host64), "game" (the game's own adapter) or "nr" (the
+    add-on's private NR device). "about to create ... on DXGI's default
+    adapter" names a device that may never exist, so it is not one."""
+    out: list[dict] = []
+    for line in (text if isinstance(text, str) else "").splitlines():
+        m = _ADAPTER_LINE.search(line)
+        if not m:
+            continue
+        side, pre, name, luid = m.groups()
+        if side == "host":
+            if pre != "device ":
+                continue
+            who = "helper"
+        elif pre == "":
+            who = "game"
+        elif pre.endswith(" device ") and not pre.startswith("about "):
+            who = "game" if pre.startswith("same ") else "nr"
+        else:
+            continue
+        out.append({"who": who, "name": name.strip(), "luid": luid.upper()})
+    return out
+
+
+def adapter_split(text: str) -> str | None:
+    """One line when the feeder's devices landed on two different GPUs.
+
+    The frame and the fences do not cross between GPUs (feeder #100), so a
+    split is the cause, whatever the next failure line says."""
+    seen: dict[str, str] = {}
+    for a in log_adapters(text):
+        seen.setdefault(a["luid"], a["name"])
+    if len(seen) < 2:
+        return None
+    names = " and ".join(f"{n} ({l})" for l, n in seen.items())
+    return (f"The feeder's devices are on two GPUs: {names}. They must be on "
+            f"the same one - set the game and dlss5-feed-host64.exe to the "
+            f"same GPU in Settings > System > Display > Graphics.")

@@ -1,0 +1,52 @@
+{
+ "why": "at 350% every button is whole and a whole row shows wherever the list is scrolled",
+ "fixture": "fixtures/dlss_many.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "whole": "Button"
+   },
+   "why": "every button is whole"
+  },
+  {
+   "expect": {
+    "count_min": 1,
+    "kind": "Item",
+    "label": "Game "
+   },
+   "why": "a whole row shows"
+  },
+  {
+   "wheel": "Game 01",
+   "kind": "Item",
+   "dy": 3
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "count_min": 1,
+    "kind": "Item",
+    "label": "Game "
+   },
+   "why": "scrolled, a whole row shows"
+  },
+  {
+   "expect": {
+    "whole": "Button"
+   },
+   "why": "scrolled, every button whole"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  3.5
+ ]
+}

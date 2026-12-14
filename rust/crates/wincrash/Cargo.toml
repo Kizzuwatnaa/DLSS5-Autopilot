@@ -1,0 +1,18 @@
+[package]
+name = "dlss5-wincrash"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_UI_Shell", "Win32_System_Registry", "Win32_Foundation"] }
+
+[[bin]]
+name = "probe-wincrash"
+path = "src/bin/probe-wincrash.rs"

@@ -1,0 +1,85 @@
+{
+ "why": "an anti-cheat or kept game asks first; no or Esc changes nothing",
+ "fixture": "fixtures/dlss.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "answer": null
+  },
+  {
+   "click": "update",
+   "kind": "Button",
+   "nth": 1
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "dialog_has": "Easy Anti-Cheat - update anyway?"
+   },
+   "why": "the anti-cheat question is up"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "dialog": false
+   },
+   "why": "esc closed it"
+  },
+  {
+   "expect": {
+    "not_called": "du.update"
+   },
+   "why": "esc updated nothing"
+  },
+  {
+   "answer": false
+  },
+  {
+   "click": "update",
+   "kind": "Button",
+   "nth": 2
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "not_called": "du.update"
+   },
+   "why": "no to the kept game updates nothing"
+  },
+  {
+   "answer": true
+  },
+  {
+   "click": "update",
+   "kind": "Button",
+   "nth": 2
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "called": "du.update"
+   },
+   "why": "yes updates it"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

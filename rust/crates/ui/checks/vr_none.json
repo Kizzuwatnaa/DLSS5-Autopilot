@@ -1,0 +1,44 @@
+{
+ "why": "no layer: nothing to remove; a game with the loader opens its page",
+ "fixture": "fixtures/vr_none.json",
+ "page": "vr",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "absent": "remove the layer"
+   },
+   "why": "nothing to remove"
+  },
+  {
+   "expect": {
+    "absent": "Flat Game"
+   },
+   "why": "the game without a loader is not listed"
+  },
+  {
+   "click": "XR Game",
+   "kind": "Link"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "page": "game"
+   },
+   "why": "the game opened"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

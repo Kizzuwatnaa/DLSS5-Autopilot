@@ -1,0 +1,78 @@
+{
+ "why": "share cards (-card) list beside benchmark cards, grouped per game under its library name, open and show in folder",
+ "fixture": "fixtures/captures.json",
+ "page": "captures",
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "env": {
+  "DLSS5_CAPTURE_ROOT": "rust\\crates\\ui\\checks\\fixtures\\caphome_cards"
+ },
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "exists": "kind: share card",
+    "kind": "Mark"
+   },
+   "why": "a share card is its own kind"
+  },
+  {
+   "expect": {
+    "exists": "kind: benchmark",
+    "kind": "Mark"
+   },
+   "why": "beside the benchmark card"
+  },
+  {
+   "expect": {
+    "exists": "group: Deck Game",
+    "kind": "Mark"
+   },
+   "why": "under the game's library name"
+  },
+  {
+   "expect": {
+    "exists": "group: Somebody_Else",
+    "kind": "Mark"
+   },
+   "why": "a stem no game claims is its own group"
+  },
+  {
+   "expect": {
+    "absent": "kind: on / off",
+    "kind": "Mark"
+   },
+   "why": "no on/off pairs here"
+  },
+  {
+   "click": "open DeckGame-card-20261213T100000Z.png",
+   "kind": "Link"
+  },
+  {
+   "expect": {
+    "opened_has": "DeckGame-card-20261213T100000Z.png"
+   },
+   "why": "a card opens its file"
+  },
+  {
+   "click": "folder",
+   "kind": "Link"
+  },
+  {
+   "expect": {
+    "opened_has": "select: "
+   },
+   "why": "the folder mark selects the file"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

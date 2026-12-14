@@ -34,7 +34,30 @@ FEEDER_API = "https://api.github.com/repos/jlrouzies-fr/DLSS5-Feeder/releases/la
 # The feeder's author ships test builds as pre-releases; /latest never lists
 # them. Newer add-on builds (renodx-dlss5 4.6+) are only supported by those.
 FEEDER_LIST_API = "https://api.github.com/repos/jlrouzies-fr/DLSS5-Feeder/releases?per_page=15"
-LUMENITE_ZIP = "https://codeload.github.com/umar-afzaal/LumeniteFX/zip/refs/heads/mainline"
+# LumeniteFX at one commit, not the moving mainline branch: upstream renames
+# its shader files (lumenite_QuantMotion.fx became lumenite_PocketMV.fx on
+# 2026-10-18), and an install from the branch head then wrote a pack
+# without the effect the feed reads. Each file the install takes is checked
+# against the SHA-256 below before anything is written; a new commit is a
+# deliberate bump of the commit and the table together.
+LUMENITE_COMMIT = "a6d42fc9851b55fcb134ab8bb1199122fafbda13"
+LUMENITE_ZIP = "https://codeload.github.com/umar-afzaal/LumeniteFX/zip/" + LUMENITE_COMMIT
+LUMENITE_ZIP_NAME = "LumeniteFX-" + LUMENITE_COMMIT[:8] + ".zip"
+# Path inside the archive (its top folder dropped), lower case -> SHA-256.
+LUMENITE_SHA256 = {
+    "shaders/lumenite_kernel.fx":
+        "95fdd83c188d46daf106a365a3d4a7ed495c5ed8fb0fc4a61566be4e2c4ed657",
+    "shaders/include/lumenite_colormanagement.fxh":
+        "116d3c41cd48f7787a2ed87eefc65fb2d9083fc1ab609766a3fbcca3e62649a6",
+    "shaders/include/lumenite_compute.fxh":
+        "736e3f39fc0c48a405c4d10b0d158502009db940e2673ff778e6b919d3c1a55f",
+    "shaders/include/lumenite_helpers.fxh":
+        "8826d613944be27e14095982b20098fff6d45e91c7d4028473c2f5b784c80028",
+    "shaders/include/lumenite_projections.fxh":
+        "709ec414649b74e573ca0f12a5ef25998d332238f7cab14a3d91053c8d388cab",
+    "textures/lumenite_bluenoise256.png":
+        "2ad9e5b0bd28ddff569dbd756a551fe8e681b67eb72a83bb027434e1be24122b",
+}
 RHI_REPO = "RankFTW/rhi-repo"
 RHI_API = "https://api.github.com/repos/RankFTW/rhi-repo/releases?per_page=100"
 BRIDGE_API = "https://api.github.com/repos/NIGos/dlss5-bridge/releases/latest"
@@ -51,6 +74,23 @@ UPLIFT_SUMS = "SHA256SUMS.txt"
 UPLIFT_ADDONS = ("gitc-uplift.addon64", "gitc-uplift.addon32",
                  "gitc-uplift-helper64.exe")
 UPLIFT_SHADERS = ("Uplift.fx", "UpliftMask.fx")
+# ClarkCheekyKent/CheekyFoveatedDLSS (GPL-3.0, vetted CLEAN 2026-12-13,
+# _research/FOVEATED-VETTING.md). Pinned by tag and by the Standalone zip's
+# SHA-256 (GitHub's own digest, recomputed at the vetting). The zip's suffix
+# changed three times (-release, bare, -TEST-SIGNED), so it is found by its
+# name prefix; a new tag is a new vetting, Defender scan included.
+FOVEATED_REPO = "ClarkCheekyKent/CheekyFoveatedDLSS"
+FOVEATED_TAG = "v0.7.0"
+FOVEATED_API = ("https://api.github.com/repos/ClarkCheekyKent/CheekyFoveatedDLSS/"
+                "releases/tags/v0.7.0")
+FOVEATED_PREFIX = "CheekyFoveatedDLSS-"
+FOVEATED_KIND = "-Standalone"
+FOVEATED_ZIP = "CheekyFoveatedDLSS-0.7.0-Standalone-TEST-SIGNED.zip"
+FOVEATED_SHA256 = "6a3594aef8727a0ba0fd731c4b8f084f619bbfca44938b6aa05e2cee0b242911"
+# GitHub resolves this one by itself: the way in when the API is out of
+# reach. The bytes are checked against the pin either way.
+FOVEATED_DOWNLOAD = ("https://github.com/ClarkCheekyKent/CheekyFoveatedDLSS/"
+                     "releases/download/v0.7.0/" + FOVEATED_ZIP)
 # The file name is load-bearing: the NGX snippet only creates the feature
 # for a caller whose module path contains "nvngx.dll".
 UPSTREAM_ASSET = "nvngx.dll.addon64"
@@ -776,6 +816,45 @@ def uplift_sum(sums_text: str, name: str) -> str:
                 and re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]):
             return parts[0].lower()
     return ""
+
+
+def foveated_asset(rel) -> tuple[str, str] | None:
+    """(name, url) of the Standalone zip on the pinned release, or None.
+
+    A digest GitHub lists that is not the pinned one means the file was
+    replaced after the vetting: refused, never taken on trust."""
+    if not isinstance(rel, dict):
+        return None
+    assets = rel.get("assets") or []
+    for a in (assets if isinstance(assets, list) else []):
+        if not isinstance(a, dict):
+            continue
+        name = str(a.get("name") or "")
+        url = str(a.get("browser_download_url") or "")
+        low = name.lower()
+        if not url or "/" in name or "\\" in name or not low.endswith(".zip") \
+                or not low.startswith(FOVEATED_PREFIX.lower()) or FOVEATED_KIND.lower() not in low:
+            continue
+        dig = str(a.get("digest") or "").lower()
+        if dig.startswith("sha256:") and dig[7:] != FOVEATED_SHA256:
+            raise RuntimeError(f"{name} on CheekyFoveatedDLSS {FOVEATED_TAG} is not the "
+                               f"file that was vetted (GitHub lists another SHA-256 for "
+                               f"it) - not installed.")
+        return name, url
+    return None
+
+
+def resolve_foveated() -> tuple[str, str, str]:
+    """(tag, zip name, url) of the pinned CheekyFoveatedDLSS Standalone zip:
+    the release by its tag, else the fixed download URL."""
+    try:
+        rel = _json(FOVEATED_API)
+    except Exception:
+        rel = None
+    hit = foveated_asset(rel)
+    if hit:
+        return FOVEATED_TAG, hit[0], hit[1]
+    return FOVEATED_TAG, FOVEATED_ZIP, FOVEATED_DOWNLOAD
 
 
 def resolve_standalone() -> tuple[str, dict[str, str]]:

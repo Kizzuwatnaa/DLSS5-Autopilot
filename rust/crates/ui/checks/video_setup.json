@@ -1,0 +1,55 @@
+{
+ "why": "set up the player: no to the folder and no picked folder writes nothing",
+ "fixture": "fixtures/video_none.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "set up the player",
+    "kind": "Button"
+   },
+   "why": "the tiles' one button"
+  },
+  {
+   "answer": false
+  },
+  {
+   "click": "set up the player",
+   "kind": "Button"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "not_called": "video.prepare"
+   },
+   "why": "nothing was fetched"
+  },
+  {
+   "answer": true
+  },
+  {
+   "click": "set up the player",
+   "kind": "Button"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "called": "video.prepare"
+   },
+   "why": "yes fetches the player"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "why": "a layer ReShade wrote is never offered for removal",
+ "fixture": "fixtures/vr_foreign.json",
+ "page": "vr",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "absent": "remove the layer"
+   },
+   "why": "no remove button"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

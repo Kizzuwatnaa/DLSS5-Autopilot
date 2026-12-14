@@ -23,6 +23,7 @@ import time
 import webbrowser
 
 from .. import openxr, prefs
+from ..i18n import t, tn
 from . import theme as T
 from .shell import Page
 
@@ -31,6 +32,10 @@ from .shell import Page
 XR_FILES = ("openxr_loader.dll", "openxr_loader64.dll")
 
 RESHADE_XR = "https://reshade.me/forum/general-discussion/6451-reshade-in-vr"
+# CheekyFoveatedDLSS (GPL-3.0): a second OpenXR layer some people have; it is
+# named here as a conflict, never installed or removed by this tool
+CHEEKY = "CheekyFoveatedDLSS"
+CHEEKY_URL = "https://github.com/ClarkCheekyKent/CheekyFoveatedDLSS"
 OUR_DOCS = "https://github.com/Kizzuwatnaa/DLSS5-Autopilot/blob/main/docs/vr.md"
 
 
@@ -44,8 +49,15 @@ class VrPage(Page):
         self.found: dict[str, list[str]] | None = None    # game folder -> files found
         self.looking = False
 
+    def hidden(self) -> None:
+        # the shell draws a page before it calls shown(): forget what this
+        # visit read on the way out, so the next visit draws a fresh read
+        self._layer_seen = None
+        self._cheeky_seen = None
+
     def shown(self) -> None:
         self._layer_seen = None
+        self._cheeky_seen = None
         if self.found is None and not self.looking:
             self.look()
 
@@ -67,6 +79,19 @@ class VrPage(Page):
                 ours = False
         self._layer_seen = (where, ours)
         return self._layer_seen
+
+    def _cheeky(self) -> list:
+        """CheekyFoveatedDLSS's registered OpenXR manifests [(path, value)] -
+        read once per visit, like the layer."""
+        hit = getattr(self, "_cheeky_seen", None)
+        if hit is not None:
+            return hit
+        try:
+            found = [(str(p), v) for p, v in openxr.cheeky_layers()]
+        except Exception:
+            found = []
+        self._cheeky_seen = found
+        return found
 
     def refresh(self) -> int:
         self.shell.redraw()
@@ -110,23 +135,18 @@ class VrPage(Page):
     def remove_layer(self) -> None:
         where = openxr.existing_registration()
         if where is None:
-            self.shell.info("vr", "ReShade's OpenXR layer is not registered for this user, so there is "
-                                  "nothing to take out.")
+            self.shell.info(t("title.vr"), t("vr.none_body"))
             return
         if not openxr.is_ours(where):
-            self.shell.info("vr", f"The registered layer is not one this tool wrote:\n\n{where}\n\n"
-                                  f"It came from ReShade's own installer, so it is left alone - remove it "
-                                  f"from there.")
+            self.shell.info(t("title.vr"), t("vr.not_ours_body", path=where))
             return
-        if not self.shell.ask("vr", "Take ReShade's OpenXR layer out of this user's registration? VR games "
-                                    "stop loading ReShade, and a DLSS 5 install in a game folder is left "
-                                    "as it is.", "remove", "keep", danger=True):
+        if not self.shell.ask(t("title.vr"), t("vr.remove_ask"), t("btn.remove"), t("btn.keep"), danger=True):
             return
         gone = openxr.unregister()
         self._layer_seen = None
         self.app.write(f"> the OpenXR layer registration was {'removed' if gone else 'not found'}",
                        "ok" if gone else "warn")
-        self.shell.status("the OpenXR layer is out" if gone else "nothing to remove")
+        self.shell.status(t("vr.status_out") if gone else t("vr.status_nothing"))
         self.shell.redraw()
 
     # ------------------------------------------------------------ drawing
@@ -135,9 +155,9 @@ class VrPage(Page):
         pad = T.px(44)
         tags = ("page",)
         w = min(width - 2 * pad, T.px(1100))
-        c.create_text(pad, T.px(50), text="vr", font=T.mono(22, True), fill=T.TEXT, anchor="w", tags=tags)
+        c.create_text(pad, T.px(50), text=t("title.vr"), font=T.mono(22, True), fill=T.TEXT, anchor="w", tags=tags)
         c.create_text(pad + T.px(2), T.px(84),
-                      text="dlss 5 on what the headset shows, through reshade's openxr layer",
+                      text=t("page.vr_sub"),
                       font=T.mono(10), fill=T.MUTED, anchor="w", tags=tags)
         y = T.px(130)
 
@@ -146,39 +166,48 @@ class VrPage(Page):
         # registry key and resolves paths, and draw() runs on the Tk thread
         where, ours = self._layer()
         if where is None:
-            state, colour, detail = "not registered", T.DIM, (
-                "no OpenXR layer is registered for this user. Open a 64-bit game's page, tick "
-                "'VR headset (OpenXR layer)' in its settings and install: the layer is registered then.")
+            state, colour, detail = t("vr.not_registered"), T.DIM, t("vr.not_registered_detail")
         elif ours:
-            state, colour, detail = "registered", T.OK, str(where)
+            state, colour, detail = t("vr.registered"), T.OK, str(where)
         else:
-            state, colour, detail = "registered by ReShade itself", T.AMBER, (
-                f"{where} - not a file this tool wrote, so it is reused and never changed.")
-        y = self._card(pad, y, w, "the openxr layer", state, colour, detail)
+            state, colour, detail = t("vr.registered_reshade"), T.AMBER, t("vr.foreign_detail", path=where)
+        y = self._card(pad, y, w, t("vr.layer_head"), state, colour, detail)
         if ours:
-            k.button(pad, y, T.width("remove the layer", T.mono(10, True)) + T.px(70), "remove the layer",
+            label = t("btn.remove_layer")
+            k.button(pad, y, T.width(label, T.mono(10, True)) + T.px(70), label,
                      self.remove_layer, glyph="trash", h=T.px(38), tags=tags, size=10,
-                     tip="takes this user's registration out; VR games stop loading ReShade")
+                     tip=t("vr.remove_tip"))
             y += T.px(58)
+
+        # --- CheekyFoveatedDLSS's own OpenXR layer: it loads into every
+        # OpenXR game beside ReShade's, so a person installing VR here must
+        # know it is there. Nothing at all when it is not.
+        cheeky = self._cheeky()
+        if cheeky:
+            rows = [(f"{p}  \u00b7  {t('vr.cheeky_on') if v == 0 else t('vr.cheeky_off')}",
+                     T.AMBER if v == 0 else T.DIM) for p, v in cheeky]
+            y = self._card(pad, y, w, CHEEKY, t("vr.cheeky_state"), T.AMBER, t("vr.cheeky_detail"), rows)
+            k.link(pad, y, t("vr.cheeky_link"), lambda: webbrowser.open(CHEEKY_URL), glyph="link",
+                   colour=T.AMBER, tags=tags)
+            y += T.px(40)
 
         # --- the games that go through OpenXR at all
         y += T.px(10)
-        c.create_text(pad, y, text="games that carry openxr's loader", font=T.mono(9, True), fill=T.MUTED,
+        head = t("page.vr_games")
+        c.create_text(pad, y, text=head, font=T.mono(9, True), fill=T.MUTED,
                       anchor="w", tags=tags)
-        c.create_line(pad + T.width("games that carry openxr's loader", T.mono(9, True)) + T.px(14), y,
+        c.create_line(pad + T.width(head, T.mono(9, True)) + T.px(14), y,
                       pad + w, y, fill=T.LINE, tags=tags)
         y += T.px(30)
         if self.found is None:
-            c.create_text(pad, y, text="reading the library..." if self.looking else "nothing read yet",
+            c.create_text(pad, y, text=t("page.reading_library") if self.looking else t("vr.nothing_read"),
                           font=T.mono(9), fill=T.DIM, anchor="w", tags=tags)
             y += T.px(30)
         elif not self.found:
-            c.create_text(pad, y, text=T.fit(
-                "none of the games in the library ships openxr_loader.dll. That is not proof a game has no "
-                "VR mode - some load the runtime from the system - but it is the only evidence read from "
-                "disk, so nothing here is guessed.", T.mono(9), w), font=T.mono(9), fill=T.DIM,
-                anchor="w", tags=tags)
-            y += T.px(36)
+            item = c.create_text(pad, y, text=t("vr.no_loader"), font=T.mono(9), fill=T.DIM, anchor="nw",
+                                 width=w, tags=tags)
+            box = c.bbox(item)
+            y += (box[3] - box[1] if box else T.px(16)) + T.px(20)
         else:
             for g in (a.all_games or []):
                 hits = self.found.get(str(getattr(g, "install_dir", "")))
@@ -186,7 +215,7 @@ class VrPage(Page):
                     continue
                 tag, wid = k.link(pad, y, T.fit(g.name, T.mono(10), T.px(420)),
                                   lambda gg=g: a.open_game(gg), glyph="game", colour=T.TEXT,
-                                  tags=tags, tip="open this game's page, where the VR box is")
+                                  tags=tags, tip=t("vr.game_tip"))
                 c.create_text(pad + T.px(460), y, text=", ".join(hits), font=T.mono(9), fill=T.DIM,
                               anchor="w", tags=tags)
                 y += T.px(30)
@@ -194,13 +223,8 @@ class VrPage(Page):
 
         # --- what is known and what is not
         y += T.px(10)
-        y = self._card(pad, y, w, "what is proven", "nothing, in a headset", T.WARN, (
-            "The layer registers and the files land where they should - that much runs here. Whether the "
-            "feeder, the bridge and the DLSS 5 add-on behave inside an OpenXR swapchain has never been "
-            "tried on a headset by the author: there is none on this machine. If you have one, install "
-            "with the VR box ticked and share the result - it is the one thing that would settle this, and "
-            "it lands in the shared results like every other report."))
-        row = [("read reshade's own notes on vr", RESHADE_XR), ("what this page is for", OUR_DOCS)]
+        y = self._card(pad, y, w, t("vr.proven_head"), t("vr.proven_state"), T.WARN, t("vr.proven_detail"))
+        row = [(t("vr.link_reshade"), RESHADE_XR), (t("vr.link_docs"), OUR_DOCS)]
         x = pad
         for label, url in row:
             tag, wid = k.link(x, y, label, lambda u=url: webbrowser.open(u), glyph="link", colour=T.AMBER,
@@ -209,17 +233,18 @@ class VrPage(Page):
         y += T.px(40)
         return y + T.px(40)
 
-    def _card(self, x, y, w, head, state, colour, detail) -> int:
-        """A block: a heading, one word of state in its colour, and the why
-        under it over as many rows as it needs. Measured before it is drawn,
-        so the background is the right height the first time."""
+    def _card(self, x, y, w, head, state, colour, detail, rows=()) -> int:
+        """A block: a heading, one word of state in its colour, the why under
+        it over as many rows as it needs, then `rows` [(text, colour)] one
+        line each. Measured before it is drawn, so the background is the
+        right height the first time."""
         c, tags = self.c, ("page",)
         text = " ".join(str(detail).split())
         probe = c.create_text(0, -9999, text=text, font=T.mono(9), anchor="nw", width=w - T.px(40))
         pbox = c.bbox(probe)
         c.delete(probe)
         body = (pbox[3] - pbox[1]) if pbox else T.px(40)
-        bottom = y + T.px(52) + body + T.px(18)
+        bottom = y + T.px(52) + body + T.px(18) + len(rows) * T.px(22)
         c.create_rectangle(x, y, x + w, bottom, fill=T.SURF, outline="", tags=tags)
         c.create_rectangle(x, y, x + T.px(3), bottom, fill=colour, outline="", tags=tags)
         c.create_text(x + T.px(20), y + T.px(26), text=head, font=T.mono(10, True), fill=T.TEXT,
@@ -228,4 +253,9 @@ class VrPage(Page):
                       text=state, font=T.mono(10), fill=colour, anchor="w", tags=tags)
         c.create_text(x + T.px(20), y + T.px(44), text=text, font=T.mono(9), fill=T.MUTED,
                       anchor="nw", width=w - T.px(40), tags=tags)
+        ry = y + T.px(44) + body + T.px(20)
+        for line, ink in rows:
+            c.create_text(x + T.px(20), ry, text=T.fit(line, T.mono(9), w - T.px(40)), font=T.mono(9), fill=ink,
+                          anchor="w", tags=tags)
+            ry += T.px(22)
         return bottom + T.px(16)

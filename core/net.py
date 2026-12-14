@@ -109,8 +109,11 @@ def disk_full_message(e: BaseException, game_dir=None, cache_dir=None) -> str:
         where.append(f"in the tool's download cache (%LOCALAPPDATA%\\dlss5-autopilot, "
                      f"{c}, {_free_on(c)})")
     need = " and ".join(where) if where else "beside the game and in the tool's cache"
-    return (f"{head} The install needs a few hundred MB {need} - free some "
-            f"up, then install again.")
+    # wilsjo2's OptiScaler package unpacks to 1.95 GB per game folder and
+    # sits in the cache as a 1.13 GB zip plus the same 1.95 GB (v0.10.3.3).
+    return (f"{head} Most installs need a few hundred MB {need}; wilsjo2's "
+            f"OptiScaler build needs about 2 GB beside the game and 3 GB in "
+            f"the cache. Free some up, then install again.")
 
 
 _SSL: ssl.SSLContext | None = None
@@ -526,6 +529,38 @@ def inside(root: Path, rel: str, absolute_ok: bool = False) -> Path:
     if target != root and root not in target.parents:
         raise OutsideError(f"{rel} points outside {root} - refused.")
     return target
+
+
+def unzip_inside(zpath: Path, dest: Path) -> None:
+    """Unpack a whole downloaded zip into dest, refusing it before the first
+    write when any member would land outside dest or is a symbolic link.
+
+    CPython's extractall already drops `..` and drive parts, but it does so
+    silently and keeps going, and a link member is somebody else's path we
+    would write through next (#1025). A release archive never needs either."""
+    dest = Path(dest)
+    with zipfile.ZipFile(zpath) as z:
+        for info in z.infolist():
+            if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                raise OutsideError(f"{zpath.name}: {info.filename} is a symbolic link - refused.")
+            inside(dest, info.filename)
+        dest.mkdir(parents=True, exist_ok=True)
+        z.extractall(dest)
+
+
+def refuse_links(root: Path) -> None:
+    """After an outside program unpacked into root (7-Zip, tar.exe): no link,
+    junction or reparse point may be in there (#1025)."""
+    root = Path(root)
+    for dirpath, dirs, files in os.walk(root, followlinks=False):
+        for n in dirs + files:
+            p = Path(dirpath) / n
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            if os.path.islink(p) or getattr(st, "st_file_attributes", 0) & 0x400:
+                raise OutsideError(f"{p.relative_to(root)} in the unpacked archive is a link - refused.")
 
 
 def zip_members(zpath: Path) -> list[str]:

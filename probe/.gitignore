@@ -1,0 +1,11 @@
+# Build and fake-host test output; the add-ons are built by the release
+# workflow and never committed.
+out/
+test/fakehost*.exe
+test/*.obj
+test/*.exp
+test/*.lib
+test/dlss5-*.json
+test/dlss5-*.json.tmp
+test/Pictures/
+__pycache__/

@@ -1,0 +1,12 @@
+{
+ "env": [],
+ "apps": [
+  {
+   "name": "Deck Game",
+   "x-dlss5-autopilot": "C:\\Games\\Deck Game"
+  },
+  {
+   "name": "Desktop"
+  }
+ ]
+}

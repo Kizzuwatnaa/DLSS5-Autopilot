@@ -1,0 +1,36 @@
+{
+ "why": "with no games the page sends you to the library",
+ "fixture": "fixtures/dlss_nolib.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "go to games",
+    "kind": "Button"
+   },
+   "why": "the way to the games is drawn"
+  },
+  {
+   "click": "go to games",
+   "kind": "Button"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "it went to the library"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

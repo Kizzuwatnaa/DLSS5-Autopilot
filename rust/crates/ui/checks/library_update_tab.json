@@ -1,0 +1,17 @@
+{"why": "the update tab comes up when components.stale_counts answers after the cards are drawn (the real library's 'update 1')",
+ "fixture": "fixture_game.json",
+ "page": "library",
+ "scales": [1.0, 3.5],
+ "steps": [
+  {"wait": 1500},
+  {"expect": {"exists": "Cyberpunk 2077", "kind": "Item"}, "why": "the cards are drawn"},
+  {"expect": {"absent": "update", "kind": "Item"}, "why": "nothing is behind yet: no update tab"},
+  {"fake": {"components.stale_counts": [{"%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": 2}]}},
+  {"run": "lib.check_stale"},
+  {"until": "update", "ms": 6000},
+  {"expect": {"exists": "update", "kind": "Item"}, "why": "an installed game with an outdated component shows the update tab"},
+  {"expect": {"exists": "installed", "kind": "Item"}, "why": "the installed tab stays"},
+  {"click": "update", "kind": "Item"}, {"wait": 600},
+  {"expect": {"exists": "Cyberpunk 2077", "kind": "Item"}, "why": "the update tab lists the game that is behind"},
+  {"expect": {"absent": "Half-Life 2", "kind": "Item"}, "why": "and only that game"},
+  {"quit": true}]}

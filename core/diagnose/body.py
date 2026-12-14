@@ -288,6 +288,9 @@ def _presence(install_dir: Path, man: dict, route: str, game_root=None) -> list[
             reg = None
         extra.append("- ReShade OpenXR layer (VR): "
                      + ("registered" if reg else "NOT REGISTERED - install again"))
+        if man.get("vr_headset") and not man.get("proxy"):
+            extra.append("- VR headset mode: on (no proxy DLL; ReShade only in the "
+                         "headset, never in the window on the monitor)")
     if proxy == VULKAN_LAYER:
         # Not a file, so it cannot be looked for in the folder. It used to be
         # reported as "MISSING" here, which sent people hunting through their
@@ -428,7 +431,9 @@ def _presence(install_dir: Path, man: dict, route: str, game_root=None) -> list[
         extra.append("- optiscaler build: "
                      + (str(man.get("opti_build") or "") or "Dagherbou")
                      + (f" ({_otag})" if _otag else ""))
-    else:
+    elif route != "foveated" and not (route == "amd"
+                                      and (install_dir / "OptiScaler.ini").is_file()):
+        # (the foveated route and amd's OptiScaler plugin install no ReShade)
         names.append("ReShade.ini")
     names += _dxvk_files(man)
     # DXVK's own log beside the game is the proof it ran - the one thing
@@ -457,6 +462,23 @@ def _presence(install_dir: Path, man: dict, route: str, game_root=None) -> list[
         names += ["GITC-Uplift/nvngx_dlssnr.dll", "gitc-uplift-helper64.exe",
                   "reshade-shaders/Shaders/Uplift.fx",
                   "reshade-shaders/Shaders/UpliftMask.fx"]
+    elif route == "foveated":
+        # CheekyFoveatedDLSS: its loader, its folder, the NR runtime and logs
+        # (the loader is the record's proxy, listed above)
+        names += ["CheekyFoveatedDLSS/CheekyFoveatedDLSSHost.dll",
+                  "CheekyFoveatedDLSS/CheekyFoveatedDLSSRuntime.dll",
+                  "CheekyFoveatedDLSS/CheekyFoveatedDLSS.ini",
+                  "nvngx_dlssnr.dll", "CheekyFoveatedDLSS-Loader.log",
+                  "CheekyFoveatedDLSS/CheekyFoveatedDLSS-Host.log"]
+    elif route == "amd":
+        # DLSSNR-AMD: no NVIDIA runtime at all; its config, its model and
+        # whichever loader the install picked
+        names += ["dlssnr-amd.ini", "dxgi.dll",
+                  "dlssnr-amd/CC_SMALL_FP8.bin", "dlssnr-amd.log"]
+        names += (["OptiScaler.ini", "OptiScaler/plugins/dlssnr-amd.asi"]
+                  if (install_dir / "OptiScaler.ini").is_file() else
+                  ["dlssnr_amd.addon64" if man.get("bitness") != 32
+                   else "dlssnr_amd.addon32"])
     else:
         names.append("nvngx_dlssnr.dll")
     prov = None
@@ -478,6 +500,16 @@ def _presence(install_dir: Path, man: dict, route: str, game_root=None) -> list[
         names.append("reshade-shaders/Shaders/" + _inst.STANDALONE_FX)
         prov = _inst.VORT_FX
         names.append("reshade-shaders/Shaders/" + prov)
+    # The in-game probe (3.0): its add-on where the install recorded one, and
+    # whether a heartbeat is there - the zip carries what it held.
+    from .. import probe as _probe
+    names += [f.replace("\\", "/") for f in (man.get("files") or []) if isinstance(f, str)
+              and f.replace("\\", "/").rsplit("/", 1)[-1].lower() in _probe.ADDONS]
+    if (install_dir / _probe.HEARTBEAT).is_file():
+        extra.append(f"- {_probe.HEARTBEAT}: present ("
+                     + ("written since the install"
+                        if _fresh(install_dir / _probe.HEARTBEAT, _installed_at(install_dir))
+                        else "from before the install") + ")")
     out = []
     for n in dict.fromkeys(names):
         state = "present" if (install_dir / n).is_file() else "MISSING"
@@ -1019,6 +1051,34 @@ def issue_body(version: str, gpu_name: str, sm, driver: str, game, route: str,
             nr_lines = (["(no DLSS-NR line in this log - its last lines:)"]
                         + _last_lines(rtx_log, 8))
         parts.append(_block("remix-dxvk.log", nr_lines, 1200))
+    if route == "foveated" and d is not None:
+        # CheekyFoveatedDLSS's own logs: the lines its reader uses, else
+        # the last few. One block per log that exists, named by its file.
+        from .routes import FOV_DIR, FOV_KEEP, FOV_LOADER_LOG, FOV_LOGS
+        shown = 0
+        for n, p in [(FOV_LOADER_LOG, d / FOV_LOADER_LOG)] + [
+                (n, q) for n in FOV_LOGS for q in (d / FOV_DIR / n, d / n)]:
+            text = _tail(p)
+            if not text.strip():
+                continue
+            lines = _last_lines(text, 12, lambda ln: any(w in ln.lower() for w in FOV_KEEP))
+            if not lines:
+                lines = (["(none of the lines this tool reads - its last lines:)"]
+                         + _last_lines(text, 6))
+            parts.append(_block(n, lines, 900))
+            shown += 1
+        if not shown:
+            parts.append(_block("CheekyFoveatedDLSS logs",
+                                ["(no log beside the game or in CheekyFoveatedDLSS/)"], 200))
+    if route == "amd" and d is not None:
+        # DLSSNR-AMD's own log: the lines its reader uses, else the last few
+        from .. import amdnr as _amd
+        text = _tail(d / _amd.LOG)
+        lines = _last_lines(text, 12, lambda ln: any(w in ln for w in _amd.LOG_KEEP))
+        if not lines and text.strip():
+            lines = (["(none of the lines this tool reads - its last lines:)"]
+                     + _last_lines(text, 6))
+        parts.append(_block(_amd.LOG, lines or [f"(no {_amd.LOG} beside the game)"], 900))
     if last_error:
         parts.append(f"\n**Last error**\n```\n{last_error[-900:]}\n```\n")
     elif session_error:

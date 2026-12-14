@@ -1,0 +1,22 @@
+[package]
+name = "dlss5-mfg"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "dlss5_mfg"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-net.workspace = true
+dlss5-installbase.workspace = true
+dlss5-dlss.workspace = true
+dlss5-optiscaler.workspace = true
+serde_json.workspace = true
+memchr.workspace = true
+sha2.workspace = true
+
+[[bin]]
+name = "probe-mfg"
+path = "src/bin/probe-mfg.rs"

@@ -30,7 +30,7 @@
 # than none. SignPath itself verifies that the file came out of this
 # workflow on a GitHub-hosted runner before signing.
 #
-# Layout: --onefile today. A one-folder build (exe + _internal) is what the
+# Layout of the Python build: --onefile. A one-folder build (exe + _internal) is what the
 # heuristics react to least, and the updater understands it since 1.7.0 -
 # but every copy older than 1.7.0 fetches only the exe out of the release
 # zip, so the switch waits until those copies have moved on.
@@ -47,10 +47,219 @@ permissions:
   attestations: write
 
 jobs:
-  build:
+  # The dlss5-probe ReShade add-on (probe/, probe/README.md), 64- and
+  # 32-bit, built with MSVC on this runner and run against the fake ReShade
+  # host (probe/test/run_test.bat) before anything uses it. The Rust and
+  # Python builds below take it from the "probe-addons" artifact into
+  # probe/out: the Rust installer embeds both files at compile time, the
+  # Python build carries them as data (sys._MEIPASS/probe), and the release
+  # zip and SHA256SUMS.txt list them. They are never committed.
+  # Signing: a request of its own, against a second SignPath artifact
+  # configuration (a zip of the two PE files; product name "DLSS 5
+  # Autopilot", product version from probe/probe_version.h), named by the
+  # repository variable SIGNPATH_PROBE_ARTIFACT_CONFIG. Without that
+  # variable, or without a policy for this run, they go out unsigned.
+  probe:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Build
+        shell: cmd
+        run: call probe\build.bat
+
+      - name: Fake-host test (both architectures)
+        shell: cmd
+        run: call probe\test\run_test.bat
+
+      - name: Imports are KERNEL32.dll only
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $db = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
+          foreach ($f in 'dlss5-probe.addon64', 'dlss5-probe.addon32') {
+            $dlls = & $db.FullName /nologo /imports "probe/out/$f" | Select-String '^\s+\S+\.dll$' | ForEach-Object { $_.Line.Trim() }
+            "$f imports: $($dlls -join ', ')"
+            if (($dlls | Where-Object { $_ -ne 'KERNEL32.dll' }).Count -gt 0) {
+              Write-Output "::error::$f imports more than KERNEL32.dll"; exit 1
+            }
+          }
+
+      # The same rule as the build job: the ref decides the policy.
+      - name: Which signing policy this run gets
+        shell: bash
+        env:
+          RELEASE_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          TEST_SLUG: ${{ vars.SIGNPATH_TEST_POLICY_SLUG }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            POLICY="$RELEASE_SLUG"
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            POLICY="$TEST_SLUG"
+          else
+            POLICY=""
+          fi
+          echo "SIGNPATH_POLICY=$POLICY" >> "$GITHUB_ENV"
+          V="$(sed -n 's/^#define PROBE_VERSION_RC_STR "\(.*\)".*/\1/p' probe/probe_version.h | tr -d '\r')"
+          [ -n "$V" ] || { echo "::error::no PROBE_VERSION_RC_STR in probe/probe_version.h"; exit 1; }
+          echo "PROBE_SIGN_VERSION=$V" >> "$GITHUB_ENV"
+          echo "probe $V, signing policy: ${POLICY:-none - built unsigned}, artifact configuration: ${{ vars.SIGNPATH_PROBE_ARTIFACT_CONFIG || 'none' }}"
+
+      - name: Upload the unsigned add-ons for signing
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROBE_ARTIFACT_CONFIG != '' && env.SIGNPATH_POLICY != '' }}
+        id: unsigned_probe
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-unsigned
+          path: |
+            probe/out/dlss5-probe.addon64
+            probe/out/dlss5-probe.addon32
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the add-ons
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROBE_ARTIFACT_CONFIG != '' && env.SIGNPATH_POLICY != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          wait-for-completion-timeout-in-seconds: 7200
+          parameters: |
+            version: "${{ env.PROBE_SIGN_VERSION }}"
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_PROBE_ARTIFACT_CONFIG }}
+          github-artifact-id: ${{ steps.unsigned_probe.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-probe
+
+      - name: Use the signed add-ons
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROBE_ARTIFACT_CONFIG != '' && env.SIGNPATH_POLICY != '' }}
+        shell: pwsh
+        run: |
+          foreach ($f in 'dlss5-probe.addon64', 'dlss5-probe.addon32') {
+            $signed = Get-ChildItem -Recurse -File signed-probe | Where-Object Name -eq $f | Select-Object -First 1
+            if (-not $signed) {
+              Get-ChildItem -Recurse signed-probe | Format-Table FullName, Length
+              Write-Output "::error::signed $f not returned"; exit 1
+            }
+            $sig = Get-AuthenticodeSignature $signed.FullName
+            "$f status: $($sig.Status), signer: $($sig.SignerCertificate.Subject)"
+            if (-not $sig.SignerCertificate -or $sig.Status -in 'NotSigned', 'HashMismatch') {
+              Write-Output "::error::the returned $f carries no usable signature ($($sig.Status))"; exit 1
+            }
+            if ($env:GITHUB_REF -like 'refs/tags/*' -and $sig.Status -ne 'Valid') {
+              Write-Output "::error::a run on a tag publishes, and Windows does not trust the signature on $f ($($sig.Status))"; exit 1
+            }
+            Copy-Item $signed.FullName "probe/out/$f" -Force
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-addons
+          path: |
+            probe/out/dlss5-probe.addon64
+            probe/out/dlss5-probe.addon32
+          if-no-files-found: error
+          retention-days: 1
+
+  # The Rust port (rust/, PORTING.md) is the main build from 3.0 on. It is
+  # published twice: as dlss5-autopilot.exe inside the release zip, because
+  # every Python copy (2.1.1 and older) updates from the first .zip of a
+  # release and checks the SHA256SUMS.txt line ending "dlss5-autopilot.exe";
+  # and as the bare DLSS5-Autopilot-rs.exe, the only asset a Rust build
+  # updates from (PORTING.md, Divergences). The Python build is still made
+  # and self-checked here, but it is not published: one program per
+  # release (the owner, 2026-12-13).
+  # The compiler is the one rust/rust-toolchain.toml pins; Cargo.lock is
+  # used as committed (--locked), so the crates are the ones the port was
+  # diffed with. The exe's icon, version block and manifest come from
+  # rust/crates/ui/build.rs.
+  rust:
+    needs: probe
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+
+      # The installer embeds both add-ons (crates/installer/build.rs).
+      - uses: actions/download-artifact@v4
+        with:
+          name: probe-addons
+          path: probe/out
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          CHANNEL="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
+          [ -n "$CHANNEL" ] || { echo "::error::no channel in rust-toolchain.toml"; exit 1; }
+          # the components the file lists, so cargo has nothing left to fetch
+          rustup toolchain install "$CHANNEL" --profile minimal --component clippy --no-self-update
+          rustc --version
+          cargo --version
+
+      # On a tag the exe must carry the tag's version, or SignPath refuses it
+      # and the updater would read it as another release.
+      - name: The version is the tag's
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          V="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [ "$V" != "${GITHUB_REF_NAME#v}" ]; then
+            echo "::error::rust/Cargo.toml says $V, the tag says ${GITHUB_REF_NAME#v}"; exit 1
+          fi
+
+      # Every unit test but the tray one, which puts an icon in the
+      # notification area. None of them reaches the network: downloads are
+      # tested against recorded answers only.
+      # The mirror helper ("DLSS 5 on any window") is embedded by
+      # crates/mirror/build.rs; without it prepare() says it is missing.
+      - name: Build the mirror helper
+        shell: cmd
+        working-directory: .
+        run: call mirror\build.bat
+
+      - name: Tests
+        run: cargo test --workspace --release --locked -- --skip icon_comes_and_goes_and_answers_a_click
+
+      - name: Build
+        run: |
+          cargo build --release --locked -p dlss5-ui --bin dlss5-autopilot
+          cp target/release/dlss5-autopilot.exe ../DLSS5-Autopilot-rs.exe
+
+      - name: Check the resources
+        shell: pwsh
+        working-directory: .
+        run: |
+          $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo("$PWD/DLSS5-Autopilot-rs.exe")
+          "product: $($v.ProductName) $($v.ProductVersion)  file: $($v.FileVersion)  original: $($v.OriginalFilename)"
+          if ($v.ProductName -ne 'DLSS 5 Autopilot' -or -not $v.ProductVersion) {
+            Write-Output "::error::DLSS5-Autopilot-rs.exe carries no version block"; exit 1
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-exe
+          path: DLSS5-Autopilot-rs.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: [probe, rust]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-exe
+          path: .
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: probe-addons
+          path: probe/out
 
       # Written out as an if/else rather than as one expression: `a && b ||
       # c` falls through to c when b is empty, which sent a hand-started run
@@ -77,6 +286,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The mirror helper goes into the Python exe too: the Build step's
+      # --add-data puts mirror/out/dlss5-mirror.exe at sys._MEIPASS/mirror.
+      - name: Build the mirror helper
+        shell: cmd
+        run: call mirror\build.bat
+
       # From source, so the bootloader is compiled here rather than taken
       # from the wheel every scanner has seen. Falls back to the wheel if the
       # runner cannot compile it - the build must not fail over this.
@@ -86,6 +301,9 @@ jobs:
           python -m pip install --upgrade pip wheel setuptools
           # The root-certificate bundle the exe carries (net.ssl_context).
           python -m pip install --upgrade certifi
+          # Pillow draws the share card (core/sharecard.py, imported there
+          # only and lazily: without it the card says so, nothing else breaks).
+          python -m pip install --upgrade pillow
           if python -m pip install --no-binary pyinstaller --no-cache-dir pyinstaller; then
             echo "BOOTLOADER=compiled on this runner" >> "$GITHUB_ENV"
           else
@@ -95,9 +313,10 @@ jobs:
           fi
           python -m PyInstaller --version
 
-      # The tool has no third-party dependencies - standard library and
-      # tkinter only - so there is nothing else to install, and nothing from
-      # PyPI ends up inside the executable.
+      # Standard library and tkinter, plus two packages installed above:
+      # certifi (the root bundle) and Pillow, which only core/sharecard.py
+      # imports, inside a function. A top-level import of anything else from
+      # PyPI fails the build.
       - name: Check there are no third-party imports
         shell: bash
         run: |
@@ -117,6 +336,12 @@ jobs:
           python test_reshade_ini.py
           python -m unittest -v test_scan
 
+      # Everything the code reads from sys._MEIPASS goes in here: the
+      # translations (i18n.lang_dir), the highlight shader
+      # (installer.hp_source), the probe add-ons (installer.probe_source) and
+      # the mirror helper (mirror.helper_source). Without them the exe ran
+      # with every text as its key and refused highlight protect and the
+      # mirror.
       - name: Build
         run: |
           python -m PyInstaller --onefile --windowed --noupx `
@@ -124,8 +349,32 @@ jobs:
             --version-file version_info.txt `
             --icon dlss5-autopilot.ico `
             --distpath dist `
+            --add-data "probe/out/dlss5-probe.addon64;probe" `
+            --add-data "probe/out/dlss5-probe.addon32;probe" `
+            --add-data "lang;lang" `
+            --add-data "shaders/DLSS5_HighlightProtect.fx;shaders" `
+            --add-data "mirror/out/dlss5-mirror.exe;mirror" `
             --noconfirm `
             dlss5_autopilot.py
+
+      # The frozen exe itself says whether it carries those files: --self-check
+      # exits 1 when a translation comes back as its own key ("nav.games") or
+      # a file is missing. The exe has no console of its own, so the exit
+      # code is the answer; what it printed is shown when it reached one.
+      - name: The frozen exe carries its files
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist/dlss5-autopilot.exe -ArgumentList '--self-check' -PassThru -NoNewWindow `
+               -RedirectStandardOutput selfcheck.txt -RedirectStandardError selfcheck-err.txt
+          $null = $p.Handle   # without it ExitCode reads empty after WaitForExit(ms)
+          if (-not $p.WaitForExit(180000)) {
+            $p.Kill(); Write-Output "::error::dlss5-autopilot.exe --self-check did not finish"; exit 1
+          }
+          Get-Content selfcheck.txt, selfcheck-err.txt -ErrorAction SilentlyContinue
+          "exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) {
+            Write-Output "::error::the frozen exe is missing translations or bundled files (--self-check exit $($p.ExitCode))"; exit 1
+          }
 
       # ---- code signing (SignPath Foundation), when the repository is set up
       # The project's artifact configuration in SignPath is a single PE file,
@@ -208,24 +457,98 @@ jobs:
           Copy-Item $signed.FullName dist/dlss5-autopilot.exe -Force
           "SIGNED=$($sig.SignerCertificate.Subject) [policy $env:SIGNPATH_POLICY, $($sig.Status)]" >> $env:GITHUB_ENV
 
+      # The Rust exe goes the same way, as a request of its own: the same
+      # artifact configuration (one PE file, product name and version
+      # enforced - build.rs writes both), so on the release policy the
+      # owner approves two requests per release.
+      - name: Upload the unsigned Rust executable for signing
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && env.SIGNPATH_POLICY != '' }}
+        id: unsigned_rs
+        uses: actions/upload-artifact@v7
+        with:
+          path: DLSS5-Autopilot-rs.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the Rust executable
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && env.SIGNPATH_POLICY != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          wait-for-completion-timeout-in-seconds: 7200
+          parameters: |
+            version: "${{ env.SIGN_VERSION }}"
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          github-artifact-id: ${{ steps.unsigned_rs.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-rs
+          skip-decompress: true
+
+      - name: Use the signed Rust executable
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && env.SIGNPATH_POLICY != '' }}
+        shell: pwsh
+        run: |
+          $signed = Get-ChildItem -Recurse -File signed-rs | Where-Object Name -eq 'DLSS5-Autopilot-rs.exe' | Select-Object -First 1
+          if (-not $signed) {
+            Get-ChildItem -Recurse signed-rs | Format-Table FullName, Length
+            Write-Output "::error::signed Rust executable not returned"; exit 1
+          }
+          $sig = Get-AuthenticodeSignature $signed.FullName
+          "status:  $($sig.Status) - $($sig.StatusMessage)"
+          "signer:  $($sig.SignerCertificate.Subject)"
+          if (-not $sig.SignerCertificate -or $sig.Status -in 'NotSigned', 'HashMismatch') {
+            Write-Output "::error::the returned Rust executable carries no usable signature ($($sig.Status))"; exit 1
+          }
+          if ($env:GITHUB_REF -like 'refs/tags/*' -and $sig.Status -ne 'Valid') {
+            Write-Output "::error::a run on a tag publishes, and Windows does not trust this signature ($($sig.Status))"; exit 1
+          }
+          Copy-Item $signed.FullName DLSS5-Autopilot-rs.exe -Force
+
       - name: Package
         shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           [ -z "$VERSION" ] && VERSION="dev"
+          # The zip is what every Python copy's updater takes (the first .zip
+          # of the release, then the first .exe inside it), and what the
+          # README tells people to run: the Rust build, as dlss5-autopilot.exe.
+          # The Python build is never a .zip and never named
+          # dlss5-autopilot.exe here, so no updater picks it by accident.
+          rm -rf out
           mkdir -p out
-          cp dist/dlss5-autopilot.exe out/
+          cp DLSS5-Autopilot-rs.exe out/dlss5-autopilot.exe
           cp README.md LICENSE NOTICE out/
+          # The probe add-ons ride along for a person installing by hand;
+          # the exe carries its own copies.
+          cp probe/out/dlss5-probe.addon64 probe/out/dlss5-probe.addon32 out/
           cd out
           7z a "../DLSS5-Autopilot-v${VERSION}-win64.zip" ./*
           cd ..
+          # Only one zip and one exe in it, or the Python updater's "first"
+          # becomes a guess.
+          [ "$(ls *.zip | wc -l)" = 1 ] || { echo "::error::more than one zip"; exit 1; }
+          [ "$(7z l -ba "DLSS5-Autopilot-v${VERSION}-win64.zip" | tr -d '\r' | grep -ci '\.exe$')" = 1 ] || { echo "::error::the zip must hold exactly one exe"; exit 1; }
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Hashes
         shell: bash
         run: |
-          sha256sum dist/dlss5-autopilot.exe \
-                    "DLSS5-Autopilot-v${VERSION}-win64.zip" > SHA256SUMS.txt
+          # Python's updater (2.1.1 and older) takes the FIRST line whose path
+          # ends with "dlss5-autopilot.exe" and compares it to the exe out of
+          # the zip: that line must be the zip's exe, and no other line may
+          # end that way. The Rust updater matches DLSS5-Autopilot-rs.exe by
+          # its exact name.
+          sha256sum out/dlss5-autopilot.exe \
+                    "DLSS5-Autopilot-v${VERSION}-win64.zip" \
+                    DLSS5-Autopilot-rs.exe \
+                    out/dlss5-probe.addon64 \
+                    out/dlss5-probe.addon32 > SHA256SUMS.txt
+          [ "$(grep -c 'dlss5-probe\.addon\(64\|32\)$' SHA256SUMS.txt)" = 2 ] || { echo "::error::SHA256SUMS.txt must list both probe add-ons"; exit 1; }
+          [ "$(grep -c 'dlss5-autopilot\.exe$' SHA256SUMS.txt)" = 1 ] || { echo "::error::SHA256SUMS.txt must list exactly one dlss5-autopilot.exe"; exit 1; }
+          cmp -s out/dlss5-autopilot.exe DLSS5-Autopilot-rs.exe || { echo "::error::the zip's exe is not the Rust build"; exit 1; }
           cat SHA256SUMS.txt
           {
             echo '### SHA-256'
@@ -241,8 +564,8 @@ jobs:
       - uses: actions/attest-build-provenance@v1
         with:
           subject-path: |
-            dist/dlss5-autopilot.exe
             DLSS5-Autopilot-v${{ env.VERSION }}-win64.zip
+            DLSS5-Autopilot-rs.exe
 
       # Creates the release if the tag was pushed without one, so a plain
       # `git push --tags` is enough to publish.
@@ -278,11 +601,137 @@ jobs:
           else
             gh release create "$TAG" --title "$TITLE" --notes-file FULL-NOTES.md --latest
           fi
-          gh release upload "$TAG" "$ZIP" "SHA256SUMS.txt" --clobber
+          gh release upload "$TAG" "$ZIP" "SHA256SUMS.txt" "DLSS5-Autopilot-rs.exe" --clobber
 
       - uses: actions/upload-artifact@v4
         with:
           name: dlss5-autopilot-${{ env.VERSION }}
           path: |
             DLSS5-Autopilot-v${{ env.VERSION }}-win64.zip
+            DLSS5-Autopilot-rs.exe
             SHA256SUMS.txt
+
+  # The Linux command line (rust/crates/linux, dlss5-autopilot-linux), with
+  # the Steam Deck route (EXPERIMENTAL). Built and tested on Linux itself,
+  # with the same pinned compiler and Cargo.lock as the Windows build, and
+  # uploaded to the release the build job made. Its hash travels in its own
+  # .sha256 file: SHA256SUMS.txt is what the Windows updaters read, and this
+  # job never touches it or any Windows asset.
+  # The Deck NR runtime: TheAutomatic's DLSSNR-AMD (branch
+  # dlssnr_rdna2_port_evaluation, pinned commit, PolyForm Noncommercial) plus
+  # deck-nr/decknr-rdna2-vit-gemm.patch, built by upstream's own Windows
+  # package script (Proton runs the Windows build on the Deck). It goes up as
+  # dlss5-deck-nr-runtime-v<ver>.zip + .zip.sha256 after the build job's
+  # uploads. Every Python copy (2.1.1 and older) updates from the FIRST .zip
+  # in the API's asset list, which GitHub sorts by name (v2.1.1: the zip,
+  # id ...048, is listed before SHA256SUMS.txt, id ...046). "DLSS5-Autopilot-
+  # v<ver>-win64.zip" sorts before "dlss5-deck-nr-runtime-..." both
+  # case-sensitively (D < d) and not ("autopilot" < "deck"), and the last
+  # step checks the live list and deletes this asset if it is ever first.
+  # Its sha256 is the job's output: the linux job compiles it into
+  # deck_install.rs (DLSS5_DECK_NR_SHA256), so the binary pins exactly what
+  # was uploaded. A failure here leaves every other asset as it was.
+  deck-nr-runtime:
+    needs: build
+    runs-on: ubuntu-24.04
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain (upstream's README, Build)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl python3 cmake ninja-build mingw-w64 g++-multilib p7zip-full zip unzip
+
+      - name: Build and pack
+        id: pack
+        run: |
+          V="$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)"
+          bash deck-nr/build.sh "$V" out
+          echo "DECK_NR_ZIP=out/dlss5-deck-nr-runtime-v${V}.zip" >> "$GITHUB_ENV"
+          echo "sha256=$(cut -d' ' -f1 "out/dlss5-deck-nr-runtime-v${V}.zip.sha256")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dlss5-deck-nr-runtime
+          path: |
+            ${{ env.DECK_NR_ZIP }}
+            ${{ env.DECK_NR_ZIP }}.sha256
+          if-no-files-found: error
+
+      - name: Upload to the release (after the main zip)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          MAIN="DLSS5-Autopilot-v${TAG#v}-win64.zip"
+          gh release view "$TAG" --json assets -q '.assets[].name' | grep -qx "$MAIN" \
+            || { echo "::error::$MAIN is not in the release yet; not uploading the runtime"; exit 1; }
+          gh release upload "$TAG" "$DECK_NR_ZIP" "$DECK_NR_ZIP.sha256" --clobber
+          FIRST="$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq '[.assets[].name | select(ascii_downcase | endswith(".zip"))][0]')"
+          if [ "$FIRST" != "$MAIN" ]; then
+            gh release delete-asset "$TAG" "$(basename "$DECK_NR_ZIP")" --yes
+            gh release delete-asset "$TAG" "$(basename "$DECK_NR_ZIP").sha256" --yes
+            echo "::error::the first .zip became $FIRST; the runtime was taken down so 2.1.1's updater keeps $MAIN"; exit 1
+          fi
+
+  linux:
+    needs: [build, deck-nr-runtime]
+    # runs when the runtime failed too: then DLSS5_DECK_NR_SHA256 is empty and
+    # deck install refuses NR as before
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          CHANNEL="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
+          [ -n "$CHANNEL" ] || { echo "::error::no channel in rust-toolchain.toml"; exit 1; }
+          rustup toolchain install "$CHANNEL" --profile minimal --component clippy --no-self-update
+          rustc --version
+          cargo --version
+
+      # The crate's own tests (the fake-Deck installs among them); none
+      # reaches the network. Built without the runtime pin, as on a
+      # developer's machine.
+      - name: Tests
+        run: cargo test --release --locked -p dlss5-linux
+
+      - name: Build and pack
+        env:
+          DLSS5_DECK_NR_SHA256: ${{ needs.deck-nr-runtime.outputs.sha256 }}
+        run: |
+          echo "Deck NR runtime pin: ${DLSS5_DECK_NR_SHA256:-none}"
+          cargo build --release --locked -p dlss5-linux --bin dlss5-autopilot-linux
+          V="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          NAME="dlss5-autopilot-linux-v${V}-x86_64"
+          mkdir -p "../$NAME"
+          cp target/release/dlss5-autopilot-linux crates/linux/README.md ../LICENSE "../$NAME/"
+          cd ..
+          "$NAME/dlss5-autopilot-linux" --help > /dev/null
+          tar -czf "$NAME.tar.gz" "$NAME"
+          sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256"
+          cat "$NAME.tar.gz.sha256"
+          echo "LINUX_TGZ=$NAME.tar.gz" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dlss5-autopilot-linux
+          path: |
+            ${{ env.LINUX_TGZ }}
+            ${{ env.LINUX_TGZ }}.sha256
+          if-no-files-found: error
+
+      - name: Upload to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" "$LINUX_TGZ" "$LINUX_TGZ.sha256" --clobber

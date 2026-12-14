@@ -1,0 +1,95 @@
+{
+ "why": "remove the layer asks; no and Esc keep it, yes takes it out",
+ "fixture": "fixtures/vr_ours.json",
+ "page": "vr",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "remove the layer",
+    "kind": "Button"
+   },
+   "why": "our layer can be removed"
+  },
+  {
+   "answer": false
+  },
+  {
+   "click": "remove the layer",
+   "kind": "Button"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "not_called": "openxr.unregister"
+   },
+   "why": "no keeps it"
+  },
+  {
+   "answer": null
+  },
+  {
+   "click": "remove the layer",
+   "kind": "Button"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "dialog_has": "vr"
+   },
+   "why": "the question is up"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "dialog": false
+   },
+   "why": "esc closed it"
+  },
+  {
+   "expect": {
+    "not_called": "openxr.unregister"
+   },
+   "why": "esc kept it"
+  },
+  {
+   "answer": true
+  },
+  {
+   "click": "remove the layer",
+   "kind": "Button"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "called": "openxr.unregister"
+   },
+   "why": "yes took it out"
+  },
+  {
+   "expect": {
+    "log_has": "the OpenXR layer registration was removed"
+   },
+   "why": "the result is in the log"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

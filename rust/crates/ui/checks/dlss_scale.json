@@ -1,0 +1,48 @@
+{
+ "why": "at 150% and 200% the list keeps three whole rows and the header button is whole",
+ "fixture": "fixtures/dlss_many.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "whole": "Button",
+    "label": "update all"
+   },
+   "why": "update all is whole"
+  },
+  {
+   "expect": {
+    "count_min": 3,
+    "kind": "Item",
+    "label": "Game "
+   },
+   "why": "three whole rows show"
+  },
+  {
+   "wheel": "Game 01",
+   "kind": "Item",
+   "dy": 2
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "count_min": 3,
+    "kind": "Item",
+    "label": "Game "
+   },
+   "why": "scrolled, three whole rows still show"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.5,
+  2.0
+ ]
+}

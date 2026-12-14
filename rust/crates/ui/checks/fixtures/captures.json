@@ -1,0 +1,33 @@
+{
+ "clock": 1700000000,
+ "games": [
+  {
+   "name": "Deck Game",
+   "folder": "C:\\Games\\Deck Game",
+   "exe": "C:\\Games\\Deck Game\\DeckGame.exe",
+   "bitness": 64,
+   "api": "dx12"
+  }
+ ],
+ "answers": {
+  "library.load": [
+   {
+    "games": [
+     {
+      "g": 0
+     }
+    ],
+    "rows": []
+   }
+  ],
+  "du.load_cache": [
+   {}
+  ],
+  "du.held": [
+   false
+  ],
+  "video.known": [
+   null
+  ]
+ }
+}

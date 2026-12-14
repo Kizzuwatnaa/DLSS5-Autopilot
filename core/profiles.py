@@ -37,9 +37,20 @@ DIR = prefs.FILE.parent / "profiles"
 # one game's own runtime, and carrying it to another game would ask for a
 # file that game may not have. `overlay_key` and `target_fps` are the same
 # shape - they live in the settings, not in a per-game profile.
+# Of the 3.0 options the dials go in (fps cap, highlight protect, HUD
+# untouched, the renodx look, the foveated keys); left out: own_files (paths
+# on this machine), confirm_builtin_nr (one game's answer), nr_off and
+# crash_guard (a test or a guard for one game), reshade_version/opti_tag
+# (rollback only), vr_headset (goes with vr, which is not carried either)
+# and probe.
 FIELDS = ("path", "provider", "renodx", "dlssnr", "dlss", "keep_game_dlss",
           "feed", "nr", "feeder_prerelease", "feeder_tag", "reshade_proxy",
-          "opti_proxy", "opti_build", "dxvk", "feed_helper")
+          "opti_proxy", "opti_build", "dxvk", "feed_helper", "hud_untouched",
+          "look", "fps_cap", "fov", "highlight_protect", "highlight_strength",
+          "highlight_threshold")
+
+# Whole numbers the installer keeps in 64 bits.
+_I64 = ("fps_cap", "highlight_strength", "highlight_threshold")
 
 # work_resolution is the feeder's only cost dial (the route is always DLAA -
 # see feedcfg). OptiScaler's WorkingScale is quadratic in cost, which is why
@@ -127,7 +138,15 @@ def _from_dict(data: dict) -> Options:
         if isinstance(d, bool):
             kw[f] = bool(v)
         elif isinstance(d, int):
-            kw[f] = int(v)
+            # A value that is not a whole number keeps the default, as a
+            # missing key does (it raised out of load() before).
+            try:
+                n = int(v)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if f in _I64 and not -2**63 <= n < 2**63:
+                continue
+            kw[f] = n
         elif isinstance(d, dict):
             kw[f] = dict(v) if isinstance(v, dict) else {}
         elif f in ("renodx", "dlssnr", "dlss"):
@@ -227,6 +246,12 @@ def describe(opt: Options) -> list[str]:
                       if optiscaler.is_presr(opt.opti_build) else ""))
     if opt.dxvk:
         out.append("dxvk")
+    if opt.fps_cap > 0:
+        out.append(f"fps cap {opt.fps_cap}")
+    if opt.highlight_protect:
+        out.append("highlight protect")
+    if opt.hud_untouched:
+        out.append("HUD untouched")
     return out
 
 

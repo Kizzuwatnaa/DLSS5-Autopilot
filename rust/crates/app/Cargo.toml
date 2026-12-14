@@ -1,0 +1,35 @@
+[package]
+name = "dlss5-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# dlss5_autopilot.py: the command line and how the window starts. The
+# window itself is a callback (the egui layer passes it in).
+
+[lib]
+name = "dlss5_app"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-games.workspace = true
+dlss5-installer.workspace = true
+dlss5-installbase.workspace = true
+dlss5-gpu.workspace = true
+dlss5-dlss.workspace = true
+dlss5-net.workspace = true
+dlss5-prefs.workspace = true
+dlss5-reshade-ini.workspace = true
+dlss5-optiscaler.workspace = true
+dlss5-ownfg.workspace = true
+dlss5-vulkan.workspace = true
+dlss5-update.workspace = true
+dlss5-video.workspace = true
+dlss5-mirror.workspace = true
+dlss5-clip.workspace = true
+dlss5-i18n.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-app"
+path = "src/bin/probe-app.rs"

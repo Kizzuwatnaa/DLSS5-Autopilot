@@ -1,0 +1,33 @@
+[package]
+name = "dlss5-logdoctor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The public log doctor (site/doctor): the diagnosis of core/diagnose, run
+# over logs somebody pastes or drops into a web page. Built for
+# wasm32-wasip1 by build-wasm.sh; the page gives it an in-memory folder
+# through its own small WASI shim (site/doctor/wasi.js), so the diagnosis
+# reads the same files through std::fs it reads on Windows.
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-diagnose.workspace = true
+dlss5-diagnose-model.workspace = true
+dlss5-anticheat.workspace = true
+dlss5-remix.workspace = true
+dlss5-reshade-ini.workspace = true
+dlss5-watch.workspace = true
+dlss5-wincrash.workspace = true
+dlss5-verdicts.workspace = true
+dlss5-net.workspace = true
+dlss5-amdnr.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+
+[[bin]]
+name = "logdoctor-cli"
+path = "src/bin/logdoctor-cli.rs"

@@ -28,6 +28,7 @@ reads release pages.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import urllib.parse
 from datetime import datetime, timezone
@@ -45,7 +46,7 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-from core import dxvk, mfg, optiscaler, prefs, refw, sources, video   # noqa: E402
+from core import amdnr, dxvk, mfg, optiscaler, prefs, refw, sources, video   # noqa: E402
 
 SEEN = prefs.FILE.parent / "upstream-seen.json"
 
@@ -73,11 +74,18 @@ INSTALLED = {
     # since v1.3.2; the tag moving is the signal to look (#141).
     "RTX40MFG-Unlock (dashdogy)": (mfg.API, ()),
     "GITC-Uplift": (sources.UPLIFT_API, ()),
+    # the foveated route; pinned to FOVEATED_TAG and the Standalone asset's
+    # digest, matched by prefix, so the tag moving is the signal to look
+    "CheekyFoveatedDLSS": (sources.FOVEATED_API, ()),
     "Ultimate ASI Loader": (mfg.LOADER_API.split("/releases/")[0] + "/releases/latest",
                              (mfg.LOADER_ASSET,)),
     "REFramework nightly": (refw.API, ("REFramework.zip",)),
     "DXVK": (dxvk.API, ()),
     "neural-upstream": (sources.UPSTREAM_API, (sources.UPSTREAM_ASSET,)),
+    # Prereleases only: the release list, not /latest. The asset name
+    # carries the version without the tag's "v", so amdnr.asset_bits is the
+    # check, not a name here.
+    "DLSSNR-AMD": (amdnr.LIST_API, ()),
 }
 
 # Watched, deliberately not installed. The note says why, so a future
@@ -87,7 +95,59 @@ WATCHED = {
         "RTX40MFG-Unlock renamed. Since v1.5.0 one MFGUnlocker.dll the user "
         "renames to a proxy, and from v1.7.0 a DLSS 5 tab of its own (another "
         "NR hook). mfg.py stays on the v1.2.1 three-file layout until the "
-        "owner decides: the new shape is a different route.",
+        "owner decides: the new shape is a different route. "
+        "CAUTION 2026-12-12 (v1.7.3): hand-uploaded, Defender "
+        "Trojan:Win32/Posilod.EB!cl on v1.7.1, embeds modified Intel XeSS "
+        "programs against XeSS's no-modification licence. Not added.",
+    "3zwr1/AMD-NR---OptiScaler":
+        "CAUTION 2026-12-13 (Alpha0.3.5.8.31, linux-alpha4): hand-uploaded, "
+        "self-signed, GPL-3.0 with no source published, encrypted launcher "
+        "manifest, bundles closed NeuralHub; Mochi DLL comes from OpenNR "
+        "(CAUTION), credited MIT. Defender clean. The RDNA2 SM 6.4 Mochi path "
+        "excludes APUs (gfx1033 Deck refused in the DLL). Not added.",
+    "optiscaler/OptiScaler":
+        "CLEAN 2026-12-13 (v0.9.5): GPL-3.0, asset hand-uploaded but CI built "
+        "the branch 33 min earlier. Steam Deck route: frame generation (DX12 "
+        "games only, FSR3 FG on RDNA2) and FSR 4.1.2 upscale (FSR 3.1 on the "
+        "Deck OLED). Not yet a route.",
+    "xXJSONDeruloXx/decky-lsfg-vk":
+        "CLEAN 2026-12-13 (v0.14.4): BSD-3, hand-uploaded zip, pins "
+        "builds.lsfg-vk.dev/lsfg-vk-2.0.0.tar.xz by sha256 08bdbdf3...aa74 "
+        "(verified). lsfg-vk itself is CC BY-NC-ND 4.0, off GitHub since "
+        "2026-09-05, author asks integrators to contact him: we detect it, "
+        "never fetch it. Lossless Scaling (app 993090, branch lsfg-vk) is the user's.",
+    "xXJSONDeruloXx/Decky-Framegen":
+        "CAUTION 2026-12-13 (v0.17): redistributes AMD driver DLLs "
+        "(amdxcffx64/amdxc64) and a prerelease OptiScaler from an unlicensed "
+        "hand-uploaded repo. Not added; ~/fgmod detected as a dxgi.dll conflict.",
+    "ClarkCheekyKent/CheekyFoveatedDLSS":
+        "CLEAN 2026-12-13 (v0.7.0): GPL-3.0, built by GitHub Actions on the "
+        "tag commit (SignPath test cert, D:\\a\\ PDB paths), zip re-uploaded "
+        "by hand, GitHub sha256 digests match. No NVIDIA DLLs (nvngx_dlssnr "
+        "is user-supplied). Defender clean; 0.5.5 (unsigned) was flagged in "
+        "its #61. Foveated SR+NR, only on games with DLSS-SR (or OpenXR "
+        "stereo). Takes dxgi.dll or version.dll + CheekyFoveatedDLSS\\, "
+        "chains another dxgi as dxgi2.dll; HKLM OpenXR layer "
+        "XR_APILAYER_CHEEKY_foveated_dlss. Since 3.0 the foveated route "
+        "(pinned v0.7.0 Standalone, see INSTALLED); still a conflict beside "
+        "any other route.",
+    # Upstream settings people asked for (NIS-ISTEKLER #8, #13, #17). No
+    # code here until a key ships; then key_check.py and the settings page.
+    "clshortfuse/renodx":
+        "renodx #650: scene-adaptive NR input exposure (fixed Paper-White "
+        "noisy at night, clipped by day). Watch for an auto/adaptive "
+        "paper-white key in renodx-dlss5; expose it the release it appears.",
+    "Janblade/OptiScaler-F5-DLSSNR-Multipass":
+        "#394: Game/Scanned NR input exposure exists on DX12 only; the ask is "
+        "native Vulkan (Enshrouded). F5LUT is post-NR, not the same thing. "
+        "Expose it on the Vulkan path when a release says so.",
+    "wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass":
+        "#157: FG resume pause after a menu is fixed at 10 frames "
+        "(IFGFeature::UpdateTarget). Watch for an ini key; offer it with FG.",
+    "lumenitefx/LumeniteFX":
+        "Lumenite #2 (closed, moved to their Discord): a Depth Gate "
+        "pre-effect for stale/split emulator depth. Watch for the effect; "
+        "until then diagnosis may only name 'stale depth in menus'.",
     # VR. The one route into a headset is ReShade's OpenXR layer, and there
     # is no headset here to prove any of it, so anything that moves in this
     # corner is worth reading before the vr page's wording changes.
@@ -104,7 +164,10 @@ WATCHED = {
         "licence, and it "
         "is a version.dll proxy - the same slot as the MFG loader and one of "
         "the OptiScaler proxies. Add only if it publishes releases under a "
-        "licence that allows fetching.",
+        "licence that allows fetching. REJECT 2026-12-12 (0.4.3-bugfix2): "
+        "ships NVIDIA's signed DLLs and derived kernels, hand-uploaded by two "
+        "accounts, no hash for bugfix2, recurring AV flags. ownfg.py (user "
+        "brings the files) is unaffected.",
     "apex-compute/ANR":
         "Apex Neural Rendering (#1023): frame generation for GTX 16, AMD, "
         "Intel and RTX through OptiScaler, not the DLSS 5 neural pass. No "
@@ -292,6 +355,27 @@ def main() -> int:
               f"*{x['stargazers_count']:<5} {_age(x.get('pushed_at'))}")
         if x.get("description"):
             print(f"        {x['description'][:100]}")
+
+    # After the watch: do the keys the installer writes still exist in the
+    # builds it installs? Offline, against the download cache, two seconds.
+    print()
+    print("=" * 78)
+    print("KEYS WE WRITE, IN THE CACHED BUILDS (_tools/key_check.py)")
+    print("=" * 78)
+    try:
+        kc = subprocess.run([sys.executable, str(Path(__file__).with_name("key_check.py"))],
+                            capture_output=True, text=True, encoding="utf8",
+                            errors="replace", timeout=300)
+        lines = [ln for ln in kc.stdout.splitlines() if ln.lstrip().startswith("!!")]
+        for ln in lines:
+            print(ln)
+        if kc.returncode:
+            news.append(f"key_check: {len(lines)} key(s) the installer writes are not "
+                        f"in the cached build that should read them")
+        else:
+            print("  every key is in its cached build")
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"  !! key_check did not run: {e}")
 
     print()
     print("=" * 78)

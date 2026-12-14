@@ -1,0 +1,16 @@
+[package]
+name = "dlss5-remixdl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-net.workspace = true
+dlss5-remix.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+
+[[bin]]
+name = "probe-remixdl"
+path = "src/bin/probe-remixdl.rs"

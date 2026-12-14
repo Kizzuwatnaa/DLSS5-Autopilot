@@ -1,0 +1,272 @@
+{
+ "clock": 1700000000,
+ "games": [
+  {
+   "name": "Game 01",
+   "folder": "C:\\Games\\G01",
+   "exe": "C:\\Games\\G01\\g.exe",
+   "bitness": 64,
+   "api": "dx12"
+  },
+  {
+   "name": "Game 02",
+   "folder": "C:\\Games\\G02",
+   "exe": "C:\\Games\\G02\\g.exe",
+   "bitness": 64,
+   "api": "dx12"
+  },
+  {
+   "name": "Game 03",
+   "folder": "C:\\Games\\G03",
+   "exe": "C:\\Games\\G03\\g.exe",
+   "bitness": 64,
+   "api": "dx12"
+  },
+  {
+   "name": "Game 04",
+   "folder": "C:\\Games\\G04",
+   "exe": "C:\\Games\\G04\\g.exe",
+   "bitness": 64,
+   "api": "dx12"
+  },
+  {
+   "name": "Game 05",
+   "folder": "C:\\Games\\G05",
+   "exe": "C:\\Games\\G05\\g.exe",
+   "bitness": 64,
+   "api": "dx12"
+  },
+  {
+   "name": "Game 06",
+   "folder": "C:\\Games\\G06",
+   "exe": "C:\\Games\\G06\\g.exe",
+   "bitness": 64,
+   "api": "dx12"
+  },
+  {
+   "name": "Game 07",
+   "folder": "C:\\Games\\G07",
+   "exe": "C:\\Games\\G07\\g.exe",
+   "bitness": 64,
+   "api": "dx12"
+  },
+  {
+   "name": "Game 08",
+   "folder": "C:\\Games\\G08",
+   "exe": "C:\\Games\\G08\\g.exe",
+   "bitness": 64,
+   "api": "dx12"
+  }
+ ],
+ "answers": {
+  "library.load": [
+   {
+    "games": [
+     {
+      "g": 0
+     },
+     {
+      "g": 1
+     },
+     {
+      "g": 2
+     },
+     {
+      "g": 3
+     },
+     {
+      "g": 4
+     },
+     {
+      "g": 5
+     },
+     {
+      "g": 6
+     },
+     {
+      "g": 7
+     }
+    ],
+    "rows": []
+   }
+  ],
+  "du.load_cache": [
+   {
+    "at": 1699990000,
+    "x86": 0,
+    "seen": [
+     "C:\\Games\\G01",
+     "C:\\Games\\G02",
+     "C:\\Games\\G03",
+     "C:\\Games\\G04",
+     "C:\\Games\\G05",
+     "C:\\Games\\G06",
+     "C:\\Games\\G07",
+     "C:\\Games\\G08"
+    ],
+    "newest": {
+     "dlss": {
+      "version": "310.4.0",
+      "label": "v310.4.0"
+     },
+     "dlssg": {
+      "version": "310.4.0",
+      "label": "v310.4.0"
+     }
+    },
+    "games": {
+     "C:\\Games\\G01": {
+      "entries": [
+       {
+        "rel": "nvngx_dlss.dll",
+        "family": "dlss",
+        "version": "3.1.0",
+        "state": "original"
+       }
+      ],
+      "anticheat": "",
+      "running": ""
+     },
+     "C:\\Games\\G02": {
+      "entries": [
+       {
+        "rel": "nvngx_dlss.dll",
+        "family": "dlss",
+        "version": "3.2.0",
+        "state": "original"
+       }
+      ],
+      "anticheat": "",
+      "running": ""
+     },
+     "C:\\Games\\G03": {
+      "entries": [
+       {
+        "rel": "nvngx_dlss.dll",
+        "family": "dlss",
+        "version": "3.3.0",
+        "state": "original"
+       }
+      ],
+      "anticheat": "",
+      "running": ""
+     },
+     "C:\\Games\\G04": {
+      "entries": [
+       {
+        "rel": "nvngx_dlss.dll",
+        "family": "dlss",
+        "version": "3.4.0",
+        "state": "original"
+       }
+      ],
+      "anticheat": "",
+      "running": ""
+     },
+     "C:\\Games\\G05": {
+      "entries": [
+       {
+        "rel": "nvngx_dlss.dll",
+        "family": "dlss",
+        "version": "3.5.0",
+        "state": "original"
+       }
+      ],
+      "anticheat": "",
+      "running": ""
+     },
+     "C:\\Games\\G06": {
+      "entries": [
+       {
+        "rel": "nvngx_dlss.dll",
+        "family": "dlss",
+        "version": "3.6.0",
+        "state": "original"
+       }
+      ],
+      "anticheat": "",
+      "running": ""
+     },
+     "C:\\Games\\G07": {
+      "entries": [
+       {
+        "rel": "nvngx_dlss.dll",
+        "family": "dlss",
+        "version": "3.7.0",
+        "state": "original"
+       }
+      ],
+      "anticheat": "",
+      "running": ""
+     },
+     "C:\\Games\\G08": {
+      "entries": [
+       {
+        "rel": "nvngx_dlss.dll",
+        "family": "dlss",
+        "version": "3.8.0",
+        "state": "original"
+       }
+      ],
+      "anticheat": "",
+      "running": ""
+     }
+    }
+   }
+  ],
+  "du.held": [
+   false
+  ],
+  "du.held@G:Gamma Game": [
+   true
+  ],
+  "du.save_cache": [
+   null
+  ],
+  "du.newest": [
+   {
+    "dlss": {
+     "version": "310.4.0",
+     "label": "v310.4.0"
+    }
+   }
+  ],
+  "du.scan": [
+   []
+  ],
+  "du.anticheat_info": [
+   [
+    "",
+    ""
+   ]
+  ],
+  "du.update": [
+   {
+    "ok": true,
+    "lines": [
+     "swapped"
+    ]
+   }
+  ],
+  "du.restore": [
+   {
+    "ok": true,
+    "lines": [
+     "restored"
+    ]
+   }
+  ],
+  "du.set_held": [
+   null
+  ],
+  "watch.procs": [
+   []
+  ],
+  "du.running": [
+   ""
+  ],
+  "video.known": [
+   null
+  ]
+ }
+}

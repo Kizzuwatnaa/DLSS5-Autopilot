@@ -1,0 +1,104 @@
+{
+ "why": "the menus name the keys that exist: ctrl+o, ctrl+f, enter",
+ "fixture": "fixture_library.json",
+ "page": "library",
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "click": "scan",
+   "kind": "Button"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "add a game  ctrl+o",
+    "kind": "MenuRow"
+   },
+   "why": "the menu names ctrl+o"
+  },
+  {
+   "expect": {
+    "exists": "search  ctrl+f",
+    "kind": "MenuRow"
+   },
+   "why": "the menu names ctrl+f"
+  },
+  {
+   "click": "search  ctrl+f",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "layers": 0
+   },
+   "why": "the row closes the menu"
+  },
+  {
+   "type": "hades"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "absent": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "and what is typed searches"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "click": "Cyberpunk 2077",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "exists": "open  enter",
+    "kind": "MenuRow"
+   },
+   "why": "the card menu names enter for open"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "key": "O",
+   "mods": "ctrl"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "opened_has": "picker: select the game folder"
+   },
+   "why": "ctrl+o does what the menu says"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

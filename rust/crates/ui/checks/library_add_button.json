@@ -1,0 +1,29 @@
+{
+ "why": "the 'add a game' button opens the folder picker",
+ "fixture": "fixture_library.json",
+ "page": "library",
+ "scales": [
+  1.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "click": "add a game",
+   "kind": "Button"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "opened_has": "picker: select the game folder"
+   },
+   "why": "the 'add a game' button asks for the game folder"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

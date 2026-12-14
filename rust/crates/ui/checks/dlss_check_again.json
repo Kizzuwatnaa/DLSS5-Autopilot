@@ -1,0 +1,35 @@
+{
+ "why": "check again reads every game again",
+ "fixture": "fixtures/dlss.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "not_called": "du.scan"
+   },
+   "why": "nothing read yet"
+  },
+  {
+   "click": "check again",
+   "kind": "Link"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "called": "du.scan"
+   },
+   "why": "the link starts a read"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

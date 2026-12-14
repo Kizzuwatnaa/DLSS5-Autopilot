@@ -166,10 +166,25 @@ def main() -> int:
         check(f"gui_lint finds nothing on the page: {where}", not gui_lint.ISSUES, gui_lint.ISSUES[:3])
 
     def answer(yes=True):
+        tries = [0]
+
         def go():
             d = shell.dialog
             if d is None:
                 root.after(100, go)
+                return
+            # a generated key goes to the window with the keyboard; another
+            # program in front (a build, a diff run) leaves Tk with none, the
+            # key is dropped and the question waited for ever. Take the
+            # keyboard back first; after 5 s say so and answer it directly
+            if d.card.focus_get() is None:
+                d.card.focus_force()
+                tries[0] += 1
+                if tries[0] < 50:
+                    root.after(100, go)
+                    return
+                print("   NOTE  the window never got the keyboard back: the question is answered directly", flush=True)
+                d._finish(True if yes else False)
                 return
             d.card.event_generate("<Return>" if yes else "<Escape>")
         root.after(250, go)

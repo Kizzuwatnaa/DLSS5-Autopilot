@@ -1,0 +1,18 @@
+[package]
+name = "dlss5-gpu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+memchr.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_Security", "Win32_System_Registry", "Win32_Foundation"] }
+
+[[bin]]
+name = "probe-gpu"
+path = "src/bin/probe-gpu.rs"

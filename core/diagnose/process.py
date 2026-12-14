@@ -17,10 +17,12 @@ from datetime import datetime
 from pathlib import Path
 
 from .model import *  # noqa: F401,F403
-from .evidence import _installed_at, _standalone_named, _upstream_named, TAIL_RESHADE
+from .evidence import _installed_at, _manifest_file, _standalone_named, _upstream_named, TAIL_RESHADE
+from .. import probe as _probe
 
 
-__all__ = ["_loaded_note", "_foreign_hooks", "_name_foreign_hooks"]
+__all__ = ["_loaded_note", "_foreign_hooks", "_name_foreign_hooks", "_probe_findings",
+           "_name_stacked_nr", "_game_root"]
 
 # NGX loads the neural runtime when the feature is CREATED, not when the
 # game starts. Not loaded at a sighting is what a session looks like before
@@ -91,6 +93,8 @@ _REGISTERS_AS = (("bridge", ("dlss 5 bridge",)), ("feed", ("dlss 5 feed",)),
                  ("nvngx.dll.addon", ("pre-upscale", "upstream")),
                  ("standalone-dlssnr", ("standalone dlss-nr",)),
                  ("gitc-uplift", ("gitc uplift",)),
+                 # DLSSNR-AMD 0.1.1m1's add-on, by the name in its binary
+                 ("dlssnr_amd", ("dlss 5 nr on amd",)),
                  ("rtx40mfg", ("mfg unlock",)))
 
 
@@ -188,6 +192,10 @@ def _route_owns(name: str, route: str) -> bool:
         return _standalone_named(name)
     if route == "uplift":
         return "uplift" in low
+    if route == "amd":
+        return "nr on amd" in low or "dlssnr-amd" in low
+    if route == "foveated":
+        return "cheeky" in low
     return False
 
 
@@ -233,3 +241,151 @@ def _name_foreign_hooks(rep: Report, foreign) -> Report:
         rep.verdict = (f"{rep.verdict.rstrip()} Another DLSS hook was loaded "
                        f"beside ours too ({names}) - test without it.")
     return rep
+
+
+def _game_root(install_dir: Path) -> Path:
+    r"""The game's top folder: Unreal runs from <Project>\Binaries\Win64 and
+    keeps Streamline under <root>\Engine\Plugins (Hogwarts Legacy)."""
+    from .. import pe as _pe
+    if install_dir.name.lower() in _pe._UNREAL_BIN and install_dir.parent.name.lower() == "binaries":
+        return install_dir.parent.parent.parent
+    return install_dir
+
+
+def _name_stacked_nr(rep: Report, install_dir: Path) -> None:
+    """A DLSS 5 route stacked on the game's own DLSS 5, or beside
+    CheekyFoveatedDLSS with its own NR on: said in the verdict, as a second
+    hook is (#250) - people act on the verdict, not on the findings.
+
+    The game's own runtime is loaded even with its switch off, and
+    GITC-Uplift and DFC stopped while it was (GITC-Uplift #14). Where the
+    game does not offer DLSS 5 on the card, the mod is the way, so the
+    verdict offers both and a working one only gains a finding.
+    """
+    if rep.verdict.startswith("Nothing is installed"):
+        return
+    from .. import dlss as _dlss, pe as _pe
+    install_dir = Path(install_dir)
+    try:
+        built = _dlss.built_in_nr(install_dir, _game_root(install_dir))
+    except Exception:
+        built = []
+    if built:
+        rep.add(WARN, "This game has DLSS 5 built in: " + ", ".join(built[:2]),
+                "Its own runtime loads even with the game's switch off, and "
+                "some mods stop while it is loaded. Turn on Neural Rendering in "
+                "the game's graphics settings and uninstall the mod; where the "
+                "game does not offer it on this card, keep the mod and the "
+                "game's own switched off.")
+        if not rep.verdict or rep.verdict.startswith(_CANNOT_SEE):
+            rep.verdict = ("This game has DLSS 5 built in and a mod is "
+                           "installed on top - turn on Neural Rendering in the "
+                           "game's graphics settings and uninstall the mod, or "
+                           "keep the mod with the game's own switched off.")
+        elif not rep.verdict.startswith("Working"):
+            rep.verdict = (f"{rep.verdict.rstrip()} This game has DLSS 5 built "
+                           f"in - turn it on in the game's graphics settings "
+                           f"instead.")
+    if rep.route == "foveated":
+        # CheekyFoveatedDLSS is this install: its NR is the route's own
+        return
+    warn = _pe.cheeky_warning(install_dir)
+    if not warn:
+        return
+    rep.add(WARN, "CheekyFoveatedDLSS shares this folder.", warn)
+    if _pe.cheeky_nr(install_dir) != "on":
+        return
+    if not rep.verdict or rep.verdict.startswith(_CANNOT_SEE):
+        rep.verdict = ("CheekyFoveatedDLSS's own NR is on beside ours - two NR "
+                       "passes on one frame; switch one off (F8 in the game, or "
+                       "NrEnabled=0 in " + _pe.CHEEKY_INI + ").")
+    else:
+        rep.verdict = (f"{rep.verdict.rstrip()} CheekyFoveatedDLSS's own NR "
+                       f"is on as well - two NR passes; test with one of them.")
+
+# The no-log guesses at why ReShade never loaded (chain._explain_no_log): a
+# probe heartbeat - itself a ReShade add-on - proves every one of them wrong.
+PROBE_DISPROVES = ("If you DID start it, it launches something other than",
+                   "Or the game ", "Or the app ")
+
+
+def _probe_findings(rep: Report, install_dir: Path) -> None:
+    """What the in-game probe saw in the last launch, as findings.
+
+    dlss5-probe.json is the only witness of whether the game presented
+    frames through ReShade and whether the feed technique ran; until it
+    existed the diagnosis stopped at "loaded". A file from before the
+    install, or from a launch older than the one ReShade.log ends with, is
+    not this launch's and says nothing. Findings only: the verdict stays the
+    logs' (a finding is not a verdict), and no file is no evidence - except
+    a "not started" verdict, which the heartbeat itself disproves.
+    """
+    if _manifest_file(install_dir) is None:
+        return
+    d = _probe.read(install_dir, since=_installed_at(install_dir))
+    if d is None:
+        return
+    if _sighting_is_older_than_the_last_launch(install_dir, _probe.utc(d.get("started_utc"))):
+        return
+    # A heartbeat from after the install is proof the game started with
+    # ReShade in it: every "not started" line and every guess at why ReShade
+    # never loaded is false, and the verdict that said so is reprinted
+    # (#171's shape: the correction must reach the screen).
+    if rep.never_ran:
+        rep.findings = [f for f in drop_never_ran(rep.findings)
+                        if not f.title.startswith(PROBE_DISPROVES)]
+        rep.never_ran = False
+        rep.ran = True
+        if rep.verdict.startswith(("Not started since the install", "Nothing to read yet")):
+            rep.verdict = ("Started since the install - the in-game probe saw "
+                           "ReShade in the game; what it saw is below.")
+    st = _probe.state(d, rep.route)
+    n = d.get("presents", 0)
+    feeds = _probe.feed_techniques(d)
+    if st == "no-frames" and d.get("reason") == "shutdown":
+        rep.add(BAD, "The game never presented a frame through ReShade.",
+                "The in-game probe loaded with ReShade and counted no frame: "
+                "ReShade was in the process, but the game drew nothing "
+                "through it - it closed in a launcher or the first menu, or "
+                "it draws on a swap chain ReShade never saw. Play past the "
+                "menus, then press 'did it work?' again.")
+    elif st == "no-frames":
+        # No shutdown record: the game may still be loading (Pending is
+        # not missing) - "never" is only for a launch that ended.
+        rep.add(INFO, "The game has not presented a frame through ReShade yet.",
+                "The in-game probe loaded with ReShade and has counted no "
+                "frame so far - the game may still be loading, or it waits in "
+                "a launcher. Play past the menus, then press 'did it work?' "
+                "again.")
+    elif st == "frames-no-feed":
+        rep.add(WARN, f"ReShade drew {n} frames, but the DLSS 5 feed technique "
+                      f"did not run.",
+                ("No DLSS5_Feed technique was enabled in ReShade's list. "
+                 if not feeds else
+                 "Effects were off for the whole launch (ReShade's effect "
+                 "toggle key). ")
+                + "Open ReShade's overlay, tick DLSS5_Feed on the Home page, "
+                  "and make sure effects are on.")
+    elif st == "drawing":
+        rep.add(OK, f"ReShade drew {n} frames"
+                    + (f" and ran {', '.join(feeds[:3])}" if feeds else "") + ".",
+                "Seen by the in-game probe. Whether DLSS 5 itself made the "
+                "picture is what the logs above say.")
+    if _probe.vram_tight(d):
+        # Only offer 'work area' where the game's settings show it:
+        # OptiScaler, and the feeder on its 64-bit D3D11 path.
+        from .chain import _feed_dial
+        from .evidence import _manifest
+        work = rep.route == "optiscaler" or (
+            rep.route == "feeder" and _feed_dial(_manifest(install_dir)) == "control")
+        rep.add(WARN, f"{_probe.vram_line(d)} - near the VRAM limit.",
+                "Above 90 % of the video memory the driver gives the game, "
+                "frames stall or the game crashes. "
+                + ("A lower 'work area' or another route may help." if work
+                   else "Another route may help."))
+    ans = _probe.user_answer(d)
+    if ans is not None:
+        worked, note = ans
+        rep.add(OK if worked else BAD,
+                "In the game you answered: " + ("it works." if worked else "it does not work."),
+                f'Your note: "{note}"' if note else "")

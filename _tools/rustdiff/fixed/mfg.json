@@ -1,0 +1,10854 @@
+[
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [],
+"attrs": [],
+"copies": [],
+"net": {
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1": {
+"body": "{\"assets\": \"ab\"}"
+},
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20": {
+"exc": {
+"cls": "HTTPError",
+"code": 404,
+"msg": "Not Found"
+}
+}
+},
+"steps": [
+{
+"op": "resolve"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "AttributeError",
+"msg": "'str' object has no attribute 'get'"
+}
+],
+"calls": [
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1"
+],
+"sleeps": [],
+"fallback": null
+},
+"files": []
+},
+"rs": {
+"a": {
+"steps": [
+{
+"err": "HTTPError",
+"msg": "HTTP Error 404: Not Found"
+}
+],
+"calls": [
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1",
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20"
+],
+"sleeps": [],
+"fallback": null
+},
+"files": []
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [],
+"attrs": [],
+"copies": [],
+"net": {
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1": {
+"body": "{\"assets\": 5}"
+},
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20": {
+"exc": {
+"cls": "HTTPError",
+"code": 404,
+"msg": "Not Found"
+}
+}
+},
+"steps": [
+{
+"op": "resolve"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+}
+],
+"calls": [
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1"
+],
+"sleeps": [],
+"fallback": null
+},
+"files": []
+},
+"rs": {
+"a": {
+"steps": [
+{
+"err": "HTTPError",
+"msg": "HTTP Error 404: Not Found"
+}
+],
+"calls": [
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1",
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20"
+],
+"sleeps": [],
+"fallback": null
+},
+"files": []
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [],
+"attrs": [],
+"copies": [],
+"net": {
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1": {
+"body": "{\"assets\": [5]}"
+},
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20": {
+"exc": {
+"cls": "HTTPError",
+"code": 404,
+"msg": "Not Found"
+}
+}
+},
+"steps": [
+{
+"op": "resolve"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "AttributeError",
+"msg": "'int' object has no attribute 'get'"
+}
+],
+"calls": [
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1"
+],
+"sleeps": [],
+"fallback": null
+},
+"files": []
+},
+"rs": {
+"a": {
+"steps": [
+{
+"err": "HTTPError",
+"msg": "HTTP Error 404: Not Found"
+}
+],
+"calls": [
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1",
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20"
+],
+"sleeps": [],
+"fallback": null
+},
+"files": []
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [],
+"attrs": [],
+"copies": [],
+"net": {
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1": {
+"exc": {
+"cls": "HTTPError",
+"code": 404,
+"msg": "Not Found"
+}
+},
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20": {
+"body": "[{\"tag_name\": \"s\", \"assets\": \"abc\"}]"
+}
+},
+"steps": [
+{
+"op": "resolve"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "AttributeError",
+"msg": "'str' object has no attribute 'get'"
+}
+],
+"calls": [
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1",
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20"
+],
+"sleeps": [],
+"fallback": null
+},
+"files": []
+},
+"rs": {
+"a": {
+"steps": [
+{
+"err": "ShapeChanged",
+"msg": "no RTX40MFG-Unlock release carries the Universal-RTX-40-MFG-Unlock zip this tool knows how to place (newest: s) - the project changed its layout; the rest of the install is unaffected"
+}
+],
+"calls": [
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1",
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20"
+],
+"sleeps": [],
+"fallback": null
+},
+"files": []
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [],
+"attrs": [],
+"copies": [],
+"net": {
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1": {
+"exc": {
+"cls": "HTTPError",
+"code": 404,
+"msg": "Not Found"
+}
+},
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20": {
+"body": "[{\"tag_name\": \"n\", \"assets\": 5}]"
+}
+},
+"steps": [
+{
+"op": "resolve"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+}
+],
+"calls": [
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1",
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20"
+],
+"sleeps": [],
+"fallback": null
+},
+"files": []
+},
+"rs": {
+"a": {
+"steps": [
+{
+"err": "ShapeChanged",
+"msg": "no RTX40MFG-Unlock release carries the Universal-RTX-40-MFG-Unlock zip this tool knows how to place (newest: n) - the project changed its layout; the rest of the install is unaffected"
+}
+],
+"calls": [
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/tags/v1.2.1",
+"https://api.github.com/repos/dashdogy/MFG-Unlocker/releases?per_page=20"
+],
+"sleeps": [],
+"fallback": null
+},
+"files": []
+}
+},
+{
+"id": "optiscaler-ini-dup",
+"req": {
+"op": "steps",
+"steps": [
+{
+"op": "ini_set",
+"text": "[GlobalSets]\nLoadPlugins=0\n\n\n[Other]\nx=1\n",
+"section": "GlobalSets",
+"values": [
+[
+"LoadPlugins",
+"1"
+],
+[
+"loadplugins",
+"2"
+]
+]
+}
+]
+},
+"py": {
+"ok": [
+{
+"ok": "[GlobalSets]\nloadplugins=2\n\n\n[Other]\nx=1\n"
+}
+]
+},
+"rs": {
+"ok": [
+{
+"ok": "[GlobalSets]\nLoadPlugins=1\nloadplugins=2\n\n\n[Other]\nx=1\n"
+}
+]
+}
+},
+{
+"id": "optiscaler-ini-dup",
+"req": {
+"op": "steps",
+"steps": [
+{
+"op": "ini_set",
+"text": "[globalsets]\n; c\n# d\nloadplugins = 0\nLoadPlugins=5\nnokey\n=v\n",
+"section": "GlobalSets",
+"values": [
+[
+"LoadPlugins",
+"1"
+],
+[
+"LoadFromScriptsOnly",
+"1"
+],
+[
+"LoadExtraPlugins",
+"RTX40MFG.asi"
+],
+[
+"DontLoadFromDllMain",
+"0"
+],
+[
+"ForceEntryPointHook",
+"0"
+]
+]
+}
+]
+},
+"py": {
+"ok": [
+{
+"ok": "[globalsets]\n; c\n# d\nLoadPlugins=1\nLoadPlugins=5\nnokey\n=v\nLoadFromScriptsOnly=1\nLoadExtraPlugins=RTX40MFG.asi\nDontLoadFromDllMain=0\nForceEntryPointHook=0\n"
+}
+]
+},
+"rs": {
+"ok": [
+{
+"ok": "[globalsets]\n; c\n# d\nLoadPlugins=1\nLoadPlugins=1\nnokey\n=v\nLoadFromScriptsOnly=1\nLoadExtraPlugins=RTX40MFG.asi\nDontLoadFromDllMain=0\nForceEntryPointHook=0\n"
+}
+]
+}
+},
+{
+"id": "optiscaler-ini-dup",
+"req": {
+"op": "steps",
+"steps": [
+{
+"op": "ini_set",
+"text": "[globalsets]\n; c\n# d\nloadplugins = 0\nLoadPlugins=5\nnokey\n=v\n",
+"section": "GLOBALSETS",
+"values": [
+[
+"LoadPlugins",
+"1"
+],
+[
+"LoadFromScriptsOnly",
+"1"
+],
+[
+"LoadExtraPlugins",
+"RTX40MFG.asi"
+],
+[
+"DontLoadFromDllMain",
+"0"
+],
+[
+"ForceEntryPointHook",
+"0"
+]
+]
+}
+]
+},
+"py": {
+"ok": [
+{
+"ok": "[globalsets]\n; c\n# d\nLoadPlugins=1\nLoadPlugins=5\nnokey\n=v\nLoadFromScriptsOnly=1\nLoadExtraPlugins=RTX40MFG.asi\nDontLoadFromDllMain=0\nForceEntryPointHook=0\n"
+}
+]
+},
+"rs": {
+"ok": [
+{
+"ok": "[globalsets]\n; c\n# d\nLoadPlugins=1\nLoadPlugins=1\nnokey\n=v\nLoadFromScriptsOnly=1\nLoadExtraPlugins=RTX40MFG.asi\nDontLoadFromDllMain=0\nForceEntryPointHook=0\n"
+}
+]
+}
+},
+{
+"id": "optiscaler-ini-dup",
+"req": {
+"op": "steps",
+"steps": [
+{
+"op": "ini_set",
+"text": "[globalsets]\n; c\n# d\nloadplugins = 0\nLoadPlugins=5\nnokey\n=v\n",
+"section": "GlobalSets",
+"values": [
+[
+"LoadPlugins",
+"1"
+],
+[
+"loadplugins",
+"2"
+]
+]
+}
+]
+},
+"py": {
+"ok": [
+{
+"ok": "[globalsets]\n; c\n# d\nloadplugins=2\nLoadPlugins=5\nnokey\n=v\n"
+}
+]
+},
+"rs": {
+"ok": [
+{
+"ok": "[globalsets]\n; c\n# d\nLoadPlugins=1\nLoadPlugins=1\nnokey\n=v\nloadplugins=2\n"
+}
+]
+}
+},
+{
+"id": "optiscaler-ini-dup",
+"req": {
+"op": "steps",
+"steps": [
+{
+"op": "ini_set",
+"text": "[GlobalSets]\nLoadPlugins=0\n[Other]\n[GlobalSets]\nLoadFromScriptsOnly=0\n",
+"section": "GlobalSets",
+"values": [
+[
+"LoadPlugins",
+"1"
+],
+[
+"LoadFromScriptsOnly",
+"1"
+],
+[
+"LoadExtraPlugins",
+"RTX40MFG.asi"
+],
+[
+"DontLoadFromDllMain",
+"0"
+],
+[
+"ForceEntryPointHook",
+"0"
+]
+]
+}
+]
+},
+"py": {
+"ok": [
+{
+"ok": "[GlobalSets]\nLoadPlugins=0\nLoadPlugins=1\nLoadFromScriptsOnly=1\nLoadExtraPlugins=RTX40MFG.asi\nDontLoadFromDllMain=0\nForceEntryPointHook=0\n[Other]\n[GlobalSets]\nLoadFromScriptsOnly=0\n"
+}
+]
+},
+"rs": {
+"ok": [
+{
+"ok": "[GlobalSets]\nLoadPlugins=1\nLoadExtraPlugins=RTX40MFG.asi\nDontLoadFromDllMain=0\nForceEntryPointHook=0\n[Other]\n[GlobalSets]\nLoadFromScriptsOnly=1\n"
+}
+]
+}
+},
+{
+"id": "optiscaler-ini-dup",
+"req": {
+"op": "steps",
+"steps": [
+{
+"op": "ini_set",
+"text": "[GlobalSets]\nLoadPlugins=0\n[Other]\n[GlobalSets]\nLoadFromScriptsOnly=0\n",
+"section": "GLOBALSETS",
+"values": [
+[
+"LoadPlugins",
+"1"
+],
+[
+"LoadFromScriptsOnly",
+"1"
+],
+[
+"LoadExtraPlugins",
+"RTX40MFG.asi"
+],
+[
+"DontLoadFromDllMain",
+"0"
+],
+[
+"ForceEntryPointHook",
+"0"
+]
+]
+}
+]
+},
+"py": {
+"ok": [
+{
+"ok": "[GlobalSets]\nLoadPlugins=0\nLoadPlugins=1\nLoadFromScriptsOnly=1\nLoadExtraPlugins=RTX40MFG.asi\nDontLoadFromDllMain=0\nForceEntryPointHook=0\n[Other]\n[GlobalSets]\nLoadFromScriptsOnly=0\n"
+}
+]
+},
+"rs": {
+"ok": [
+{
+"ok": "[GlobalSets]\nLoadPlugins=1\nLoadExtraPlugins=RTX40MFG.asi\nDontLoadFromDllMain=0\nForceEntryPointHook=0\n[Other]\n[GlobalSets]\nLoadFromScriptsOnly=1\n"
+}
+]
+}
+},
+{
+"id": "optiscaler-ini-dup",
+"req": {
+"op": "steps",
+"steps": [
+{
+"op": "ini_set",
+"text": "[GlobalSets]\nLoadPlugins=0\n[Other]\n[GlobalSets]\nLoadFromScriptsOnly=0\n",
+"section": "GlobalSets",
+"values": [
+[
+"LoadPlugins",
+"1"
+],
+[
+"loadplugins",
+"2"
+]
+]
+}
+]
+},
+"py": {
+"ok": [
+{
+"ok": "[GlobalSets]\nLoadPlugins=0\nLoadPlugins=1\nloadplugins=2\n[Other]\n[GlobalSets]\nLoadFromScriptsOnly=0\n"
+}
+]
+},
+"rs": {
+"ok": [
+{
+"ok": "[GlobalSets]\nLoadPlugins=1\nloadplugins=2\n[Other]\n[GlobalSets]\nLoadFromScriptsOnly=0\n"
+}
+]
+}
+},
+{
+"id": "optiscaler-ini-dup",
+"req": {
+"op": "steps",
+"steps": [
+{
+"op": "ini_set",
+"text": "  [GlobalSets]  \n  LoadPlugins = 0  \n",
+"section": "GlobalSets",
+"values": [
+[
+"LoadPlugins",
+"1"
+],
+[
+"loadplugins",
+"2"
+]
+]
+}
+]
+},
+"py": {
+"ok": [
+{
+"ok": "  [GlobalSets]  \nloadplugins=2\n"
+}
+]
+},
+"rs": {
+"ok": [
+{
+"ok": "  [GlobalSets]  \nLoadPlugins=1\nloadplugins=2\n"
+}
+]
+}
+},
+{
+"id": "optiscaler-ini-dup",
+"req": {
+"op": "steps",
+"steps": [
+{
+"op": "ini_set",
+"text": "[GlobalSets]\u000bLoadPlugins=0\u0085x=1\u2028[B]\u001cy=2",
+"section": "GlobalSets",
+"values": [
+[
+"LoadPlugins",
+"1"
+],
+[
+"loadplugins",
+"2"
+]
+]
+}
+]
+},
+"py": {
+"ok": [
+{
+"ok": "[GlobalSets]\nloadplugins=2\nx=1\n[B]\ny=2\n"
+}
+]
+},
+"rs": {
+"ok": [
+{
+"ok": "[GlobalSets]\nLoadPlugins=1\nx=1\nloadplugins=2\n[B]\ny=2\n"
+}
+]
+}
+},
+{
+"id": "optiscaler-ini-dup",
+"req": {
+"op": "steps",
+"steps": [
+{
+"op": "ini_set",
+"text": "[GlobalSets]\r\nLoadPlugins=0\r\n",
+"section": "GlobalSets",
+"values": [
+[
+"LoadPlugins",
+"1"
+],
+[
+"loadplugins",
+"2"
+]
+]
+}
+]
+},
+"py": {
+"ok": [
+{
+"ok": "[GlobalSets]\nloadplugins=2\n"
+}
+]
+},
+"rs": {
+"ok": [
+{
+"ok": "[GlobalSets]\nLoadPlugins=1\nloadplugins=2\n"
+}
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": 5}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a20357d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a20357d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": {\"sl.dlss_g.dll\": 1}}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"sl.dlss_g.dll"
+]
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a207b22736c2e646c73735f672e646c6c223a20317d7d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a207b22736c2e646c73735f672e646c6c223a20317d7d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"sha:14ab60fdf4e63309:10000"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"sha:14ab60fdf4e63309:10000"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/Binaries/ThirdParty/Win64/sl.dlss_g.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"Engine\\Plugins\\Runtime\\Nvidia\\Streamline\\Binaries\\ThirdParty\\Win64\\sl.dlss_g.dll"
+]
+},
+{
+"ok": "Engine\\Plugins\\Runtime\\Nvidia\\Streamline\\Binaries\\ThirdParty\\Win64\\sl.dlss_g.dll"
+},
+{
+"ok": "Engine\\Plugins\\Runtime\\Nvidia\\Streamline\\Binaries\\ThirdParty\\Win64\\sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/Engine/",
+""
+],
+[
+"game/Engine/Plugins/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/Binaries/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/Binaries/ThirdParty/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/Binaries/ThirdParty/Win64/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/Binaries/ThirdParty/Win64/sl.dlss_g.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"Engine\\Plugins\\Runtime\\Nvidia\\Streamline\\Binaries\\ThirdParty\\Win64\\sl.dlss_g.dll"
+]
+},
+{
+"ok": "Engine\\Plugins\\Runtime\\Nvidia\\Streamline\\Binaries\\ThirdParty\\Win64\\sl.dlss_g.dll"
+},
+{
+"ok": "Engine\\Plugins\\Runtime\\Nvidia\\Streamline\\Binaries\\ThirdParty\\Win64\\sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/Engine/",
+""
+],
+[
+"game/Engine/Plugins/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/Binaries/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/Binaries/ThirdParty/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/Binaries/ThirdParty/Win64/",
+""
+],
+[
+"game/Engine/Plugins/Runtime/Nvidia/Streamline/Binaries/ThirdParty/Win64/sl.dlss_g.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/a/a/a/a/a/a/a/a/a/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"a\\a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "a\\a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+},
+{
+"ok": "a\\a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/a/",
+""
+],
+[
+"game/a/a/",
+""
+],
+[
+"game/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/a/a/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"a\\a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "a\\a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+},
+{
+"ok": "a\\a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/a/",
+""
+],
+[
+"game/a/a/",
+""
+],
+[
+"game/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/a/a/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/a/a/a/a/a/a/a/a/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+},
+{
+"ok": "a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/a/",
+""
+],
+[
+"game/a/a/",
+""
+],
+[
+"game/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/a/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+},
+{
+"ok": "a\\a\\a\\a\\a\\a\\a\\a\\nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/a/",
+""
+],
+[
+"game/a/a/",
+""
+],
+[
+"game/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/a/",
+""
+],
+[
+"game/a/a/a/a/a/a/a/a/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/data/streamline/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/data/other/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"data\\streamline\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "data\\streamline\\nvngx_dlssg.dll"
+},
+{
+"ok": "data\\streamline\\nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/data/",
+""
+],
+[
+"game/data/other/",
+""
+],
+[
+"game/data/other/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/data/streamline/",
+""
+],
+[
+"game/data/streamline/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"data\\streamline\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "data\\streamline\\nvngx_dlssg.dll"
+},
+{
+"ok": "data\\streamline\\nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/data/",
+""
+],
+[
+"game/data/other/",
+""
+],
+[
+"game/data/other/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/data/streamline/",
+""
+],
+[
+"game/data/streamline/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/content/x/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/Content/Bin/sl.dlss_g.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"content\\Bin\\sl.dlss_g.dll"
+]
+},
+{
+"ok": "content\\Bin\\sl.dlss_g.dll"
+},
+{
+"ok": "content\\Bin\\sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/content/",
+""
+],
+[
+"game/content/Bin/",
+""
+],
+[
+"game/content/Bin/sl.dlss_g.dll",
+"78"
+],
+[
+"game/content/x/",
+""
+],
+[
+"game/content/x/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"content\\Bin\\sl.dlss_g.dll"
+]
+},
+{
+"ok": "content\\Bin\\sl.dlss_g.dll"
+},
+{
+"ok": "content\\Bin\\sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/content/",
+""
+],
+[
+"game/content/Bin/",
+""
+],
+[
+"game/content/Bin/sl.dlss_g.dll",
+"78"
+],
+[
+"game/content/x/",
+""
+],
+[
+"game/content/x/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/.git/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/x/NVNGX_DLSSG.DLL",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"x\\NVNGX_DLSSG.DLL"
+]
+},
+{
+"ok": "x\\NVNGX_DLSSG.DLL"
+},
+{
+"ok": "x\\NVNGX_DLSSG.DLL"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/.git/",
+""
+],
+[
+"game/.git/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/x/",
+""
+],
+[
+"game/x/NVNGX_DLSSG.DLL",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"x\\NVNGX_DLSSG.DLL"
+]
+},
+{
+"ok": "x\\NVNGX_DLSSG.DLL"
+},
+{
+"ok": "x\\NVNGX_DLSSG.DLL"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/.git/",
+""
+],
+[
+"game/.git/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/x/",
+""
+],
+[
+"game/x/NVNGX_DLSSG.DLL",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/d0/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/d1/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/d2/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/d3/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/d4/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/d5/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/d6/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/d7/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/d8/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"d0\\nvngx_dlssg.dll",
+"d1\\nvngx_dlssg.dll",
+"d2\\nvngx_dlssg.dll",
+"d3\\nvngx_dlssg.dll",
+"d4\\nvngx_dlssg.dll",
+"d5\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "d0\\nvngx_dlssg.dll"
+},
+{
+"ok": "d0\\nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/d0/",
+""
+],
+[
+"game/d0/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d1/",
+""
+],
+[
+"game/d1/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d2/",
+""
+],
+[
+"game/d2/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d3/",
+""
+],
+[
+"game/d3/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d4/",
+""
+],
+[
+"game/d4/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d5/",
+""
+],
+[
+"game/d5/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d6/",
+""
+],
+[
+"game/d6/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d7/",
+""
+],
+[
+"game/d7/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d8/",
+""
+],
+[
+"game/d8/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"d0\\nvngx_dlssg.dll",
+"d1\\nvngx_dlssg.dll",
+"d2\\nvngx_dlssg.dll",
+"d3\\nvngx_dlssg.dll",
+"d4\\nvngx_dlssg.dll",
+"d5\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "d0\\nvngx_dlssg.dll"
+},
+{
+"ok": "d0\\nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/d0/",
+""
+],
+[
+"game/d0/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d1/",
+""
+],
+[
+"game/d1/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d2/",
+""
+],
+[
+"game/d2/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d3/",
+""
+],
+[
+"game/d3/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d4/",
+""
+],
+[
+"game/d4/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d5/",
+""
+],
+[
+"game/d5/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d6/",
+""
+],
+[
+"game/d6/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d7/",
+""
+],
+[
+"game/d7/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/d8/",
+""
+],
+[
+"game/d8/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"TEXT:y"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"79"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"79"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"TEXT:y"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": 5}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a20357d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"79"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a20357d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"79"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"TEXT:y"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": {\"sl.dlss_g.dll\": 1}}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"sl.dlss_g.dll"
+]
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a207b22736c2e646c73735f672e646c6c223a20317d7d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"79"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a207b22736c2e646c73735f672e646c6c223a20317d7d"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"79"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"TEXT:y"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"sha:14ab60fdf4e63309:10000"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"79"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"nvngx_dlssg.dll"
+]
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": "nvngx_dlssg.dll"
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"sha:14ab60fdf4e63309:10000"
+],
+[
+"game/nvngx_dlssg.dll",
+"78"
+],
+[
+"game/nvngx_dlssg.dll.dlss5-autopilot-backup",
+"79"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/sl.dlss_g.dll",
+"TEXT:x"
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"TEXT:y"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"sl.dlss_g.dll",
+"bin\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/bin/",
+""
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"79"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/sl.dlss_g.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"sl.dlss_g.dll",
+"bin\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/bin/",
+""
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"79"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/sl.dlss_g.dll",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/sl.dlss_g.dll",
+"TEXT:x"
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"TEXT:y"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": 5}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+"sl.dlss_g.dll",
+"bin\\nvngx_dlssg.dll"
+]
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"err": "TypeError",
+"msg": "'int' object is not iterable"
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/bin/",
+""
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"79"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a20357d"
+],
+[
+"game/sl.dlss_g.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"sl.dlss_g.dll",
+"bin\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/bin/",
+""
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"79"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a20357d"
+],
+[
+"game/sl.dlss_g.dll",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/sl.dlss_g.dll",
+"TEXT:x"
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"TEXT:y"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": {\"sl.dlss_g.dll\": 1}}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"sl.dlss_g.dll"
+]
+},
+{
+"ok": [
+"sl.dlss_g.dll",
+"bin\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "bin\\nvngx_dlssg.dll"
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/bin/",
+""
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"79"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a207b22736c2e646c73735f672e646c6c223a20317d7d"
+],
+[
+"game/sl.dlss_g.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"sl.dlss_g.dll",
+"bin\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/bin/",
+""
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"79"
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a207b22736c2e646c73735f672e646c6c223a20317d7d"
+],
+[
+"game/sl.dlss_g.dll",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/sl.dlss_g.dll",
+"TEXT:x"
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"TEXT:y"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+"sl.dlss_g.dll",
+"bin\\nvngx_dlssg.dll"
+]
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"err": "RecursionError",
+"msg": "maximum recursion depth exceeded while decoding a JSON array from a unicode string"
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/bin/",
+""
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"79"
+],
+[
+"game/dlss5-autopilot.json",
+"sha:14ab60fdf4e63309:10000"
+],
+[
+"game/sl.dlss_g.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"sl.dlss_g.dll",
+"bin\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": "sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/bin/",
+""
+],
+[
+"game/bin/nvngx_dlssg.dll",
+"79"
+],
+[
+"game/dlss5-autopilot.json",
+"sha:14ab60fdf4e63309:10000"
+],
+[
+"game/sl.dlss_g.dll",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/nvngx_dlss.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": []
+},
+{
+"ok": ""
+},
+{
+"ok": ""
+},
+{
+"ok": ""
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/nvngx_dlss.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": []
+},
+{
+"ok": ""
+},
+{
+"ok": ""
+},
+{
+"ok": ""
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+},
+{
+"ok": [
+false,
+"the game has no DLSS Frame Generation to unlock"
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/nvngx_dlss.dll",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/\u00f6zel \u0130\u015f/nvngx_dlssg.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"\u00f6zel \u0130\u015f\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "\u00f6zel \u0130\u015f\\nvngx_dlssg.dll"
+},
+{
+"ok": "\u00f6zel \u0130\u015f\\nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/\u00f6zel \u0130\u015f/",
+""
+],
+[
+"game/\u00f6zel \u0130\u015f/nvngx_dlssg.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"\u00f6zel \u0130\u015f\\nvngx_dlssg.dll"
+]
+},
+{
+"ok": "\u00f6zel \u0130\u015f\\nvngx_dlssg.dll"
+},
+{
+"ok": "\u00f6zel \u0130\u015f\\nvngx_dlssg.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/\u00f6zel \u0130\u015f/",
+""
+],
+[
+"game/\u00f6zel \u0130\u015f/nvngx_dlssg.dll",
+"78"
+]
+]
+}
+},
+{
+"id": "mfg-shapes",
+"req": {
+"op": "steps",
+"dir": "{base}\\q",
+"files": [
+[
+"game/nvngx_dlssg.dll/",
+""
+],
+[
+"game/x/sl.dlss_g.dll",
+"TEXT:x"
+],
+[
+"game/dlss5-autopilot.json",
+"TEXT:{\"files\": \"x\"}"
+]
+],
+"attrs": [],
+"copies": [],
+"net": {},
+"steps": [
+{
+"op": "ours",
+"dir": "{side}\\game"
+},
+{
+"op": "find",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game"
+},
+{
+"op": "has_dlssg",
+"game": "{side}\\game",
+"install": "{side}\\game",
+"written": [
+"x\\nvngx_dlssg.dll",
+5,
+"SL.DLSS_G.DLL"
+]
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "Vulkan",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": "DX11",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": null,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89.0,
+"api": 12,
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 90,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": null,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": "89",
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": true,
+"api": "DX12",
+"install": "{side}\\game",
+"game": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game"
+},
+{
+"op": "applies",
+"sm": 89,
+"api": "DX12",
+"install": "{side}\\game\\missing",
+"game": "{side}\\game"
+}
+]
+},
+"py": {
+"a": {
+"steps": [
+{
+"ok": [
+"x"
+]
+},
+{
+"ok": [
+"x\\sl.dlss_g.dll"
+]
+},
+{
+"ok": "x\\sl.dlss_g.dll"
+},
+{
+"ok": "x\\sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/nvngx_dlssg.dll/",
+""
+],
+[
+"game/x/",
+""
+],
+[
+"game/x/sl.dlss_g.dll",
+"78"
+]
+]
+},
+"rs": {
+"a": {
+"steps": [
+{
+"ok": []
+},
+{
+"ok": [
+"x\\sl.dlss_g.dll"
+]
+},
+{
+"ok": "x\\sl.dlss_g.dll"
+},
+{
+"ok": "x\\sl.dlss_g.dll"
+},
+{
+"ok": ""
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"D3D12 and Vulkan games only"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+false,
+"RTX 40 only - RTX 50 has multi-frame generation natively"
+]
+},
+{
+"ok": [
+true,
+""
+]
+},
+{
+"ok": [
+true,
+""
+]
+}
+],
+"calls": [],
+"sleeps": [],
+"fallback": null
+},
+"files": [
+[
+"game/",
+""
+],
+[
+"game/dlss5-autopilot.json",
+"7b2266696c6573223a202278227d"
+],
+[
+"game/nvngx_dlssg.dll/",
+""
+],
+[
+"game/x/",
+""
+],
+[
+"game/x/sl.dlss_g.dll",
+"78"
+]
+]
+}
+}
+]

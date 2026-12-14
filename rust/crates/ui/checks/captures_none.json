@@ -1,0 +1,33 @@
+{
+ "why": "no capture folder at all: the first-run state",
+ "fixture": "fixtures/captures.json",
+ "page": "captures",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "state: no captures yet",
+    "kind": "Mark"
+   },
+   "why": "nothing saved yet"
+  },
+  {
+   "expect": {
+    "absent": "open pictures folder"
+   },
+   "why": "no folder to open"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "env": {
+  "DLSS5_CAPTURE_ROOT": "rust\\crates\\ui\\checks\\fixtures\\caphome_missing"
+ }
+}

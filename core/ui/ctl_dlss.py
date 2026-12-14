@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from .. import dlssupdate as du
-from .. import log, watch
+from .. import i18n, log, watch
 
 # A scan older than this is run again when the page opens: NVIDIA publishes
 # a few builds a year, and a launcher can put an old file back any day.
@@ -375,8 +375,7 @@ class DlssControl:
         du.save_cache(data)
         n = len([1 for v in data["games"].values() if v.get("entries")])
         behind = len([r for r in self.dlss_rows() if r["behind"]])
-        self.shell.status(f"dlss: {n} game{'s' if n != 1 else ''} ship it"
-                          + (f", {behind} behind nvidia's newest" if behind else ""))
+        self.shell.status(i18n.tn("status.dlss_ship", n) + (i18n.tn("status.dlss_behind", behind) if behind else ""))
         self.refresh("dlss")
         self.refresh("game")
         # a game page's "update" pressed while this read was running
@@ -406,7 +405,7 @@ class DlssControl:
                     + (f" ({r['anticheat_found']})" if r.get("anticheat_found") else "")
                     + ". An anti-cheat can read a changed DLSS file as "
                     f"tampering, and online that can mean a ban. The game's own files are kept either way.",
-                    "update anyway", "cancel", danger=True):
+                    i18n.t("btn.update_anyway"), i18n.t("btn.cancel"), danger=True):
                 return
             allow = True
             # the question is modal, but timers are not: a job may have begun meanwhile
@@ -417,7 +416,7 @@ class DlssControl:
                     f"{g.name} is kept as it is - update anyway?",
                     "You marked this game to keep its own DLSS files, so update all leaves it out. "
                     "The game's own files are kept beside the new ones either way.",
-                    "update anyway", "cancel"):
+                    i18n.t("btn.update_anyway"), i18n.t("btn.cancel")):
                 return
             if not self._dlss_can_start():
                 return
@@ -448,9 +447,9 @@ class DlssControl:
         if not todo:
             return
         names = ", ".join(r["g"].name for r in todo[:4]) + (f" and {len(todo) - 4} more" if len(todo) > 4 else "")
-        if not self.shell.ask(f"update dlss in {len(todo)} game{'s' if len(todo) != 1 else ''}?",
-                              f"{names}.\n\nEach game's own files are kept beside the new ones; "
-                              f"restore original puts them back.", "update", "cancel"):
+        if not self.shell.ask(i18n.tn("ask.update_dlss.title", len(todo)),
+                              f"{names}.\n\n" + i18n.t("ask.update_dlss.body"),
+                              i18n.t("btn.update"), i18n.t("btn.cancel")):
             return
         if not self._dlss_can_start():
             return

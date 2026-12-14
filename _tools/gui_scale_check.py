@@ -46,6 +46,11 @@ Nothing is written outside a temporary folder (see ui_sandbox.py).
 """
 from __future__ import annotations
 
+import os
+# test and capture windows open off the screens and never take focus
+# (_tools/offscreen.py, ui/src/app.rs); DLSS5_OFFSCREEN=0 shows them
+os.environ.setdefault("DLSS5_OFFSCREEN", "1")
+
 import sys
 import tkinter as tk
 from pathlib import Path

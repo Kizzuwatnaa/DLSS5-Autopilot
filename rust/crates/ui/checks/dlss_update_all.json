@@ -1,0 +1,55 @@
+{
+ "why": "update all asks once; no changes nothing, yes starts the batch",
+ "fixture": "fixtures/dlss.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "update all (1)",
+    "kind": "Button"
+   },
+   "why": "the button counts what it takes"
+  },
+  {
+   "answer": false
+  },
+  {
+   "click": "update all (1)",
+   "kind": "Button"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "not_called": "du.update"
+   },
+   "why": "no updates nothing"
+  },
+  {
+   "answer": true
+  },
+  {
+   "click": "update all (1)",
+   "kind": "Button"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "called": "du.update"
+   },
+   "why": "yes updates"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

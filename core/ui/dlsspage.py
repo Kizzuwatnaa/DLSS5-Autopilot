@@ -12,22 +12,22 @@ from __future__ import annotations
 import time
 
 from .. import dlssupdate as du
+from ..i18n import t, tn
 from . import theme as T
 from .shell import Page
 
 SHORT = {"dlss": "super resolution", "dlssg": "frame generation", "dlssd": "ray reconstruction"}
 
 
-def _ago(t: float) -> str:
-    s = max(0, time.time() - float(t or 0))
+def _ago(at: float) -> str:
+    s = max(0, time.time() - float(at or 0))
     if s < 90:
-        return "just now"
+        return t("dlss.just_now")
     if s < 5400:
-        return f"{int(s // 60)} min ago"
+        return tn("dlss.min_ago", int(s // 60))
     if s < 36 * 3600:
-        return f"{int(s // 3600)} h ago"
-    d = int(s // 86400)
-    return f"{d} day{'s' if d != 1 else ''} ago"
+        return tn("dlss.hours_ago", int(s // 3600))
+    return tn("dlss.days_ago", int(s // 86400))
 
 
 class DlssPage(Page):
@@ -63,7 +63,7 @@ class DlssPage(Page):
         rows = a.dlss_rows()
         todo = a.dlss_todo()
         busy = bool(a.dlss_job or a.dlss_scanning)
-        c.create_text(pad, T.px(58), text="dlss", font=T.mono(24, True), fill=T.TEXT, anchor="w", tags=tags)
+        c.create_text(pad, T.px(58), text=t("title.dlss"), font=T.mono(24, True), fill=T.TEXT, anchor="w", tags=tags)
         right = width - pad
         if todo:
             label = f"update all ({len(todo)})"
@@ -103,15 +103,14 @@ class DlssPage(Page):
             n = len(data.get("seen") or []) - int(data.get("x86") or 0)
             if n <= 0:
                 return self._empty(pad, y, "no 64-bit games in the library", "", None)
-            return self._empty(pad, y, f"none of the {n} game{'s' if n != 1 else ''} checked ship NVIDIA DLSS "
-                                       f"files", "", None)
+            return self._empty(pad, y, tn("dlss.none_ship", n), "", None)
         news = a.dlss_newest()
         behind = [r for r in rows if r["behind"]]
         if not news:
             head, col = "the newest builds could not be read - versions are shown as found", T.DIM
         elif behind:
             n = len(behind)
-            head, col = f"{n} game{'s' if n != 1 else ''} behind NVIDIA's newest", T.AMBER
+            head, col = tn("dlss.behind", n), T.AMBER
             if len(todo) != n:
                 held = n - len(todo)
                 head += (f"  \u00b7  {len(todo)} to update now, {held} need a look first" if todo
@@ -149,9 +148,9 @@ class DlssPage(Page):
         if vers:
             bits.append("newest from nvidia: " + " / ".join(vers))
         n = len(data.get("seen") or [])
-        bits.append(f"{n} game{'s' if n != 1 else ''} checked {_ago(data.get('at'))}")
+        bits.append(tn("dlss.checked", n, ago=_ago(data.get("at"))))
         if data.get("x86"):
-            bits.append(f"{data['x86']} 32-bit game{'s' if data['x86'] != 1 else ''} skipped")
+            bits.append(tn("dlss.skipped_32", data["x86"]))
         if data.get("offline"):
             bits.append("offline: newest from an earlier check")
         c.create_text(pad, y, text=T.fit("  \u00b7  ".join(bits), T.mono(9), width - 2 * pad), font=T.mono(9),
@@ -293,13 +292,13 @@ class DlssPage(Page):
         by = top + T.px(12)
         if job:
             pct = a.dlss_pct
-            b = k.button(bx, by, bw, "working" if pct < 0 else f"{pct}%", None, glyph="refresh", kind="primary",
+            b = k.button(bx, by, bw, t("busy.working") if pct < 0 else f"{pct}%", None, glyph="refresh", kind="primary",
                          h=T.px(38), tags=tags, size=10)
             if pct >= 0:
                 b.set(progress=pct / 100)
             self._job_btn = b
         elif r["behind"]:
-            k.button(bx, by, bw, "update", lambda: a.dlss_update(g), glyph="warn" if dim else "download",
+            k.button(bx, by, bw, t("btn.update"), lambda: a.dlss_update(g), glyph="warn" if dim else "download",
                      kind="secondary" if dim or r["running"] else "primary", h=T.px(38), tags=tags, size=10,
                      enabled=free,
                      tip=f"{r['anticheat'] or 'kept by you'}: asks first" if dim
@@ -307,7 +306,7 @@ class DlssPage(Page):
         elif news and any(e.state != du.INSTALL for e in entries) \
                 and all(e.version for e in entries if e.state != du.INSTALL):
             k.glyph(bx + T.px(4), by + T.px(19), "check", T.OK, 11, anchor="w", tags=tags)
-            c.create_text(bx + T.px(28), by + T.px(19), text="newest", font=T.mono(9), fill=T.OK, anchor="w",
+            c.create_text(bx + T.px(28), by + T.px(19), text=t("page.dlss_newest"), font=T.mono(9), fill=T.OK, anchor="w",
                           tags=tags)
         elif entries and all(e.state == du.INSTALL for e in entries):
             # every runtime here is the DLSS 5 install's swap: its build is
@@ -324,7 +323,7 @@ class DlssPage(Page):
                    tip=("update all takes this game again" if r["held"]
                         else "update all leaves this game's dlss files as they are"))
         if r["restorable"] and not job:
-            k.link(bx + T.px(4), by + T.px(72), "restore original", lambda: a.dlss_restore(g) if free else None,
+            k.link(bx + T.px(4), by + T.px(72), t("btn.restore"), lambda: a.dlss_restore(g) if free else None,
                    glyph="back", colour=T.MUTED if free else T.DIM, tags=tags,
                    tip="puts the game's own files back")
         c.create_line(pad + T.px(16), top + h, width - pad, top + h, fill=T.LINE, tags=tags)

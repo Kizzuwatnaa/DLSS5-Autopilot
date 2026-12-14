@@ -1,0 +1,25 @@
+[package]
+name = "dlss5-games"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# core/games.py and core/emulators.py import each other, so they are one crate.
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-prefs.workspace = true
+dlss5-net.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_Registry", "Win32_System_Threading"] }
+
+[[bin]]
+name = "probe-games"
+path = "src/bin/probe-games.rs"
+
+[[bin]]
+name = "probe-emulators"
+path = "src/bin/probe-emulators.rs"

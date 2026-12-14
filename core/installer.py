@@ -37,6 +37,7 @@ a ReShade proxy in a Remix game's folder crashes it before it draws.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -44,16 +45,18 @@ import shutil
 import struct
 import tempfile
 import time
+import zipfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import (emulators, anticheat, dlss, dxvk, feedcfg, games, gpu, gpupref, mfg, net,
+from . import (amdnr, emulators, anticheat, dlss, dxvk, feedcfg, games, gpu, gpupref, mfg, net,
                optiscaler, ownfg, pe, prefs, reengine, refw, remix, reshade_ini,
                sources, update, vulkan)
+from . import probe as inprobe
 # Imported by name as well: inside the Options class body the field
 # `dlss: str | None` shadows the module, so `dlss.FEEDER` would read the
 # field's default (None) instead of the module attribute.
-from .dlss import BRIDGE, FEEDER, NATIVE, OPTI, STANDALONE, UPLIFT, UPSTREAM
+from .dlss import AMD, BRIDGE, FEEDER, FOVEATED, NATIVE, OPTI, STANDALONE, UPLIFT, UPSTREAM
 from .dlss import RENODX as ROUTE_RENODX   # the route; RENODX below is a file name
 from .dlss import REMIX as ROUTE_REMIX
 
@@ -151,11 +154,13 @@ def other_ngx_hooks(root: Path, path: str = "") -> list[str]:
     except Exception:
         pass
     mine = {n.lower() for n in sources.UPLIFT_ADDONS} if path == UPLIFT else set()
+    if path == AMD:
+        mine |= {amdnr.ADDON64.lower(), amdnr.ADDON32.lower()}
     # ...nor on another route while they are still on our record: the
     # previous route's uninstall takes them out (gate 2.1.0)
     try:
         mine |= {Path(x).name.lower() for x in _previously_ours(root)
-                 if Path(x).name in sources.UPLIFT_ADDONS}
+                 if Path(x).name in sources.UPLIFT_ADDONS + (amdnr.ADDON64, amdnr.ADDON32)}
     except Exception:
         pass
     for n in OTHER_NGX_HOOKS:
@@ -170,7 +175,8 @@ def other_ngx_hooks(root: Path, path: str = "") -> list[str]:
     ours = {"dlss5-feed.addon64", "dlss5-bridge.addon64",
             RENODX.lower(), RENODX_SF.lower(), UPSTREAM_ADDON.lower(),
             STANDALONE_ADDON.lower(), "rtx40mfg-ui.addon64",
-            FEEDER_ADDON32.lower(), FEEDER_HELPER64.lower()} | mine
+            FEEDER_ADDON32.lower(), FEEDER_HELPER64.lower(),
+            inprobe.ADDON64, inprobe.ADDON32} | mine
     for low, orig in names.items():
         # ReShade also loads plain .addon files (Luma mods ship that way).
         if low.endswith((".addon64", ".addon32", ".addon")) and low not in ours:
@@ -186,15 +192,183 @@ def hook_warning(root: Path, path: str) -> str:
     if path == OPTI:
         found = [n for n in other_ngx_hooks(root) if n.lower() != "optiscaler.ini"
                  and n.lower() != "nvngx.dll_dlssnr.dll"]
+    elif path == AMD:
+        # The amd route's OptiScaler.ini, on our record, is its own.
+        mine = {Path(x).name.lower() for x in _previously_ours(root)}
+        found = [n for n in other_ngx_hooks(root, path)
+                 if not (n.lower() == "optiscaler.ini" and n.lower() in mine)]
     else:
         found = other_ngx_hooks(root, path)
+    # The foveated route's own CheekyFoveatedDLSS, on our record, is the
+    # install itself - or, on a switch to another route, what the
+    # previous-route uninstall takes out first.
+    cheeky = "" if _is_foveated_record(root) else pe.cheeky_warning(root)
     if not found:
-        return ""
+        return cheeky
     return (f"another DLSS hook is already in this folder ({', '.join(found[:5])}"
             f"{', ...' if len(found) > 5 else ''}). Two things rewriting the "
             f"same NGX calls means flicker, greyed-out frame-gen multipliers "
             f"or nothing happening. If it misbehaves, remove that mod (or "
-            f"uninstall this) and try one at a time.")
+            f"uninstall this) and try one at a time." + (f" {cheeky}" if cheeky else ""))
+
+
+VR_HEADSET_NOTE = ("VR headset mode: no proxy DLL beside the game - ReShade reaches it only through"
+                   " its OpenXR layer, the recipe that reached the headset in iRacing under VDXR/SteamVR (#81)"
+                   ". The window on the monitor gets no ReShade, and the DLSS 5 pass does not run on the"
+                   " headset image with ReShade's OpenXR layer.")
+
+
+def headset_only(g, opt: "Options") -> bool:
+    """VR headset mode (faisalkindi #81): ReShade through its OpenXR layer
+    and no proxy DLL. `g` as via_dxvk() leaves it; a Vulkan game has no
+    proxy anyway, and the layer is 64-bit only."""
+    return (bool(opt.vr_headset) and bool(opt.vr) and opt.path not in (OPTI, ROUTE_REMIX, AMD)
+            and g.bitness == 64 and g.api != "Vulkan")
+
+
+# Mod managers (3.0): Mod Organizer 2 keeps mods in its own mods/ and
+# overwrite/ folders and shows them to the game through a virtual folder
+# (USVFS); Vortex links them into the game folder and keeps its own staging
+# folder. An install into either manager's folder never reaches the game.
+MO2_INI = "ModOrganizer.ini"
+VORTEX_STAGING = "__folder_managed_by_vortex"
+MO2_REFUSAL = ("This folder is inside a Mod Organizer 2 instance ({inst}), not the game's own folder - not"
+               "hing was changed. Pick the game's real install folder: the proxy DLL and the add-ons have "
+               "to sit beside the real exe.")
+VORTEX_REFUSAL = ("This folder is Vortex's mod staging folder, not the game's own folder - nothing was change"
+                  "d. Pick the game's real install folder.")
+MO2_WARNING = ("Mod Organizer 2 manages this game ({inst}): keep starting it from MO2. These files go into"
+               " the real game folder, which MO2's virtual folder shows through; a mod in MO2 that brings "
+               "its own {names} would cover them.")
+VORTEX_WARNING = ("Vortex deploys mods into this folder ({file}): these files are not Vortex's. If it asks ab"
+                  "out files it did not place, leave them; a Vortex purge removes only its own links."
+                  "")
+_MM_UP = 4
+_MM_INI_MAX = 1024 * 1024
+
+
+def _mo2_instance(root: Path) -> Path | None:
+    """The Mod Organizer 2 instance whose mods/ or overwrite/ folder `root`
+    is in, or None."""
+    p = Path(root)
+    for a in [p] + list(p.parents)[:_MM_UP]:
+        if a.name.lower() in ("mods", "overwrite") and (a.parent / MO2_INI).is_file():
+            return a.parent
+    return None
+
+
+def mod_manager_refusal(root: Path) -> str:
+    """Why an install into this folder stops before its first write (it is a
+    mod manager's own folder, not the game's), or ""."""
+    try:
+        inst = _mo2_instance(root)
+        if inst is not None:
+            return MO2_REFUSAL.format(inst=inst)
+        p = Path(root)
+        if any((a / VORTEX_STAGING).is_file() for a in [p] + list(p.parents)[:2]):
+            return VORTEX_REFUSAL
+    except OSError:
+        pass
+    return ""
+
+
+def _mo2_game_path(ini: Path) -> str:
+    """gamePath from a Mod Organizer 2 instance's ini, or ""."""
+    try:
+        if not ini.is_file() or ini.stat().st_size > _MM_INI_MAX:
+            return ""
+        text = ini.read_bytes().decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+    for line in text.splitlines():
+        k, sep, v = line.partition("=")
+        if sep and k.strip().lower() == "gamepath":
+            v = v.strip()
+            if v.startswith("@ByteArray(") and v.endswith(")"):
+                v = v[len("@ByteArray("):-1]
+            return v.replace("\\\\", "\\").strip()
+    return ""
+
+
+def mod_manager_warning(root: Path, names=()) -> str:
+    """One sentence when Mod Organizer 2 (a global instance) or Vortex
+    manages this game, or "". `names`: the proxy files this install writes."""
+    root = Path(root)
+    lad = os.environ.get("LOCALAPPDATA")
+    want = os.path.normcase(str(root)).rstrip("\\/")
+    if lad:
+        try:
+            insts = sorted((Path(lad) / "ModOrganizer").glob("*/" + MO2_INI))
+        except OSError:
+            insts = []
+        for ini in insts[:32]:
+            gp = _mo2_game_path(ini)
+            if not gp:
+                continue
+            gp = os.path.normcase(gp).rstrip("\\/")
+            if want == gp or want.startswith(gp + os.sep):
+                shown = ", ".join(n for n in names if n) or "proxy DLL"
+                return MO2_WARNING.format(inst=ini.parent, names=shown)
+    for d in (root, root / "Data"):
+        try:
+            with os.scandir(d) as it:
+                hit = sorted(e.name for e in it if e.name.lower().startswith("vortex.deployment")
+                             and e.name.lower().endswith(".json"))
+        except OSError:
+            continue
+        if hit:
+            rel = hit[0] if d == root else "Data\\" + hit[0]
+            return VORTEX_WARNING.format(file=rel)
+    return ""
+
+
+def _cheeky_names(g, opt: "Options") -> list[str]:
+    """The file names in the install folder this install writes as a loader,
+    where CheekyFoveatedDLSS's loaders or its dxgi2.dll chain must not be."""
+    if opt.path == ROUTE_REMIX:
+        return []
+    root = g.install_dir
+    if opt.path == FOVEATED:
+        # Its own loader names: a Cheeky loader of ours (the record says
+        # foveated) is overwritten, one put there by hand stops the install.
+        ours = ({Path(x).name.lower() for x in _previously_ours(root)}
+                if _is_foveated_record(root) else set())
+        return [n for n in pe.CHEEKY_LOADERS + (pe.CHEEKY_CHAIN,) if n.lower() not in ours]
+    if opt.path == OPTI:
+        names = [_opti_proxy_for(root, opt)] + list(ownfg.dests(opt.own_fg))
+    elif headset_only(via_dxvk(g, opt), opt):
+        names = []
+    else:
+        names = ["dxgi.dll" if opt.path == AMD else _proxy_name(via_dxvk(g, opt).api, opt.reshade_proxy)]
+    if opt.mfg:
+        names.append("version.dll")      # the MFG unlock's ASI loader
+    if _is_foveated_record(root):
+        # Switching away from a foveated install: its Cheeky loader is ours,
+        # and the previous-route uninstall takes it out before these go in.
+        ours = {Path(x).name.lower() for x in _previously_ours(root)}
+        names = [n for n in names if n.lower() not in ours]
+    return names
+
+
+def builtin_nr_refusal(g, opt: "Options") -> str:
+    """Why an install stops on a game that ships DLSS 5 itself, or "": the
+    person is asked first (dlss.BUILT_IN_NR_CONFIRM) and opt.confirm_builtin_nr
+    carries the answer."""
+    if opt.confirm_builtin_nr:
+        return ""
+    # A folder this tool already installed into was asked (or predates the
+    # question): an update or a repair does not ask again.
+    if isinstance(_previous_manifest(g.install_dir), dict):
+        return ""
+    try:
+        files = dlss.built_in_nr(g.install_dir, g.folder)
+    except Exception:
+        return ""
+    if not files:
+        return ""
+    return (f"This game has DLSS 5 built in ({', '.join(files[:3])}). Turn it on "
+            f"in the game's graphics settings - nothing was changed. To put the "
+            f"mod on top anyway, confirm it when the tool asks.")
 DLSSNR = "nvngx_dlssnr.dll"
 DLSS = "nvngx_dlss.dll"
 HOST_DIR = "host64"
@@ -277,7 +451,9 @@ RUNTIME_ARTIFACTS = (
     "nvngx.log",                # NGX itself
     "nvngx_dlssnr.log",
     "nvngx_dlss.log",
-)
+    amdnr.LOG,                  # DLSSNR-AMD
+    amdnr.CRASH,
+) + inprobe.FILES               # the in-game probe's heartbeat, bench and requests
 
 # OptiScaler keeps its logs in a folder of its own. A game could plausibly
 # have a folder by that name, so only OptiScaler's own files are taken out of
@@ -338,10 +514,10 @@ class Options:
     # Generation: dashdogy's RTX40MFG-Unlock for 3x/4x multipliers. Research
     # software; off by default and only offered where mfg.applies() says so.
     mfg: bool = False
-    # ReShade routes: register ReShade's OpenXR layer as well, so the pass
-    # runs on the image the VR headset shows rather than the desktop mirror
-    # (#33). Global for the user, like the Vulkan layer. Not tried with a
-    # headset by the author.
+    # ReShade routes: register ReShade's OpenXR layer as well, so ReShade
+    # loads into the image the headset shows (#33); the DLSS 5 pass does not
+    # run there with the current add-ons (#90). Global for the user, like the
+    # Vulkan layer.
     vr: bool = False
     # REMIX route: replace the mod's Remix runtime with a community build
     # that HAS the neural pass. Off by default and deliberately opt-in - a
@@ -357,6 +533,56 @@ class Options:
     # so neither lands on the card NGX does not exist on (#427). Nothing is
     # written on a machine with one GPU, or where the person already chose.
     gpu_pref: bool = True
+    # 3.0, "use my own file" (#806): {kind: path} for a kind in OWN_KINDS -
+    # nvngx_dlssnr.dll, the OptiScaler package, ReShade's DLL, the feeder
+    # add-on. Checked like a download (own_file_problem), backed up and
+    # recorded like ours, never fetched. An update carries a path that is
+    # still there.
+    own_files: dict = field(default_factory=dict)
+    # 3.0, "HUD untouched": the pass runs before the upscaler, so what the
+    # game draws after it - the HUD - is left alone. Read by the amd route's
+    # OptiScaler plugin ([RenoDX] NRHookPoint=1) and the pre-SR OptiScaler
+    # forks ([DlssNr] RunBeforeSR=true); hud_applies() says where.
+    hud_untouched: bool = False
+    # 3.0, renodx-dlss SF's look: {name: whole percent} for a name in
+    # reshade_ini.LOOK_KEYS (AutoMask: 0/1). The renodx route only.
+    look: dict = field(default_factory=dict)
+    # 3.0, "test without DLSS": the route's loader and ReShade go in, and the
+    # neural pass is switched off by the component's own switch (NR_OFF), so
+    # a crash with it off is the game's or the loader's, not DLSS 5's.
+    nr_off: bool = False
+    # 3.0, crash protection: after a crash on launch the window recorded
+    # (remember_launch_crash), the next install of that game switches the
+    # pass off by itself (crash_offer says what it would do).
+    crash_guard: bool = False
+    # 3.0, the in-game probe (dlss5-probe.addon64/32): on every route where
+    # ReShade loads, a tab in ReShade's overlay and dlss5-probe.json beside
+    # the exe - did the game present frames, did the feed run, the person's
+    # own works / does not work. Off takes an earlier copy back out.
+    probe: bool = True
+    # 3.0, "the versions that worked" (rollback): exact builds to install
+    # instead of the newest. Set only by rollback(); never recorded, so the
+    # next update fetches the newest again.
+    reshade_version: str = ""
+    opti_tag: str = ""
+    # 3.0, VR headset mode (vr on, ReShade routes): ReShade goes in as its
+    # OpenXR layer only, with NO proxy DLL beside the exe - the recipe that
+    # reached the headset in iRacing under VDXR/SteamVR (faisalkindi #81).
+    vr_headset: bool = False
+    # 3.0, OptiScaler routes: [Framerate] FramerateLimit, 0 = off.
+    fps_cap: int = 0
+    # 3.0, foveated route: CheekyFoveatedDLSS.ini keys the window sets
+    # (FOVEATED_KEYS), written on the install that writes the ini.
+    fov: dict = field(default_factory=dict)
+    # 3.0: the game ships DLSS 5 itself (dlss.built_in_nr) and the person
+    # answered dlss.BUILT_IN_NR_CONFIRM with "install anyway". Recorded, so
+    # an update does not ask again.
+    confirm_builtin_nr: bool = False
+    # 3.0, feeder and bridge: DLSS5_HighlightProtect.fx on, and its dials in
+    # whole percents (strength 0-100, threshold 50-98; -1 = the shader's own)
+    highlight_protect: bool = False
+    highlight_strength: int = -1
+    highlight_threshold: int = -1
 
 
 @dataclass
@@ -381,6 +607,9 @@ class Report:
     # None when the step did not run - _write_manifest then carries the
     # earlier record forward, so a failed install never loses one.
     gpu_pref: list | None = None
+    # FOVEATED route: {"loader", "ini"} - the loader's name and the SHA-256
+    # of the ini as we wrote it (a different one was saved by its F8 menu).
+    foveated: dict = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------- reliability
@@ -440,6 +669,19 @@ def reliability(g: games.Game, path: str = FEEDER,
                               "is the fragile part: resolution or display-mode "
                               "changes need a restart, and some games hang at "
                               "start. Few games tested.")
+    if path == AMD:
+        return EXPERIMENTAL, ("DLSSNR-AMD runs DLSS 5's network on a Radeon "
+                              "card through Vulkan: RX 9000 (RDNA4) is its "
+                              "main target, RX 7000 and the Radeon 700M/800M "
+                              "graphics (RDNA3/3.5) run it as experimental. "
+                              "Its preview releases change settings and log "
+                              "lines between versions.")
+    if path == FOVEATED:
+        return EXPERIMENTAL, ("CheekyFoveatedDLSS hooks the game's own DLSS "
+                              "calls and runs its own NR in the centre of the "
+                              "frame; its NR is labelled experimental by its "
+                              "author, and its settings change between "
+                              "releases.")
     if path == UPLIFT:
         return EXPERIMENTAL, ("GITC-Uplift runs the network itself, on the "
                               "finished frame or inside the game's own DLSS "
@@ -630,7 +872,7 @@ def dxvk_api(g: games.Game, opt: "Options") -> str:
     one of the games known to need it, that detected API is used.
     """
     # GITC-Uplift reaches Direct3D 9 and 11 itself, through ReShade.
-    if opt.path in (OPTI, ROUTE_RENODX, UPSTREAM, STANDALONE, ROUTE_REMIX, UPLIFT):
+    if opt.path in (OPTI, ROUTE_RENODX, UPSTREAM, STANDALONE, ROUTE_REMIX, UPLIFT, AMD, FOVEATED):
         return ""
     api = g.api
     if api not in dxvk.APIS:
@@ -1043,8 +1285,9 @@ def _roll_back(g, root: Path, rep: "Report", fresh: bool, log,
     names, which can reach a file that is not ours.
 
     `rewrite` puts back a record holding only the reason (`keep_note`: a
-    full drive, the install's own refusal), so the diagnosis still says
-    why; the record's file list is empty by then.
+    full drive, the install's own refusal; the rollback note alone
+    otherwise), so the diagnosis still says why and the next uninstall
+    has a record to go by; the record's file list is empty by then.
 
     `replaced` is the route this install took out before it began (a switch
     of route). That one is gone either way, and "the game runs as it did
@@ -1080,7 +1323,11 @@ def _roll_back(g, root: Path, rep: "Report", fresh: bool, log,
     log("      what this install had written was taken back out"
         + (f" (the previous {replaced} install stays removed)" if replaced
            else " - the folder is as it was before"))
-    if keep_note and rewrite is not None:
+    # After EVERY rollback, not only with a note (rollback-record, found by
+    # the Rust port): a locked file, a timeout or a 403 deleted the record,
+    # and the next uninstall then cleaned by known names - nvngx_dlss.dll
+    # and ReShade.ini among them, so the game's own copies went.
+    if rewrite is not None:
         rep.written.clear()
         rep.sidelined = []
         rep.remix = {}
@@ -1405,6 +1652,127 @@ def _copy(src: Path, dst: Path, rep: Report, root: Path) -> None:
         rep.written.append(str(dst))
 
 
+# DLSS5_HighlightProtect.fx: the routes it goes in on, and where it is read
+# from (None: sys._MEIPASS/shaders in the frozen exe, src/shaders in a
+# source checkout; a test points it at a folder of its own).
+HP_ROUTES = (FEEDER, BRIDGE)
+HP_DIR: Path | None = None
+
+
+def _hp_dial(v) -> int:
+    """A highlight-protect dial as recorded: a whole number 0-100, or -1."""
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 100 else -1
+
+
+def hp_source() -> Path | None:
+    """DLSS5_HighlightProtect.fx as this build carries it, or None."""
+    import sys
+    if HP_DIR is not None:
+        dirs = [Path(HP_DIR)]
+    else:
+        dirs = [Path(__file__).resolve().parent.parent / "shaders"]
+        if getattr(sys, "frozen", False) and getattr(sys, "_MEIPASS", None):
+            dirs.insert(0, Path(sys._MEIPASS) / "shaders")
+    for d in dirs:
+        p = d / reshade_ini.HP_EFFECT
+        try:
+            if p.is_file() and p.stat().st_size > 0:
+                return p
+        except OSError:
+            continue
+    return None
+
+
+def _place_highlight_protect(root: Path, opt: "Options", rep: "Report", log) -> None:
+    """Highlight protect on the feeder and bridge routes: the shader under
+    reshade-shaders (recorded, so uninstall takes it out) and its technique
+    switched on or off in ReShadePreset.ini. Off takes an earlier copy of
+    ours back out."""
+    rel = str(SHADERS / reshade_ini.HP_EFFECT)
+    on = bool(opt.highlight_protect)
+    mine = {x.replace("/", "\\").lower() for x in rep.preinstalled}
+    preset = root / "ReShadePreset.ini"
+    if not on:
+        if rel.lower() in mine and (root / rel).is_file():
+            try:
+                (root / rel).unlink()
+                log(f"      removed {reshade_ini.HP_EFFECT} (highlight protect is off)")
+            except OSError as e:
+                log(f"      could not remove {reshade_ini.HP_EFFECT} ({e})")
+        if preset.is_file():
+            reshade_ini.write_highlight_protect(root, False)
+        return
+    src = hp_source()
+    if src is None:
+        log(f"      {reshade_ini.HP_EFFECT}: this build carries no highlight protect shader - skipped")
+        rep.warnings.append("highlight protect is not in this build - skipped")
+        return
+    _copy(src, root / rel, rep, root)
+    if opt.path != FEEDER:
+        # the bridge route compiles no effect of its own: ReShade has to be
+        # told where the shader is, and the preset is new here
+        reshade_ini.write_shader_paths(root)
+        if "ReShadePreset.ini" not in rep.written:
+            _backup(preset, rep, root)
+            rep.written.append("ReShadePreset.ini")
+    dials = {k: v for k, v in (("strength", _hp_dial(opt.highlight_strength)),
+                               ("threshold", _hp_dial(opt.highlight_threshold))) if v >= 0}
+    for line in reshade_ini.write_highlight_protect(root, True, dials):
+        log(f"      {line}")
+
+
+# Where the built probe add-ons are read from: None is the copy this build
+# carries (PyInstaller puts them in sys._MEIPASS/probe; a source checkout
+# reads src/probe/out). A test points it at a folder of its own.
+PROBE_DIR: Path | None = None
+
+
+def probe_source(x64: bool) -> Path | None:
+    """The probe add-on for this architecture, or None when this build has
+    none (a source checkout where src/probe was never built)."""
+    import sys
+    name = inprobe.ADDON64 if x64 else inprobe.ADDON32
+    if PROBE_DIR is not None:
+        dirs = [Path(PROBE_DIR)]
+    else:
+        dirs = [Path(__file__).resolve().parent.parent / "probe" / "out"]
+        if getattr(sys, "frozen", False) and getattr(sys, "_MEIPASS", None):
+            dirs.insert(0, Path(sys._MEIPASS) / "probe")
+    for d in dirs:
+        p = d / name
+        try:
+            if p.is_file() and p.stat().st_size > 0:
+                return p
+        except OSError:
+            continue
+    return None
+
+
+def _place_probe(root: Path, x64: bool, opt: "Options", rep: "Report", log) -> None:
+    """The in-game probe beside ReShade, the game's architecture; an earlier
+    copy of ours that is not wanted any more (switched off, the other
+    architecture) is taken out, so the record does not carry it forward."""
+    want = inprobe.ADDON64 if x64 else inprobe.ADDON32
+    for n in inprobe.ADDONS:
+        if (n != want or not opt.probe) and n in rep.preinstalled and (root / n).is_file():
+            try:
+                (root / n).unlink()
+                log(f"      removed {n} (the in-game probe, not wanted here now)")
+            except OSError as e:
+                log(f"      could not remove {n} ({e})")
+    if not opt.probe:
+        return
+    src = probe_source(x64)
+    if src is None:
+        log(f"      {want}: this build carries no probe add-on - skipped")
+        return
+    _copy(src, root / want, rep, root)
+    log(f"      {want} (in-game probe: the 'DLSS 5 Autopilot' tab in ReShade's overlay)")
+    rep.notes.append(f"In the game, ReShade's overlay ({reshade_ini.overlay_key_name()}) has a "
+                     f"'DLSS 5 Autopilot' tab: frames drawn, works / does not work, an "
+                     f"on/off screenshot and a 60 s benchmark.")
+
+
 # ---------------------------------------------------------------- plan
 
 def _opti_proxy_for(root: Path, opt: Options) -> str:
@@ -1458,6 +1826,355 @@ def _opti_needs_dlss(opt: Options) -> bool:
     """OptiScaler running DLSS in place of the game's FSR/XeSS: the game
     ships no nvngx_dlss.dll, so the route has to bring one."""
     return opt.path == OPTI and bool(opt.upscaler) and not opt.native_dlss
+
+
+# ----------------------------------------------------- 3.0: own files, NR off, look, HUD
+
+# "Use my own file" (#806: "can I use 310.9.16 that I already have?"). The
+# components a person can bring, what each is, and the routes that install
+# it - a file picked for a component the route does not install is refused
+# rather than silently dropped.
+OWN_KINDS = ("dlssnr", "optiscaler", "reshade", "feeder")
+OWN_NAMES = {"dlssnr": "nvngx_dlssnr.dll",
+             "optiscaler": "OptiScaler package (.zip or .7z)",
+             "reshade": "ReShade DLL (ReShade64.dll or ReShade32.dll)",
+             "feeder": "DLSS5-Feeder add-on (.addon64 or .addon32)"}
+OWN_ROUTES = {"dlssnr": (NATIVE, BRIDGE, FEEDER, OPTI, ROUTE_RENODX, UPSTREAM,
+                         STANDALONE, UPLIFT, ROUTE_REMIX, FOVEATED),
+              "optiscaler": (OPTI,),
+              "reshade": (NATIVE, BRIDGE, FEEDER, ROUTE_RENODX, UPSTREAM,
+                          STANDALONE, UPLIFT),
+              "feeder": (FEEDER,)}
+# What the install record says for a component that came from the person's
+# file: never a version, so the update check does not call it behind.
+OWN_PREFIX = "own:"
+
+
+def _own_hash(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def own_file_problem(kind: str, path, g, opt: Options) -> str:
+    """Why this file cannot stand in for `kind` here, or "".
+
+    The checks a download gets: the right kind of Windows binary for the
+    process that loads it, ReShade really being ReShade, and for
+    nvngx_dlssnr.dll the CUDA architectures in its fatbin against this
+    card (gpu.check) - a build without code for the card loads and then
+    produces nothing.
+    """
+    if kind not in OWN_KINDS:
+        return f"'{kind}' is not a component that can come from your own file."
+    what = OWN_NAMES[kind]
+    if opt.path not in OWN_ROUTES[kind]:
+        return (f"The {opt.path} route does not install a {what}, so your own "
+                f"file for it would not be used. Clear it, or pick a route that "
+                f"installs one.")
+    p = Path(str(path or ""))
+    if not str(path or "").strip() or not p.is_file():
+        return f"Your own {what} is not there: {p}"
+    if kind == "optiscaler":
+        if p.suffix.lower() == ".7z":
+            return ""
+        try:
+            with zipfile.ZipFile(p) as z:
+                names = [n.rsplit("/", 1)[-1].lower() for n in z.namelist()]
+        except (OSError, zipfile.BadZipFile, ValueError):
+            return f"Your own {what} is not a .zip or .7z archive: {p.name}"
+        if optiscaler.MAIN_DLL.lower() not in names:
+            return f"Your own {what} holds no {optiscaler.MAIN_DLL}: {p.name}"
+        return ""
+    if kind == "dlssnr":
+        ok, why = _is_win64_dll(p)
+        if not ok:
+            return f"Your own {what} cannot be used: {why.replace('the download', 'the file')}."
+        try:
+            compat, why_gpu = gpu.check(p, gpu.detect()[1])
+        except Exception:
+            compat, why_gpu = None, ""
+        if compat is False and not opt.ignore_gpu_mismatch:
+            return f"Your own {what} will not run on this card. {why_gpu}"
+        return ""
+    want = 64 if g.bitness == 64 else 32
+    if kind == "feeder":
+        want = 64 if _feeder_addon(g, opt).endswith("64") else 32
+    try:
+        bits = pe.exe_bitness(p)
+    except Exception as e:
+        return f"Your own {what} is not a Windows binary ({e}): {p.name}"
+    if bits != want:
+        return (f"Your own {what} is {bits}-bit and this needs the {want}-bit "
+                f"one: {p.name}")
+    if kind == "reshade":
+        if not _is_reshade(p):
+            return f"Your own {what} is not ReShade: {p.name}"
+        if g.api == "Vulkan" or uses_dxvk(g, opt) or opt.vr or _split(g, opt):
+            return (f"Your own {what} cannot be used on this game: ReShade "
+                    f"reaches it as a Vulkan/OpenXR layer or beside the "
+                    f"64-bit helper, and that needs ReShade's own setup.")
+    return ""
+
+
+def own_files_problem(g, opt: Options) -> str:
+    """The first own_file_problem() over every file picked, or ""."""
+    own = opt.own_files if isinstance(opt.own_files, dict) else {}
+    for kind in OWN_KINDS:
+        if kind in own and str(own[kind] or "").strip():
+            why = own_file_problem(kind, own[kind], g, opt)
+            if why:
+                return why
+    for kind in own:
+        if kind not in OWN_KINDS:
+            return own_file_problem(str(kind), own[kind], g, opt)
+    return ""
+
+
+def _own(opt: Options, kind: str) -> Path | None:
+    own = opt.own_files if isinstance(opt.own_files, dict) else {}
+    v = str(own.get(kind) or "").strip()
+    return Path(v) if v and opt.path in OWN_ROUTES.get(kind, ()) else None
+
+
+def _own_package(src: Path) -> Path:
+    """The person's OptiScaler archive, copied into the download cache under
+    its content hash: optiscaler._unpacked keys on the file name, and two
+    different archives called OptiScaler.zip must not share one unpack."""
+    dest = net.cache_dir() / f"own-{_own_hash(src)[:12]}-{src.name}"
+    if not dest.is_file():
+        # Through a .part name: a copy cut short is never the cached file.
+        tmp = dest.with_name(dest.name + ".part")
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, dest)
+    return dest
+
+
+# "Test without DLSS": the routes whose components have an off switch they
+# read (reshade_ini.NR_SWITCHES, OptiScaler's [DlssNr] Enabled, DLSSNR-AMD's
+# [RenoDX] NeuralUplift). neural-upstream, standalone-dlssnr and the Remix
+# runtime have none this tool can set, so the mode is not offered there.
+NR_OFF_ROUTES = (NATIVE, BRIDGE, FEEDER, ROUTE_RENODX, UPLIFT, OPTI, AMD, FOVEATED)
+# The ReShade routes' switch, by the add-on each installs.
+NR_SWITCH_OF = {NATIVE: "renodx-dlss5", BRIDGE: "renodx-dlss5", FEEDER: "renodx-dlss5",
+                ROUTE_RENODX: "renodx-sf", UPLIFT: "uplift"}
+_NR_OFF_NOTE = ("Test without DLSS 5: everything this route needs is in place and "
+                "the neural pass is switched off. If the game still crashes, "
+                "DLSS 5 is not the cause; if it runs, install again with 'test "
+                "without DLSS 5' unticked to switch the pass back on.")
+
+
+def _own_dlssnr_entry(src: Path) -> dict:
+    """A build-list entry for the person's nvngx_dlssnr.dll: a one-file zip in
+    the download cache under its content hash, so the step that places and
+    checks a download places and checks it the same way."""
+    sha = _own_hash(src)[:12]
+    z = net.cache_dir() / f"own-{sha}-{DLSSNR}.zip"
+    if not z.is_file():
+        tmp = z.with_name(z.name + ".part")
+        # A fixed date, not the file's: the same DLL makes the same zip.
+        zi = zipfile.ZipInfo(DLSSNR, date_time=(1980, 1, 1, 0, 0, 0))
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as zf:
+            zf.writestr(zi, src.read_bytes())
+        os.replace(tmp, z)
+    return {"label": OWN_PREFIX + sha, "url": str(z)}
+
+
+def nr_off_problem(opt: Options) -> str:
+    if not opt.nr_off or opt.path in NR_OFF_ROUTES:
+        return ""
+    return (f"'test without DLSS 5' is not available on the {opt.path} route: "
+            f"its add-on has no off switch this tool can set. Untick it, or "
+            f"pick another route.")
+
+
+def hud_applies(g, opt: Options) -> bool:
+    """Where "HUD untouched" is read: the pre-SR OptiScaler forks, and the
+    amd route's OptiScaler plugin (its ReShade side always runs at Present)."""
+    if opt.path == OPTI:
+        return optiscaler.is_presr(opt.opti_build)
+    if opt.path == AMD:
+        return amdnr.sub_route(g.api, g.bitness, opt.native_dlss,
+                               opt.upscaler) == amdnr.SUB_OPTI
+    return False
+
+
+def look_applies(opt: Options) -> bool:
+    """renodx-dlss SF's look dials: the renodx route only."""
+    return opt.path == ROUTE_RENODX
+
+
+# The amd route's dlssnr-amd.ini: [RenoDX] NRHookPoint ("0 = after the
+# upscaler; 1 = before the upscaler; 2 = Present", OptiScaler route only) and
+# NeuralUplift ("0 = off, the picture passes through unchanged").
+AMD_SECTION = "RenoDX"
+AMD_HOOK_KEY, AMD_SWITCH_KEY = "NRHookPoint", "NeuralUplift"
+
+
+def _amd_switches(text: str, hud: bool, nr_off: bool) -> tuple[str, list[str]]:
+    """dlssnr-amd.ini with the two keys set as asked, in the file's own
+    "Key = value" shape; the keys asked for and not found, for a warning."""
+    want = {}
+    if hud:
+        want[AMD_HOOK_KEY] = "1"
+    if nr_off:
+        want[AMD_SWITCH_KEY] = "0"
+    if not want:
+        return text, []
+    nl = "\r\n" if "\r\n" in text else "\n"
+    lines = text.split(nl)
+    section, done = "", set()
+    for i, line in enumerate(lines):
+        m = re.match(r"^\s*\[([^\]]+)\]", line)
+        if m:
+            section = m.group(1)
+            continue
+        if section.lower() != AMD_SECTION.lower() or "=" not in line:
+            continue
+        k = line.split("=", 1)[0].strip()
+        if k in want and k not in done:
+            lines[i] = f"{k} = {want[k]}"
+            done.add(k)
+    return nl.join(lines), [k for k in want if k not in done]
+
+
+# Crash protection. A crash on launch the window saw (its read of Windows'
+# own record, kept only when it ended the session - ctl_game.crash_counts),
+# one per game folder, beside the tool's other records and never in the game
+# folder. It speaks for the install it happened under only: once a newer
+# install record exists, it is history.
+LAUNCH_CRASHES = Path(os.environ.get("LOCALAPPDATA", Path.home())) \
+    / "dlss5-autopilot" / "launch-crashes.json"
+_LAUNCH_KEEP = 40
+
+
+def _launch_records() -> dict:
+    try:
+        data = json.loads(LAUNCH_CRASHES.read_text(encoding="utf8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def remember_launch_crash(root, when: float, module: str = "", code: str = "") -> None:
+    """Write down that the game in `root` crashed on launch at `when`."""
+    rec = _launch_records()
+    rec[os.path.normcase(str(Path(root)))] = {
+        "at": float(when), "module": str(module or "")[:120], "code": str(code or "")[:20]}
+    if len(rec) > _LAUNCH_KEEP:
+        for k in sorted(rec, key=lambda k: (rec[k].get("at", 0)
+                                            if isinstance(rec[k], dict) else 0))[:-_LAUNCH_KEEP]:
+            rec.pop(k, None)
+    try:
+        LAUNCH_CRASHES.parent.mkdir(parents=True, exist_ok=True)
+        _write_atomic(LAUNCH_CRASHES, json.dumps(rec, indent=1))
+    except OSError:
+        pass
+
+
+def launch_crash(root) -> dict:
+    """The crash on launch recorded under this folder's current install, or {}."""
+    got = _launch_records().get(os.path.normcase(str(Path(root))))
+    if not isinstance(got, dict) or isinstance(got.get("at"), bool) \
+            or not isinstance(got.get("at"), (int, float)):
+        return {}
+    try:
+        since = (Path(root) / MANIFEST).stat().st_mtime
+    except OSError:
+        return {}
+    return got if got["at"] >= since else {}
+
+
+def crash_offer(g) -> dict:
+    """What crash protection would do on the next install of this game.
+
+    {"offer": True, "text": ...} when the last launch crashed with the pass
+    on, on a route that can switch it off; {"offer": False, "text": ...}
+    when it crashed with the pass already off - that crash is the game's or
+    the loader's, and switching the pass off again would answer nothing;
+    {"offer": False, "text": ""} otherwise.
+    """
+    root = g.install_dir
+    rec = launch_crash(root)
+    man = _previous_manifest(root) or {}
+    route = str(man.get("path") or "")
+    if not rec or route not in NR_OFF_ROUTES:
+        return {"offer": False, "text": ""}
+    if man.get("nr_off"):
+        return {"offer": False,
+                "text": ("It crashed on launch with DLSS 5 switched off too, so "
+                         "the crash is not the neural pass: it is the game, "
+                         "ReShade or the loader. Try another proxy name or "
+                         "route, or uninstall.")}
+    return {"offer": True,
+            "text": ("The game crashed on launch with DLSS 5 on. Install again "
+                     "with the neural pass switched off, to see whether it "
+                     "is DLSS 5 or the game?")}
+
+
+def _tried_proxies(man: dict) -> list[str]:
+    """The proxy names this route went in under on this folder, oldest first."""
+    out = [str(p) for p in (man.get("proxies_tried") or []) if isinstance(p, str)]
+    cur = str(man.get("proxy") or "")
+    if cur and cur.lower() not in [p.lower() for p in out]:
+        out.append(cur)
+    return out
+
+
+def _proxy_choices(route: str, api: str) -> tuple[str, ...]:
+    """The names a route can load under, in the order to try them."""
+    if route == OPTI:
+        return tuple(optiscaler.PROXY_NAMES)
+    if route in (NATIVE, BRIDGE, FEEDER, ROUTE_RENODX, UPSTREAM, STANDALONE, UPLIFT):
+        return {"DX11": ("dxgi.dll", "d3d11.dll"), "DX12": ("dxgi.dll", "d3d12.dll"),
+                "DX10": ("dxgi.dll", "d3d10.dll")}.get(api, ())
+    return ()
+
+
+def alternate_proxy(g) -> tuple[str, str]:
+    """(name, why) of the next proxy name to try when the watcher saw the
+    game run and the proxy never load, or ("", "").
+
+    Only the record counts: a sighting since this install in which our
+    proxy is among the files the process did not load (watch.remember's
+    "missing"). The next name is one this route supports for the game's API,
+    not tried on this folder yet and not taken by a file of someone else's.
+    The window passes it on as reshade_proxy / opti_proxy.
+    """
+    from . import watch
+    root = g.install_dir
+    man = _previous_manifest(root) or {}
+    route, proxy = str(man.get("path") or ""), str(man.get("proxy") or "")
+    if not proxy or proxy == VULKAN_LAYER:
+        return "", ""
+    try:
+        since = (root / MANIFEST).stat().st_mtime
+    except OSError:
+        return "", ""
+    try:
+        seen = watch.last_sighting(root, since=since)
+    except Exception:
+        # a hand-edited record ("at" that is no time) is no sighting
+        seen = {}
+    missing = {str(n).lower() for n in (seen.get("missing") or []) if isinstance(n, str)}
+    if not seen or proxy.lower() not in missing:
+        return "", ""
+    tried = {p.lower() for p in _tried_proxies(man)}
+    ours = {str(f).replace("\\", "/").lower() for f in (man.get("files") or [])
+            if isinstance(f, str)}
+    for name in _proxy_choices(route, str(man.get("api") or "")):
+        if name.lower() in tried:
+            continue
+        p = root / name
+        if p.exists() and name.lower() not in ours \
+                and not (route == OPTI and optiscaler.is_optiscaler(p)):
+            continue
+        return name, (f"The game ran and never loaded {proxy}. The {route} "
+                      f"route can also go in as {name} - install again under "
+                      f"that name.")
+    return "", ""
 
 
 def remix_runtime(g: games.Game) -> Path | None:
@@ -1555,6 +2272,14 @@ def plan(g: games.Game, opt: Options) -> list[str]:
         _trex, _flav, swap = remix_state(g, opt)
         return (["RTX Remix runtime (DLSS 5 build)"] if swap else []) \
             + [DLSSNR, remix.CONF]
+    if opt.path == AMD:
+        # The package and the model come before anything is written; the
+        # package brings its own ReShade or OptiScaler.
+        return [AMD_STEP_PREPARE, AMD_STEP_FILES, amdnr.INI]
+    if opt.path == FOVEATED:
+        # The package is fetched and checked before anything is written.
+        return [FOVEATED_STEP_PREPARE, FOVEATED_STEP_FILES, DLSSNR,
+                Path(FOVEATED_INI).name]
 
     steps: list[str] = []
     if reengine.detected(g.install_dir):
@@ -1757,6 +2482,23 @@ def preview(g: games.Game, opt: Options) -> Preview:
             no_dlss = None
         if no_dlss:
             pv.blockers.append(no_dlss)
+    # The amd route's refusal, as install() raises it before the first write.
+    if opt.path == AMD:
+        why_amd = _amd_refusal(g, opt)
+        if why_amd:
+            pv.blockers.append(why_amd)
+    if opt.path == FOVEATED:
+        why_fov = _foveated_refusal(g, opt)
+        if why_fov:
+            pv.blockers.append(why_fov)
+    # CheekyFoveatedDLSS's files and a game with DLSS 5 built in, as
+    # install() refuses them before the first write.
+    why_cheeky = pe.cheeky_refusal(g.install_dir, _cheeky_names(g, opt)) or mod_manager_refusal(g.install_dir)
+    if why_cheeky:
+        pv.blockers.append(why_cheeky)
+    why_nr = builtin_nr_refusal(g, opt)
+    if why_nr:
+        pv.blockers.append(why_nr)
     # Same hard rule install() enforces: a Remix game only ever takes the
     # remix route. Without this the preview would describe a plan (DXVK,
     # ReShade...) that install() actually refuses outright.
@@ -1784,7 +2526,27 @@ def preview(g: games.Game, opt: Options) -> Preview:
         opt = replace(opt, provider=2)       # as install() does: VORT on GL
     dxvk_from = dxvk_api(g, opt)
     g = via_dxvk(g, opt)
-    proxy = _proxy_name(g.api, opt.reshade_proxy)
+    proxy = "dxgi.dll" if opt.path == AMD else _proxy_name(g.api, opt.reshade_proxy)
+    if headset_only(g, opt):
+        proxy = ""
+    # 3.0: what install() refuses or leaves out of the new modes, said first.
+    if opt.crash_guard and not opt.nr_off and opt.path in NR_OFF_ROUTES \
+            and not (_previous_manifest(root) or {}).get("nr_off") and launch_crash(root):
+        opt = replace(opt, nr_off=True)
+        pv.warnings.append("Crash protection: the last launch crashed with DLSS 5 "
+                           "on, so this install switches the neural pass off.")
+    for _why in (nr_off_problem(opt), own_files_problem(g, opt)):
+        if _why:
+            pv.blockers.append(_why)
+    if opt.nr_off and opt.path in NR_OFF_ROUTES:
+        pv.warnings.append(_NR_OFF_NOTE)
+    if opt.hud_untouched and not hud_applies(g, opt):
+        pv.warnings.append("'HUD untouched' is not read on this route or build: "
+                           "only the pre-SR OptiScaler builds and DLSSNR-AMD's "
+                           "OptiScaler plugin run the pass before the upscaler")
+    if opt.look and not look_applies(opt):
+        pv.warnings.append("the look settings are renodx-dlss SF's and are not "
+                           "written on this route")
 
     def rel(*parts) -> str:
         return "/".join(str(p).replace("\\", "/") for p in parts if str(p))
@@ -1822,6 +2584,9 @@ def preview(g: games.Game, opt: Options) -> Preview:
     hw = hook_warning(root, opt.path)
     if hw:
         pv.warnings.append(hw)
+    mm = mod_manager_warning(root, _cheeky_names(g, opt))
+    if mm:
+        pv.warnings.append(mm)
     ac = anticheat.detect(root, g.folder)
     if ac.present:
         pv.warnings.append(
@@ -1894,6 +2659,15 @@ def preview(g: games.Game, opt: Options) -> Preview:
         if keep:
             backup(r)
         add(pv.writes, r)
+
+    def _preview_probe(x64_: bool) -> None:
+        """_place_probe's decisions."""
+        want = inprobe.ADDON64 if x64_ else inprobe.ADDON32
+        for n in inprobe.ADDONS:
+            if (n != want or not opt.probe) and n in preinstalled and present(n):
+                add(pv.removes, f"{n} (the in-game probe, not wanted here now)")
+        if opt.probe and probe_source(x64_) is not None:
+            write(want)
 
     # --- the RTX Remix route: everything goes inside the mod's .trex -------
     if opt.path == ROUTE_REMIX:
@@ -2000,6 +2774,53 @@ def preview(g: games.Game, opt: Options) -> Preview:
         plain_backup(refw.DINPUT8)
         write(refw.DINPUT8, keep=False)
 
+    # --- the foveated route: CheekyFoveatedDLSS's own loader -----------
+    if opt.path == FOVEATED:
+        loader = foveated_loader(root)
+        if not loader:
+            return pv
+        write(loader)
+        add(pv.writes, f"{FOVEATED_DIR}/ (its host and runtime DLLs, licences "
+                       f"and README)")
+        if g.api == "Vulkan":
+            write(FOVEATED_LAYER)
+        write(DLSSNR)
+        ini = root / FOVEATED_INI
+        prev = str(_foveated_record(root).get("ini") or "")
+        if not ini.exists() or (ini.is_file() and prev and net.sha256(ini).lower() == prev):
+            add(pv.writes, str(Path(FOVEATED_INI)))
+        for r in sorted(preinstalled):
+            if present(r):
+                add(pv.writes, r)
+        write(MANIFEST, keep=False)
+        return pv
+
+    # --- the amd route: the package's own ReShade or OptiScaler ---------
+    if opt.path == AMD:
+        sub = amdnr.sub_route(g.api, g.bitness, opt.native_dlss, opt.upscaler)
+        if sub is None:
+            return pv
+        write("dxgi.dll")
+        if sub == amdnr.SUB_OPTI:
+            write("OptiScaler.ini")
+            add(pv.writes, "OptiScaler/ (OptiScaler's own files, its licences "
+                           "and the dlssnr-amd.asi plugin)")
+        else:
+            for r in (amdnr.ADDON64 if g.bitness == 64 else amdnr.ADDON32,
+                      "ReShade.ini", "ReShadePreset.ini"):
+                write(r)
+            _preview_probe(g.bitness == 64)
+            add(pv.writes, "reshade-shaders/ (DLSS5_Feed.fx and VORT, from the "
+                           "package)")
+        add(pv.writes, f"{amdnr.DIR}/ (the runtime, about 3,000 files, and the "
+                       f"models read out of nvngx_dlssnr.dll - about 1 GB)")
+        write(amdnr.INI)
+        for r in sorted(preinstalled):
+            if present(r):
+                add(pv.writes, r)
+        write(MANIFEST, keep=False)
+        return pv
+
     # 0b) DXVK
     if dxvk_from:
         # A Source engine game takes it in bin, where its renderer looks (#224).
@@ -2034,7 +2855,7 @@ def preview(g: games.Game, opt: Options) -> Preview:
                    if arch.lower().endswith(".zip") else None)
         if members:
             for m in members:
-                if Path(m).name in optiscaler.SKIP:
+                if optiscaler.skipped(Path(m).name):
                     continue
                 write(oproxy if m == optiscaler.MAIN_DLL else m)
         else:
@@ -2105,8 +2926,11 @@ def preview(g: games.Game, opt: Options) -> Preview:
                     f"the machine's list (all users) - the only one a game "
                     f"started as administrator reads; taking that one off "
                     f"again needs this tool run as administrator")
+    elif headset_only(g, opt):
+        pv.warnings.append(VR_HEADSET_NOTE)
     else:
         write(proxy)
+    _preview_probe(x64)
     if opt.vr and x64:
         from . import openxr
         xr_found = openxr.existing_registration()
@@ -2117,8 +2941,10 @@ def preview(g: games.Game, opt: Options) -> Preview:
                 f"OpenXR layer (VR): {openxr.LAYER_NAME} registered for this "
                 f"user (files in {openxr.layer_dir()}) - it loads into EVERY "
                 f"OpenXR application until the last VR install is removed")
-        pv.warnings.append("VR through OpenXR has not been tried with a "
-                           "headset by the author; OpenXR games only")
+        pv.warnings.append("VR: ReShade loads into the headset image, the "
+                           "DLSS 5 pass does not run there with "
+                           "ReShade's OpenXR layer; OpenXR games only (not "
+                           "OpenVR/SteamVR)")
     elif opt.vr:
         pv.warnings.append("VR: the OpenXR layer is 64-bit only - nothing is "
                            "registered for this 32-bit game")
@@ -2147,7 +2973,7 @@ def preview(g: games.Game, opt: Options) -> Preview:
                                "copy is used, nothing duplicated")
         elif opt.provider in (3, 4):
             listed = False
-            for m in _cached_zip_members("LumeniteFX-mainline.zip") or []:
+            for m in _cached_zip_members(sources.LUMENITE_ZIP_NAME) or []:
                 parts = m.split("/")[1:]        # drop the archive root
                 if len(parts) not in (2, 3):
                     continue
@@ -2306,6 +3132,20 @@ def preview(g: games.Game, opt: Options) -> Preview:
             pv.blockers.append(f"DLSS5-Feeder {opt.feeder_tag} has no built-in motion vectors - "
                                f"pick {reshade_ini.BUILTIN_MIN} or newer in 'feeder build'")
 
+    # Highlight protect: _place_highlight_protect's decisions - its shader,
+    # and the technique switched on in ReShadePreset.ini (the bridge route
+    # has no preset of its own until then).
+    if opt.path in HP_ROUTES:
+        _hp = rel(SHADERS, reshade_ini.HP_EFFECT)
+        if opt.highlight_protect:
+            if hp_source() is None:
+                add(pv.warnings, "highlight protect is not in this build - skipped")
+            else:
+                write(_hp)
+                write("ReShadePreset.ini")
+        elif _hp in preinstalled and present(_hp):
+            add(pv.removes, f"{_hp} (highlight protect is off)")
+
     # 8/9/10) host64, ReShade configuration, the cfg
     if _split(g, opt):
         add(pv.writes, rel(host, "ReShade.ini"))
@@ -2396,7 +3236,14 @@ def _install_feeder_parts(g, opt, root: Path, host: Path, x64: bool,
     for name in needed:
         dest = (root / SHADERS / name) if name.endswith(".fx") else \
                (host / name if name == FEEDER_HOST else root / name)
-        if name in assets:
+        if name == addon and _own(opt, "feeder") is not None:
+            # The person's own add-on; the shader and the host stay the
+            # release's (they are not theirs to replace here).
+            own_f = _own(opt, "feeder")
+            _copy(own_f, dest, rep, root)
+            rep.components["feeder_addon"] = OWN_PREFIX + _own_hash(own_f)[:12]
+            rep.notes.append(f"DLSS5-Feeder add-on: your own file ({own_f.name})")
+        elif name in assets:
             f = dl(assets[name], f"{tag}-{name}")
             _copy(f, dest, rep, root)
         elif zpath is not None:
@@ -2422,8 +3269,9 @@ def _install_feeder_parts(g, opt, root: Path, host: Path, x64: bool,
             log(f"      already installed at {rel_t.parent} - using your copy, "
                 f"no duplicate")
             return
-        z = dl(sources.LUMENITE_ZIP, "LumeniteFX-mainline.zip")
+        z = dl(sources.LUMENITE_ZIP, sources.LUMENITE_ZIP_NAME)
         want_fx = LUMENITE_PROVIDER_FX.get(opt.provider, "lumenite_Kernel.fx")
+        _check_lumenite(Path(z), want_fx)
         w = net.extract_tree(z, "Shaders", str(SHADERS), root, only_ext=(".fx",),
                              only_names=(want_fx,))
         w += net.extract_tree(z, "Shaders/include", str(INCLUDE), root,
@@ -2448,6 +3296,50 @@ def _install_feeder_parts(g, opt, root: Path, host: Path, x64: bool,
             f"provider the feed reads, not the whole pack")
     elif opt.provider == 2:
         _install_vort(root, rep, dl, log, begin)
+
+
+def _lumenite_takes(rel: str, want_fx: str) -> bool:
+    """Is this archive path (top folder dropped) one the LumeniteFX step
+    extracts? The three extract_tree calls below, as one test."""
+    rl = rel.lower()
+    for where, ext in (("shaders/include/", ".fxh"), ("textures/", ".png")):
+        if rl.startswith(where) and rl.endswith(ext) and "/" not in rl[len(where):]:
+            return True
+    return rl == "shaders/" + want_fx.lower()
+
+
+def _check_lumenite(z: Path, want_fx: str) -> None:
+    """Refuse the LumeniteFX pack before the first write: the effect the
+    feed reads must be in it, and every file the step takes must match
+    sources.LUMENITE_SHA256. A mismatch deletes the cached zip, or every
+    retry reads the same one."""
+    short = sources.LUMENITE_COMMIT[:8]
+    bad = ""
+    try:
+        with zipfile.ZipFile(z) as zf:
+            rels = [(n, "/".join(n.split("/")[1:]) if "/" in n else n)
+                    for n in zf.namelist() if not n.endswith("/")]
+            if not any(r.lower() == "shaders/" + want_fx.lower() for _, r in rels):
+                raise InstallError(
+                    f"LumeniteFX {short} has no {want_fx}, so this motion-vector "
+                    f"choice cannot be installed from it. Choose LumeniteFX "
+                    f"Kernel 2.0 under 'motion vectors'.")
+            for n, r in rels:
+                if _lumenite_takes(r, want_fx) and hashlib.sha256(
+                        zf.read(n)).hexdigest() != sources.LUMENITE_SHA256.get(r.lower()):
+                    bad = r
+                    break
+    except (OSError, zipfile.BadZipFile) as e:
+        bad = str(e) or type(e).__name__
+    if bad:
+        try:
+            z.unlink()
+        except OSError:
+            pass
+        raise InstallError(
+            f"The LumeniteFX download does not match commit {short}, the one "
+            f"this tool installs ({bad}) - it is damaged or not that commit. "
+            f"Install again.")
 
 
 def _install_vort(root: Path, rep: "Report", dl, log, begin) -> None:
@@ -2528,16 +3420,65 @@ def foreign_lumenite(root: Path, preinstalled=(),
 
 
 def _previous_manifest(root: Path) -> dict | None:
-    """The install record already in this folder, ours or an older release's."""
+    """The install record already in this folder, ours or an older release's.
+
+    A file another program can write (#69): one that is not UTF-8, nests
+    past the parser's limit or is not a dict is no record, and the next name
+    is tried - every caller reads it as a dict (record-shape). json "null"
+    is None: no record, and no legacy name either.
+    """
     for name in (MANIFEST,) + LEGACY_MANIFESTS:
         p = root / name
         if not p.is_file():
             continue
         try:
-            return json.loads(p.read_text(encoding="utf8"))
-        except (OSError, json.JSONDecodeError):
+            data = json.loads(p.read_text(encoding="utf8"))
+        except (OSError, ValueError, RecursionError):
             continue
+        if data is None:
+            return None
+        if isinstance(data, dict):
+            return data
     return None
+
+
+def _sane_record(data: dict, log) -> dict:
+    """The record with every field uninstall reads in the shape this tool
+    writes it: file lists as lists of strings, "remix" a dict whose conf and
+    key are strings, "exe" a string. Anything else is dropped, said once per
+    field, so one hand-edited field no longer stops the uninstall of
+    everything else (record-shape)."""
+    for k in list(data):
+        v = data[k]
+        if k in ("files", "dosyalar", "sidelined"):
+            if isinstance(v, list):
+                strs = [x for x in v if isinstance(x, str)]
+                if len(strs) == len(v):
+                    continue
+                fixed = strs
+            elif not v:
+                continue
+            else:
+                fixed = []
+        elif k == "remix":
+            if isinstance(v, dict):
+                if not any(f in v and v[f] is not None and not isinstance(v[f], str)
+                           for f in ("conf", "key")):
+                    continue
+                fixed = {}
+            elif not v:
+                continue
+            else:
+                fixed = {}
+        elif k == "exe":
+            if v is None or isinstance(v, str) or not v:
+                continue
+            fixed = None
+        else:
+            continue
+        log(f'ignored the install record\'s "{k}": not in the shape this tool writes')
+        data[k] = fixed
+    return data
 
 
 def _previous_route(root: Path) -> str | None:
@@ -2586,6 +3527,7 @@ ROUTE_ADDONS = {
     UPSTREAM: (UPSTREAM_ADDON,),
     STANDALONE: (STANDALONE_ADDON, STANDALONE_BRIDGE),
     UPLIFT: sources.UPLIFT_ADDONS,
+    AMD: (amdnr.ADDON64, amdnr.ADDON32),
 }
 
 
@@ -2597,7 +3539,7 @@ def _foreign_addons(keep: str) -> list[tuple[str, str]]:
     # hook NGX, and two loaded together fight over the same entry points.
     # The standalone add-on runs the network itself; renodx-dlss5 beside it
     # would process the frame twice.
-    if keep in (ROUTE_RENODX, UPSTREAM, STANDALONE, ROUTE_REMIX, UPLIFT):
+    if keep in (ROUTE_RENODX, UPSTREAM, STANDALONE, ROUTE_REMIX, UPLIFT, AMD, FOVEATED):
         out.append((NATIVE, RENODX))
     return out
 
@@ -2731,9 +3673,15 @@ def _write_manifest(root: Path, g: games.Game, opt: Options, rep: Report,
         if b.replace("\\", "/") not in have and (root / b).is_file():
             rep.written.append(b)
             have.add(b.replace("\\", "/"))
+    prev = _previous_manifest(root) or {}
     gpu_records = rep.gpu_pref
     if gpu_records is None:
-        gpu_records = list((_previous_manifest(root) or {}).get("gpu_pref") or [])
+        gpu_records = list(prev.get("gpu_pref") or [])
+    # The names this route has gone in under here before, for
+    # alternate_proxy(): a route switch starts the list again.
+    tried = ([p for p in _tried_proxies(prev) if p.lower() != str(proxy or "").lower()]
+             if str(prev.get("path") or "") == opt.path else [])
+    own = opt.own_files if isinstance(opt.own_files, dict) else {}
 
     try:
         _write_atomic(root / MANIFEST, json.dumps({
@@ -2745,6 +3693,8 @@ def _write_manifest(root: Path, g: games.Game, opt: Options, rep: Report,
             "tool": update.VERSION,
             "complete": complete,
             "exe": g.exe.name if g.exe else None,
+            # Dalga F: what the exe was, so game_updated() can tell an update
+            "exe_stamp": _exe_stamp(g.exe),
             "bitness": g.bitness,
             "api": g.api,
             "proxy": proxy,
@@ -2780,6 +3730,30 @@ def _write_manifest(root: Path, g: games.Game, opt: Options, rep: Report,
                        if rep.components.get("own_fg") else {}),
             "gpu_pref_on": bool(opt.gpu_pref),
             "gpu_pref": gpu_records,
+            # 3.0: the person's own files (paths, so an update uses them
+            # again), the HUD and look choices, test without DLSS, crash
+            # protection, and the proxy names tried before this one.
+            "own_files": {k: str(own[k]) for k in OWN_KINDS
+                          if k in own and _own(opt, k) is not None},
+            "hud_untouched": bool(opt.hud_untouched),
+            "look": (dict(opt.look) if isinstance(opt.look, dict)
+                     and look_applies(opt) else {}),
+            "nr_off": bool(opt.nr_off) and opt.path in NR_OFF_ROUTES,
+            "crash_guard": bool(opt.crash_guard),
+            "proxies_tried": tried,
+            "probe": bool(opt.probe),
+            # only where headset mode was applied (not amd, 32-bit, Vulkan)
+            "vr_headset": headset_only(g, opt),
+            "fps_cap": fps_cap_value(opt.fps_cap) if opt.path == OPTI else 0,
+            "confirm_builtin_nr": bool(opt.confirm_builtin_nr),
+            "highlight_protect": bool(opt.highlight_protect) and opt.path in HP_ROUTES,
+            "highlight_strength": _hp_dial(opt.highlight_strength),
+            "highlight_threshold": _hp_dial(opt.highlight_threshold),
+            # the foveated route only: its settings (an update writes them
+            # again only into an ini its menu never saved) and what went in
+            **({"fov": dict(opt.fov) if isinstance(opt.fov, dict) else {},
+                "foveated": dict(rep.foveated) if isinstance(rep.foveated, dict) else {}}
+               if opt.path == FOVEATED else {}),
         }, ensure_ascii=False, indent=2))
     except OSError:
         return False
@@ -2833,12 +3807,17 @@ def options_from_manifest(root: Path) -> Options | None:
     add-on family, with every component fetched fresh. Versions are NOT
     pinned to what was installed - that is the point.
     """
-    data = _previous_manifest(root)
+    return _options_from_data(root, _previous_manifest(root))
+
+
+def _options_from_data(root: Path, data) -> Options | None:
+    """options_from_manifest() over a record already read: the folder's
+    own, or the copy remember_working() kept of the one that worked."""
     if not data:
         return None
     path = data.get("path") or FEEDER
     if path not in (NATIVE, BRIDGE, FEEDER, OPTI, ROUTE_RENODX, UPSTREAM,
-                    STANDALONE, ROUTE_REMIX, UPLIFT):
+                    STANDALONE, ROUTE_REMIX, UPLIFT, AMD, FOVEATED):
         return None
     upscaler = str(data.get("upscaler") or "")
     return Options(
@@ -2879,12 +3858,396 @@ def options_from_manifest(root: Path) -> Options | None:
         # ...except dxgi.dll on a DirectX 9 game: that was the default before
         # 2.1.0, not a choice, and a DX9 game never loads it (#77 #171).
         reshade_proxy=(str(data.get("proxy") or "")
-                       if path not in (OPTI, ROUTE_REMIX)
+                       if path not in (OPTI, ROUTE_REMIX, FOVEATED)
                        and str(data.get("proxy") or "") in RESHADE_PROXIES
                        and not (str(data.get("api") or "") in ("DX9", "DX8")
                                 and str(data.get("proxy") or "") == "dxgi.dll") else ""),
         gpu_pref=bool(data.get("gpu_pref_on", True)),
+        # 3.0: a file of the person's own that is gone is not carried - the
+        # update then fetches the component like any other.
+        own_files=({k: v for k, v in data["own_files"].items()
+                    if k in OWN_KINDS and isinstance(v, str) and Path(v).is_file()}
+                   if isinstance(data.get("own_files"), dict) else {}),
+        hud_untouched=bool(data.get("hud_untouched", False)),
+        look=dict(data["look"]) if isinstance(data.get("look"), dict) else {},
+        nr_off=bool(data.get("nr_off", False)),
+        crash_guard=bool(data.get("crash_guard", False)),
+        # a record from before 3.0 has no key: the update brings the probe
+        probe=bool(data.get("probe", True)),
+        vr_headset=bool(data.get("vr_headset", False)),
+        fps_cap=fps_cap_value(data.get("fps_cap")),
+        confirm_builtin_nr=bool(data.get("confirm_builtin_nr", False)),
+        highlight_protect=bool(data.get("highlight_protect", False)),
+        highlight_strength=_hp_dial(data.get("highlight_strength")),
+        highlight_threshold=_hp_dial(data.get("highlight_threshold")),
+        fov=(dict(data["fov"]) if path == FOVEATED and isinstance(data.get("fov"), dict)
+             else {}),
     )
+
+
+FPS_CAP_MAX = 1000
+
+
+def fps_cap_value(v) -> int:
+    """A frame cap from a record or a setting: a whole number of frames per
+    second, 1-1000, else 0 (off). The record is a file anybody can edit."""
+    if isinstance(v, bool) or not isinstance(v, int):
+        return 0
+    return v if 0 < v <= FPS_CAP_MAX else 0
+
+
+# ------------------------------------------------------ the game updated
+
+def _exe_stamp(exe) -> list | None:
+    """[size, mtime in whole seconds] of the game's executable, or None."""
+    if exe is None:
+        return None
+    try:
+        st = Path(exe).stat()
+    except (OSError, ValueError):
+        return None
+    return [st.st_size, int(st.st_mtime)]
+
+
+UPDATED_HEAD = "The game updated and DLSS 5 is gone"
+
+
+def game_updated(g) -> dict:
+    """Did a game update take an install of ours away?
+
+    {"updated": the exe changed since the install was recorded,
+     "gone": recorded files missing, or our proxy overwritten by another DLL,
+     "offer": both - reinstall with the same settings (repair()),
+     "text": one line for the window, "" without an offer}.
+
+    The exe is compared with the [size, mtime] the record holds; a record
+    from before 3.0 has none, so an exe newer than the record itself is the
+    update. A launch never changes the exe; an update always does. Never
+    raises: this runs on start and in the watcher for every game.
+    """
+    out = {"updated": False, "gone": [], "offer": False, "text": ""}
+    try:
+        root = Path(g.install_dir)
+        data = _previous_manifest(root)
+        if not isinstance(data, dict) or _options_from_data(root, data) is None:
+            return out
+        notes = data.get("notes")
+        if isinstance(notes, list) and net.ROLLED_BACK_NOTE in notes:
+            return out
+        now = _exe_stamp(g.exe)
+        if now is None:
+            return out
+        rec = data.get("exe_stamp")
+        if isinstance(rec, list) and len(rec) == 2 and all(
+                isinstance(x, int) and not isinstance(x, bool) for x in rec):
+            updated = now != rec
+        else:
+            updated = now[1] > int((root / MANIFEST).stat().st_mtime) + 2
+        gone: list[str] = []
+        files = data.get("files")
+        for f in files if isinstance(files, list) else []:
+            if not isinstance(f, str) or not f or any(
+                    f.endswith(s) for s in (BACKUP_SUFFIX,) + LEGACY_BACKUP_SUFFIXES):
+                continue
+            if not (root / f).exists():
+                gone.append(f)
+        # What proves the proxy is still ours: ReShade on the ReShade routes;
+        # the amd route's dxgi.dll is ReShade or OptiScaler by its package,
+        # the foveated route's loader is CheekyFoveatedDLSS's own.
+        proxy = data.get("proxy")
+        path = data.get("path")
+        if isinstance(proxy, str) and path not in (OPTI, ROUTE_REMIX) \
+                and (proxy in pe.CHEEKY_LOADERS if path == FOVEATED
+                     else proxy in RESHADE_PROXIES) \
+                and proxy not in gone and (root / proxy).is_file():
+            p_ = root / proxy
+            if path == FOVEATED:
+                intact = proxy.lower() in {k.lower() for k in pe.cheeky_keep(root)}
+            elif path == AMD:
+                intact = _is_reshade(p_) or optiscaler.is_optiscaler(p_)
+            else:
+                intact = _is_reshade(p_)
+            if not intact:
+                gone.append(proxy)
+    except Exception:
+        return out
+    out["updated"], out["gone"] = updated, gone
+    if updated and gone:
+        out["offer"] = True
+        names = ", ".join(Path(f).name for f in gone[:3]) \
+            + (f" and {len(gone) - 3} more" if len(gone) > 3 else "")
+        out["text"] = (f"{UPDATED_HEAD}: {Path(g.exe).name} changed since the "
+                       f"install, and {names} "
+                       + ("is" if len(gone) == 1 else "are")
+                       + " missing or replaced. Reinstall with the same settings "
+                         "to put it back.")
+    return out
+
+
+def repair(g, on_step=None, on_prog=None, on_log=None) -> "Report":
+    """Reinstall with the settings the folder's own record holds - the
+    answer to game_updated()'s offer. Every component is fetched fresh,
+    exactly as an update."""
+    opt = options_from_manifest(Path(g.install_dir))
+    if opt is None:
+        raise InstallError("This folder holds no install record of this "
+                           "tool, so there are no settings to reinstall with.")
+    return install(g, opt, on_step=on_step, on_prog=on_prog, on_log=on_log)
+
+
+# ------------------------------------------------ the versions that worked
+
+WORKED = Path(os.environ.get("LOCALAPPDATA", Path.home())) \
+    / "dlss5-autopilot" / "worked-versions.json"
+_WORKED_KEEP = 200
+# The components whose exact build an install can be pinned to.
+PIN_KINDS = ("reshade", "optiscaler", "dlssnr", "dlss", "feeder", "renodx",
+             "renodx_sf")
+# Recorded components no install can be pinned to: a rollback fetches them
+# at their newest, and rollback_check() says so by name. The foveated
+# route's package is the one vetted tag, so it is put back while that holds.
+UNPINNED_KINDS = ("bridge", "upstream", "standalone", "uplift", "foveated",
+                  "dlssnr-amd", "dxvk", "remix_runtime", "dlssg", "mfg")
+# What a record keeps of the install that worked: everything that rebuilds
+# its options, nothing that lists files.
+_WORKED_DROP = ("files", "skipped", "notes", "warnings", "sidelined",
+                "gpu_pref", "proxies_tried")
+WORKED_SOURCES = ("did_it_work", "probe", "share_result", "autopilot")
+NO_WORKED = ("No session of this game has been marked as working yet, so "
+             "there are no versions to go back to.")
+_RESHADE_VER = re.compile(r"[0-9]+(\.[0-9]+)+")
+
+
+def _worked_records() -> dict:
+    try:
+        data = json.loads(WORKED.read_text(encoding="utf8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def remember_working(root, source: str = "") -> dict:
+    """Write down the component versions of the install in `root`, because a
+    session on it was marked as working ("did it work?" yes, the probe's
+    user_verdict "works", a shared result that worked, or autopilot seeing
+    frames drawn). Returns the record, or {} when there is no complete
+    install of ours to remember. Never raises."""
+    try:
+        root = Path(root)
+        data = _previous_manifest(root)
+        if not isinstance(data, dict) or data.get("complete") is not True \
+                or _options_from_data(root, data) is None:
+            return {}
+        # "Test without DLSS" ran with the neural pass off: a session that
+        # worked there says nothing about the versions DLSS 5 works with.
+        if data.get("nr_off"):
+            return {}
+        comps = data.get("components")
+        comps = comps if isinstance(comps, dict) else {}
+        vers = {k: comps[k] for k in PIN_KINDS
+                if isinstance(comps.get(k), str) and comps[k]
+                and not comps[k].startswith(OWN_PREFIX)}
+        rec = {"at": time.time(),
+               "source": source if source in WORKED_SOURCES else "",
+               "path": str(data.get("path") or FEEDER),
+               "tool": str(data.get("tool") or ""),
+               "versions": vers,
+               "record": {k: v for k, v in data.items() if k not in _WORKED_DROP}}
+        allr = _worked_records()
+        allr[os.path.normcase(str(root))] = rec
+        if len(allr) > _WORKED_KEEP:
+            for k in sorted(allr, key=lambda k: (allr[k].get("at", 0) if isinstance(allr[k], dict)
+                                                 and isinstance(allr[k].get("at"), (int, float))
+                                                 and not isinstance(allr[k].get("at"), bool)
+                                                 else 0))[:-_WORKED_KEEP]:
+                allr.pop(k, None)
+        WORKED.parent.mkdir(parents=True, exist_ok=True)
+        _write_atomic(WORKED, json.dumps(allr, ensure_ascii=False, indent=1))
+        return rec
+    except Exception:
+        return {}
+
+
+def worked_versions(root) -> dict:
+    """The last record remember_working() kept for this folder, or {}.
+    Checked field by field: the file is ours, but a person can edit it."""
+    rec = _worked_records().get(os.path.normcase(str(Path(root))))
+    if not isinstance(rec, dict) or not isinstance(rec.get("record"), dict) \
+            or not isinstance(rec.get("versions"), dict):
+        return {}
+    vers = {k: v for k, v in rec["versions"].items()
+            if k in PIN_KINDS and isinstance(v, str) and v}
+    return {**rec, "versions": vers}
+
+
+def _pin_missing(kind: str, ver: str, build: str) -> str:
+    """Why `ver` of `kind` cannot be installed any more, or ""."""
+    if kind == "reshade":
+        # reshade.me serves every release at a fixed address
+        if _RESHADE_VER.fullmatch(ver):
+            return ""
+        return f"ReShade {ver}: not a version number this tool can fetch"
+    if kind == "optiscaler":
+        try:
+            if _opti_release(build, ver) is not None:
+                return ""
+        except Exception:
+            pass
+        return (f"OptiScaler {ver} is no longer on its release page and not "
+                f"in this PC's download cache")
+    if kind == "feeder":
+        try:
+            sources.resolve_feeder(tag=ver)
+            return ""
+        except Exception:
+            return f"DLSS5-Feeder {ver} is no longer on its release page"
+    # dlssnr / dlss / renodx / renodx_sf: a label of the catalog. A copy in
+    # the cache alone is not enough - install() picks from the list, and a
+    # label gone from it falls back to the newest build.
+    try:
+        fam = sources.rhi_catalog().get(kind) or []
+        if any(isinstance(e, dict) and e.get("label") == ver for e in fam):
+            return ""
+    except Exception:
+        pass
+    return f"{kind} {ver} is no longer in the download list"
+
+
+def glob_escape(s: str) -> str:
+    """A string a glob() matches literally ([ ] * ? escaped)."""
+    return "".join(f"[{c}]" if c in "[]*?" else c for c in s)
+
+
+def _opti_release(build: str, tag: str) -> tuple[str, str] | None:
+    """(tag, archive url) of one exact OptiScaler release of `build`: its
+    release page first, then the cache; None when neither has it.
+
+    The page names the exact asset. A cache name carries the tag but not
+    the fork, and one tag can begin another (v0.9, v0.9-beta), so a cached
+    archive is the answer only when the page does not have the release,
+    and only one whose name passes the build's skip/want names."""
+    if build in optiscaler.FORKS:
+        api, skip = optiscaler.FORKS[build]
+        want = optiscaler.WANT.get(build, ())
+    else:
+        api, skip, want = optiscaler.API, (), ()
+    try:
+        rels = (sources.json_or_html(api) if build in optiscaler.FORKS
+                else [sources.json_or_html(api)] + optiscaler._older_releases())
+    except Exception:
+        rels = []
+    for rel in rels if isinstance(rels, list) else []:
+        if isinstance(rel, dict) and rel.get("tag_name") == tag:
+            a = optiscaler._pick_archive(rel.get("assets", []), skip, want)
+            if a:
+                return tag, a["browser_download_url"]
+    for p in sorted(net.cache_dir().glob(f"OptiScaler-DLSSNR-{glob_escape(tag)}-*")):
+        if p.is_file() and not p.name.endswith(".part"):
+            stem = p.name[len(f"OptiScaler-DLSSNR-{tag}-"):]
+            low = stem.lower()
+            if any(k in low for k in skip) or (want and not any(k in low for k in want)):
+                continue
+            return tag, f"https://github.com/cache/releases/download/{tag}/{stem}"
+    return None
+
+
+def _reshade_release(opt: Options) -> tuple[str, str]:
+    """(version, setup url): the pinned version (rollback), else the newest.
+    reshade.me serves every release at the same address shape, and the
+    download is cached under its version, so a pinned one already on this
+    PC needs no network at all."""
+    if opt.reshade_version:
+        return opt.reshade_version, sources._reshade_url(opt.reshade_version)
+    return sources.resolve_reshade()
+
+
+def _opti_pinned(opt: Options) -> tuple[str, str] | None:
+    """The pinned OptiScaler release (rollback), or None for the newest.
+    A pin that cannot be had any more is refused, never swapped for the
+    newest: rollback_check() said so before the first write, and this is
+    the same answer if the page changed in between."""
+    if not opt.opti_tag:
+        return None
+    rel = _opti_release(opt.opti_build, opt.opti_tag)
+    if rel is None:
+        raise RuntimeError(f"OptiScaler {opt.opti_tag} is no longer on its "
+                           f"release page and not in this PC's download cache.")
+    return rel
+
+
+def rollback_check(g) -> dict:
+    """What rollback() would install, decided before the first write.
+
+    {"ok": every recorded version can still be had,
+     "versions": {kind: version} the session that worked had,
+     "missing": one sentence per version that cannot be fetched any more,
+     "text": what to tell the person}.
+    """
+    root = Path(g.install_dir)
+    rec = worked_versions(root)
+    if not rec:
+        return {"ok": False, "versions": {}, "missing": [], "text": NO_WORKED}
+    vers = rec["versions"]
+    build = str(rec["record"].get("opti_build") or "")
+    missing = [w for w in (_pin_missing(k, vers[k], build)
+                           for k in PIN_KINDS if k in vers) if w]
+    said = ", ".join(f"{k} {vers[k]}" for k in PIN_KINDS if k in vers) or "no pinned components"
+    if missing:
+        return {"ok": False, "versions": vers, "missing": missing,
+                "text": ("Cannot go back to the versions that worked ("
+                         + said + "): " + "; ".join(missing)
+                         + ". Nothing was changed.")}
+    comps = rec["record"].get("components")
+    comps = comps if isinstance(comps, dict) else {}
+    newest = [f"{k} {comps[k]}" for k in UNPINNED_KINDS
+              if isinstance(comps.get(k), str) and comps[k]
+              and not comps[k].startswith(OWN_PREFIX)
+              and not (k == "foveated" and comps[k] == sources.FOVEATED_TAG)]
+    text = f"Reinstall the {rec.get('path')} route with the versions that worked: {said}."
+    if newest:
+        text += (" These cannot be pinned and come at their newest, not the "
+                 "version that worked: " + ", ".join(newest) + ".")
+    return {"ok": True, "versions": vers, "missing": [], "text": text}
+
+
+def rollback_options(root, rec: dict) -> Options | None:
+    """The options of the install that worked, with its versions pinned."""
+    opt = _options_from_data(Path(root), rec.get("record"))
+    if opt is None:
+        return None
+    v = rec.get("versions") or {}
+    opt.reshade_version = v.get("reshade", "")
+    opt.opti_tag = v.get("optiscaler", "") if opt.path == OPTI else ""
+    if v.get("dlssnr"):
+        opt.dlssnr = v["dlssnr"]
+    if v.get("dlss"):
+        opt.dlss = v["dlss"]
+    if v.get("feeder") and opt.path == FEEDER:
+        opt.feeder_tag = v["feeder"]
+    # renodx-dlss SF on its own route, renodx-dlss5 on the others: the same
+    # field picks either, and each is recorded under its own name.
+    if opt.path == ROUTE_RENODX:
+        if v.get("renodx_sf"):
+            opt.renodx = v["renodx_sf"]
+    elif v.get("renodx"):
+        opt.renodx = v["renodx"]
+    # "Test without DLSS" is never what worked (remember_working refuses
+    # it; an older record may still hold it): the pass goes back on.
+    opt.nr_off = False
+    return opt
+
+
+def rollback(g, on_step=None, on_prog=None, on_log=None) -> "Report":
+    """Reinstall this game with the component versions of its last session
+    marked as working. Refused, with every version that cannot be had
+    named, before anything is written."""
+    chk = rollback_check(g)
+    if not chk["ok"]:
+        raise InstallError(chk["text"])
+    opt = rollback_options(g.install_dir, worked_versions(g.install_dir))
+    if opt is None:
+        raise InstallError(NO_WORKED)
+    return install(g, opt, on_step=on_step, on_prog=on_prog, on_log=on_log)
 
 
 def _gpu_exes(root: Path, g: games.Game, opt: Options) -> list[Path]:
@@ -2964,8 +4327,13 @@ def _running_processes() -> set[str]:
     """Lower-cased names of running executables, best effort."""
     try:
         import subprocess
+        # Decoded, never raised: tasklist writes the OEM code page, and a
+        # process named with a byte the ANSI one lacks (0x81 under cp1254)
+        # killed the reader, so the set came back EMPTY and a running game
+        # read as closed (found by the Rust diff, 2026-12-07).
         out = subprocess.run(["tasklist", "/fo", "csv", "/nh"],
                              capture_output=True, text=True, timeout=15,
+                             encoding="utf-8", errors="replace",
                              creationflags=0x08000000).stdout
         return {line.split('","')[0].lstrip('"').lower()
                 for line in out.splitlines() if line.startswith('"')}
@@ -3077,6 +4445,350 @@ def _restore_sidelined(root: Path, names, log) -> list[str]:
     return back
 
 
+AMD_STEP_PREPARE = "DLSSNR-AMD package and model"
+AMD_STEP_FILES = "DLSSNR-AMD files"
+
+
+# --------------------------------------------------- CheekyFoveatedDLSS
+# ClarkCheekyKent/CheekyFoveatedDLSS (GPL-3.0, vetted CLEAN 2026-12-13,
+# _research/FOVEATED-VETTING.md): the game's own DLSS SR at full cost in the
+# centre only, and its own DLSS-NR on the nvngx_dlssnr.dll put beside it.
+# Its loader beside the executable, no ReShade. Its OpenXR installer (a
+# machine-wide HKLM layer) is never run, and nothing of it is copied.
+FOVEATED_STEP_PREPARE = "CheekyFoveatedDLSS package"
+FOVEATED_STEP_FILES = "CheekyFoveatedDLSS files"
+FOVEATED_DIR = pe.CHEEKY
+FOVEATED_HOST = FOVEATED_DIR + "/CheekyFoveatedDLSSHost.dll"
+FOVEATED_INI = FOVEATED_DIR + "/CheekyFoveatedDLSS.ini"
+FOVEATED_LAYER = "CheekyVulkanLayer.dll"
+FOVEATED_LAYER_JSON = FOVEATED_DIR + "/Vulkan/Cheeky.json"
+# The settings rows the window offers, and the values its reader accepts
+# (settings_io.cpp: one bad value rejects the whole file): (key, low, high,
+# a decimal?). Anything else is not written.
+FOVEATED_KEYS = (("NrWorkingScale", 0.1, 1.0, True), ("NrPreset", 0, 7, False),
+                 ("NrPasses", 1, 3, False), ("NrFoveated", 0, 1, False))
+FOVEATED_CREDIT = ("CheekyFoveatedDLSS is ClarkCheekyKent's work (GPL-3.0): "
+                   "github.com/ClarkCheekyKent/CheekyFoveatedDLSS - its licences "
+                   "are in " + FOVEATED_DIR + "\\licenses.")
+
+
+def foveated_ini(fov, api, nr_off: bool = False) -> str:
+    """CheekyFoveatedDLSS.ini as an install writes it: documented keys and
+    values only, NR on in the centre unless "test without DLSS"."""
+    fov = fov if isinstance(fov, dict) else {}
+    rows = [("SchemaVersion", "1"), ("Enabled", "1"), ("NrEnabled", "0" if nr_off else "1")]
+    for key, lo, hi, dec in FOVEATED_KEYS:
+        v = fov.get(key)
+        if isinstance(v, bool) and key == "NrFoveated":
+            v = int(v)
+        if v is None and key == "NrFoveated":
+            v = 1
+        if isinstance(v, bool) or not isinstance(v, (int, float)) \
+                or (not dec and not isinstance(v, int)) or not lo <= v <= hi:
+            continue
+        rows.append((key, f"{float(v):.2f}" if dec else str(v)))
+    # Direct3D 11 reaches its NR through a D3D12 transport only.
+    if api == "DX11" and not nr_off:
+        rows.append(("D3D11D3D12Transport", "1"))
+    return f"[{pe.CHEEKY}]\n" + "".join(f"{k}={v}\n" for k, v in rows)
+
+
+def _is_foveated_record(root: Path) -> bool:
+    """Is this folder's record one of the foveated route? Its CheekyFoveatedDLSS
+    files are then the install itself, not another program's."""
+    data = _previous_manifest(root)
+    return isinstance(data, dict) and data.get("path") == FOVEATED
+
+
+def _foveated_record(root: Path) -> dict:
+    """The "foveated" part of this folder's record when it is a foveated
+    install ({"loader", "ini"}), else {}."""
+    if not _is_foveated_record(root):
+        return {}
+    f = _previous_manifest(root).get("foveated")
+    return f if isinstance(f, dict) else {}
+
+
+def foveated_loader(root: Path) -> str:
+    """The name CheekyFoveatedDLSS's loader goes in under, or "": dxgi.dll
+    when that slot is free or ours (the previous route's comes out first),
+    else version.dll - its documented second name, beside a ReShade or
+    another program that keeps dxgi.dll."""
+    root = Path(root)
+    ours = {x.replace("\\", "/").lower() for x in _previously_ours(root)}
+    for n in pe.CHEEKY_LOADERS:
+        if not (root / n).exists() or n in ours:
+            return n
+    return ""
+
+
+def _foveated_refusal(g: games.Game, opt: Options) -> str:
+    """install()'s and preview()'s refusal for the foveated route, or ""."""
+    root = g.install_dir
+    if not dlss.foveated_fits(g.api, g.bitness, opt.native_dlss, opt.vr):
+        return ("CheekyFoveatedDLSS foveates the game's own DLSS: it needs a 64-bit "
+                "DirectX 11, DirectX 12 or Vulkan game with DLSS. This game reads as "
+                f"{g.api or 'an unknown API'}"
+                + ("" if opt.native_dlss else " without DLSS") + ". Nothing was changed.")
+    if not _is_foveated_record(root):
+        hand = pe.cheeky_files(root)
+        if hand:
+            return (f"CheekyFoveatedDLSS is already in this folder ({', '.join(hand[:3])}), "
+                    f"put there by hand - one Cheeky host per game. Nothing was "
+                    f"changed: remove that one first, or keep it.")
+    ours = {Path(x).name.lower() for x in _previously_ours(root)}
+    others = [n for n in other_ngx_hooks(root, FOVEATED) if n.lower() not in ours]
+    if others:
+        return (f"Another DLSS hook is in this folder ({', '.join(others[:3])}). "
+                f"CheekyFoveatedDLSS runs its own NR on the game's DLSS, and beside "
+                f"another one the frame gets two NR passes. Nothing was changed: "
+                f"remove it first.")
+    if not foveated_loader(root):
+        return ("dxgi.dll and version.dll are both taken in this folder by files "
+                "that are not ours, and CheekyFoveatedDLSS's loader needs one of "
+                "them. Nothing was changed.")
+    return ""
+
+
+def foveated_members(names, base: str, loader: str, vulkan: bool) -> list:
+    """(member, relative destination) of what goes into the game folder:
+    its folder (the Vulkan manifest only for a Vulkan game), its licences and
+    README into that folder, the one loader, and the Vulkan layer. The
+    OpenXR installer is left in the archive."""
+    out = []
+    pre = (base + FOVEATED_DIR + "/").lower()
+    lic = (base + "licenses/").lower()
+    vk_dir = (FOVEATED_DIR + "/vulkan/").lower()
+    for n in names:
+        # ASCII names only: its own are, and a lowered name then keeps the
+        # length the slices below count with
+        if not n.isascii():
+            continue
+        low = n.lower()
+        if low.endswith("/"):
+            continue
+        if low.startswith(pre):
+            rel = FOVEATED_DIR + "/" + n[len(pre):]
+            if not vulkan and rel.lower().startswith(vk_dir):
+                continue
+        elif low.startswith(lic):
+            rel = FOVEATED_DIR + "/licenses/" + n[len(lic):]
+        elif low == (base + loader).lower():
+            rel = loader
+        elif vulkan and low == (base + FOVEATED_LAYER).lower():
+            rel = FOVEATED_LAYER
+        elif low == (base + "readme.md").lower():
+            rel = FOVEATED_DIR + "/README.md"
+        else:
+            continue
+        if ":" in rel or any(p in ("", ".", "..") for p in rel.split("/")):
+            continue
+        out.append((n, rel))
+    return out
+
+
+def _foveated_prepare(g: games.Game, loader: str, dl, log) -> dict:
+    """The pinned package fetched, checked against its SHA-256 and read,
+    before anything is written: what goes where, or RuntimeError."""
+    tag, name, url = sources.resolve_foveated()
+    z = Path(dl(url, name))
+    if net.sha256(z).lower() != sources.FOVEATED_SHA256:
+        try:
+            z.unlink()
+        except OSError:
+            pass
+        raise RuntimeError(f"{name} does not match the SHA-256 CheekyFoveatedDLSS {tag} "
+                           f"was vetted with - the download is damaged or not the "
+                           f"release's. Install again.")
+    with zipfile.ZipFile(z) as zf:
+        names = list(zf.namelist())
+    host = next((n for n in names if n.lower().endswith(FOVEATED_HOST.lower())), None)
+    if host is None:
+        raise RuntimeError(f"{name} holds no {FOVEATED_HOST} - not the package this "
+                           f"route installs.")
+    base = host[:-len(FOVEATED_HOST)]
+    vulkan = g.api == "Vulkan"
+    members = foveated_members(names, base, loader, vulkan)
+    need = [loader] + ([FOVEATED_LAYER, FOVEATED_LAYER_JSON] if vulkan else [])
+    have = {r.lower() for _m, r in members}
+    miss = [r for r in need if r.lower() not in have]
+    if miss:
+        raise RuntimeError(f"{name} holds no {miss[0]} - not the package this route installs.")
+    log(f"      CheekyFoveatedDLSS {tag}: {name}, SHA-256 checked")
+    rec = _foveated_record(g.install_dir)
+    return {"tag": tag, "zip": str(z), "members": members, "loader": loader,
+            "prev_ini": str(rec.get("ini") or "")}
+
+
+def _install_foveated(root: Path, g: games.Game, opt: Options, fov: dict, own_nr: list,
+                      rep: "Report", dl, log, begin) -> None:
+    """CheekyFoveatedDLSS's files, nvngx_dlssnr.dll beside the executable,
+    and its ini when its F8 menu never saved one."""
+    begin(FOVEATED_STEP_FILES)
+    with zipfile.ZipFile(fov["zip"]) as zf:
+        for member, rel in fov["members"]:
+            dest = root / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            _backup(dest, rep, root)
+            dest.write_bytes(zf.read(member))
+            rep.written.append(str(Path(rel)))
+    loader = fov["loader"]
+    log(f"      {len(fov['members'])} files of CheekyFoveatedDLSS {fov['tag']}; its "
+        f"loader as {loader}")
+    rep.components["foveated"] = fov["tag"]
+    rep.notes.append(f"foveated version: {fov['tag']}")
+    if loader != pe.CHEEKY_LOADERS[0]:
+        rep.notes.append(f"CheekyFoveatedDLSS loads as {loader}: dxgi.dll in this "
+                         f"folder is another program's, and stays as it is")
+
+    begin(DLSSNR)
+    card, sm = gpu.detect()
+    if card:
+        log(f"      graphics card: {card} ({gpu.label(sm)})")
+    catalog = sources.rhi_catalog()
+    if sources.last_fallback:
+        log(f"      {sources.last_fallback}")
+        if sources.last_fallback not in rep.warnings:
+            rep.warnings.append(sources.last_fallback)
+    candidates = (own_nr or [sources.pick(catalog["dlssnr"], opt.dlssnr)]
+                  if own_nr or opt.dlssnr
+                  else gpu.order_dlssnr(catalog["dlssnr"], sm))
+    tried: list[str] = []
+    chosen = None
+    for e in candidates:
+        f = dl(e["url"], f"dlssnr-{e['label']}.zip")
+        _extract(f, DLSSNR, root / DLSSNR, rep, root)
+        compat, why_gpu = gpu.check(root / DLSSNR, sm)
+        if compat is False and not opt.ignore_gpu_mismatch:
+            if opt.dlssnr:
+                raise InstallError(f"Build {e['label']} will not run on "
+                                   f"{card or 'your card'}.\n\n{why_gpu}")
+            tried.append(e["label"])
+            log(f"      skipped {e['label']} - {why_gpu}")
+            continue
+        chosen = (e, compat, why_gpu)
+        break
+    if chosen is None:
+        raise InstallError(f"No suitable nvngx_dlssnr build found for "
+                           f"{card or 'your card'}.\n\nTried: {', '.join(tried)}")
+    e, compat, why_gpu = chosen
+    rep.written.append(DLSSNR)
+    log(f"      nvngx_dlssnr {e['label']}")
+    log(f"      GPU check: {why_gpu}")
+    rep.notes.append(f"dlssnr version: {e['label']}")
+    rep.components["dlssnr"] = e["label"]
+    tier = gpu.tier_note(sm, e["label"])
+    if tier:
+        log(f"      {tier}")
+        rep.notes.append(tier)
+    if compat is False:
+        rep.warnings.append(f"dlssnr {e['label']} does not match your card - installed anyway")
+
+    begin(Path(FOVEATED_INI).name)
+    ini = root / FOVEATED_INI
+    prev = fov["prev_ini"]
+    # Written when no ini is there, or when the one there is still exactly
+    # what the last install wrote: once its F8 menu has saved it, the
+    # person's settings win (a foreign writer: dlss5-foreign-writers).
+    mine = ini.is_file() and bool(prev) and net.sha256(ini).lower() == prev
+    if not ini.exists() or mine:
+        text = foveated_ini(opt.fov, g.api, opt.nr_off)
+        ini.parent.mkdir(parents=True, exist_ok=True)
+        ini.write_bytes(text.encode("ascii"))
+        rep.written.append(str(Path(FOVEATED_INI)))
+        sha = net.sha256(ini).lower()
+        log(f"      {Path(FOVEATED_INI)}: " + ", ".join(
+            line for line in text.splitlines()[1:]))
+    else:
+        sha = prev
+        log(f"      {Path(FOVEATED_INI)} was saved by its F8 menu - left as it is")
+        rep.notes.append(f"{Path(FOVEATED_INI)} was saved by CheekyFoveatedDLSS's F8 "
+                         f"menu, so it was left as it is: the settings chosen here "
+                         f"were not written into it")
+    rep.foveated = {"loader": loader, "ini": sha}
+    if opt.nr_off:
+        rep.notes.append(_NR_OFF_NOTE)
+    rep.notes.append("In game: the game's own DLSS must be on. F8 opens "
+                     "CheekyFoveatedDLSS's menu, where its NR is switched on and "
+                     "off; Alt+Shift+/ toggles the foveation.")
+    if opt.vr:
+        rep.notes.append("VR: CheekyFoveatedDLSS reaches an OpenXR headset only "
+                         "through its own OpenXR layer, which its installer "
+                         "(OpenXR\\CheekyOpenXRSetup.exe in the release zip) adds "
+                         "for the whole machine. This tool does not run it.")
+    rep.notes.append(FOVEATED_CREDIT)
+
+
+def _amd_refusal(g: games.Game, opt: Options) -> str:
+    """install()'s and preview()'s refusal for the amd route, or ""."""
+    try:
+        card, arch = gpu.amd_card()
+    except Exception:
+        card, arch = None, None
+    return amdnr.refusal(g.api, g.bitness, opt.native_dlss, opt.upscaler,
+                         g.install_dir, card, arch, opt.ignore_gpu_mismatch)
+
+
+def _install_amd(root: Path, amd: dict, rep: "Report", log, begin, prog,
+                 hud: bool = False, nr_off: bool = False) -> None:
+    """Copy what amdnr.prepare() made ready into the game folder, each file
+    recorded, the game's own copy of a name backed up first."""
+    begin(AMD_STEP_FILES)
+    if hud or nr_off:
+        amd = dict(amd)
+        amd["ini"], lost = _amd_switches(amd["ini"], hud, nr_off)
+        for k in lost:
+            rep.warnings.append(f"{amdnr.INI} has no [{AMD_SECTION}] {k} - its "
+                                f"layout changed, so it was not set")
+        if hud and AMD_HOOK_KEY not in lost:
+            log(f"      [{AMD_SECTION}] {AMD_HOOK_KEY} = 1 - before the upscaler, "
+                f"the HUD untouched")
+        if nr_off and AMD_SWITCH_KEY not in lost:
+            log(f"      [{AMD_SECTION}] {AMD_SWITCH_KEY} = 0 - test without DLSS 5")
+            rep.notes.append(_NR_OFF_NOTE)
+    rows = amd["files"]
+    for k, (src, rel_) in enumerate(rows):
+        dest = root / rel_
+        _backup(dest, rep, root)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if rel_ == "OptiScaler.ini" and amd["opti_ini"]:
+            dest.write_text(amd["opti_ini"], encoding="utf-8", newline="")
+        else:
+            shutil.copyfile(src, dest)
+        rep.written.append(str(Path(rel_)))
+        if k % 200 == 0:
+            prog(int(k * 100 / max(1, len(rows))), f"{rel_}")
+    if amd["sub"] == amdnr.SUB_OPTI and "OptiScaler.ini" not in [r for _s, r in rows]:
+        dest = root / "OptiScaler.ini"
+        _backup(dest, rep, root)
+        dest.write_text(amd["opti_ini"], encoding="utf-8", newline="")
+        rep.written.append("OptiScaler.ini")
+    log(f"      {len(rows)} files of DLSSNR-AMD {amd['tag']} ({amd['sub']} route)")
+    begin(amdnr.INI)
+    for rel_ in (amdnr.INI, f"{amdnr.DIR}/dlssnr-amd.default.ini"):
+        dest = root / rel_
+        _backup(dest, rep, root)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(amd["ini"].encode("utf-8"))
+        rep.written.append(str(Path(rel_)))
+    log(f"      [Network] Model = {amd['model']}")
+    rep.notes.append(f"dlssnr-amd version: {amd['tag']} ({amd['sub']})")
+    rep.notes.append("networks installed: " + ", ".join(amd["networks"])
+                     + f"; games start with {amd['model']} ([Network] Model "
+                     f"in {amdnr.INI}).")
+    rep.notes.extend(amd["notes"])
+    if amd["sub"] == amdnr.SUB_OPTI:
+        rep.notes.append("DLSSNR-AMD runs as an OptiScaler plugin: turn DLSS, FSR "
+                         "or XeSS on in the game's own settings. End opens NR "
+                         "Control (every NR setting); Insert opens OptiScaler's "
+                         "menu (upscaling and frame generation only).")
+    else:
+        rep.notes.append(f"DLSSNR-AMD runs through ReShade: its settings are on "
+                         f"ReShade's Add-ons page ({reshade_ini.overlay_key_name()} "
+                         f"opens ReShade), or in {amdnr.INI}.")
+    rep.notes.append(f"Its log is {amdnr.LOG} in the game folder.")
+
+
 def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None) -> Report:
     # "the version list is 14h old" is a sentence about one install. It was
     # module state that nothing ever cleared, so the next install in the
@@ -3112,6 +4824,14 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
             no_dlss = None
         if no_dlss:
             raise InstallError(no_dlss)
+    # CheekyFoveatedDLSS's loader or its dxgi2.dll chain under a name this
+    # install writes or clears (FOVEATED-VETTING.md): named, nothing touched.
+    why_cheeky = pe.cheeky_refusal(g.install_dir, _cheeky_names(g, opt)) or mod_manager_refusal(g.install_dir)
+    if why_cheeky:
+        raise InstallError(why_cheeky)
+    why_nr = builtin_nr_refusal(g, opt)
+    if why_nr:
+        raise InstallError(why_nr)
     preflight(g)
 
     log = on_log or (lambda *_: None)
@@ -3132,15 +4852,18 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
     dxvk_from = dxvk_api(g, opt)
     steps = plan(g, opt)          # counted before the switch: DXVK is a step
     g = via_dxvk(g, opt)
-    proxy = _proxy_name(g.api, opt.reshade_proxy)
+    proxy = "dxgi.dll" if opt.path == AMD else _proxy_name(g.api, opt.reshade_proxy)
     host = root / HOST_DIR
     trex, flavour, swap = remix_state(g, opt) if opt.path == ROUTE_REMIX \
         else (None, "", False)
-    if opt.path == ROUTE_REMIX:
+    if opt.path in (ROUTE_REMIX, FOVEATED):
         # Nothing of ours is a proxy DLL on this route, and d3d9.dll here
         # belongs to Remix - recording it as "our proxy" would make the
-        # diagnosis and uninstall reach for the mod's own file.
+        # diagnosis and uninstall reach for the mod's own file. The
+        # foveated route has no ReShade: its loader's name is chosen below.
         proxy = ""
+    if headset_only(g, opt):
+        proxy = ""                # VR headset mode: the OpenXR layer only
 
     level, why_rel = reliability(g, opt.path,
                                  "" if opt.native_dlss else opt.upscaler,
@@ -3182,6 +4905,10 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
     if hw:
         rep.warnings.append(hw)
         log(f"      !! {hw.split('.')[0]}")
+    mm = mod_manager_warning(root, _cheeky_names(g, opt))
+    if mm:
+        rep.warnings.append(mm)
+        log(f"      !! {mm.split(':')[0]}")
     ac = anticheat.detect(root, g.folder)
     if ac.present:
         # Not refused: single-player-only users sometimes want this anyway,
@@ -3196,6 +4923,64 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
         rep.warnings.append(reengine.message())
         log("      !! RE Engine game detected - ReShade's add-on support is "
             "documented to crash this engine; see the warning above")
+
+    amd = None
+    if opt.path == AMD:
+        # Refused, fetched and made before the first write (a hand OptiScaler
+        # moved aside, a second ReShade cleared) and before the previous
+        # route is taken out:
+        # the card, the game's API, the package and the model all decide
+        # whether this can install at all (dlss5-refuse-before-the-first-write).
+        why_amd = _amd_refusal(g, opt)
+        if why_amd:
+            raise InstallError(why_amd)
+        step(0, len(steps), AMD_STEP_PREPARE)
+        log(f"[1/{len(steps)}] {AMD_STEP_PREPARE}")
+
+        def _amd_dl(url: str, fname: str) -> Path:
+            def p(done: int, total: int) -> None:
+                pct = int(done * 100 / total) if total else 0
+                prog(pct, f"{fname} - {net.human(done)}"
+                          + (f" / {net.human(total)}" if total else ""))
+            return net.download(url, fname, progress=p)
+        try:
+            amd = amdnr.prepare(g.api, g.bitness, opt.native_dlss, opt.upscaler,
+                                opt.dlssnr or "", _amd_dl, log)
+        except Exception as e:
+            # Nothing was written, so nothing is rolled back: the cause, in
+            # words, and the previous install untouched.
+            if net.is_disk_full(e):
+                raise InstallError("Nothing was written into the game folder.\n\n"
+                                   + net.disk_full_message(e, root, net.CACHE)) from e
+            raise InstallError("Nothing was written into the game folder.\n\n"
+                               + (str(e) or type(e).__name__)) from e
+        rep.components["dlssnr-amd"] = amd["tag"]
+
+    fov = None
+    if opt.path == FOVEATED:
+        # The same rule: refused, fetched and checked against its pinned
+        # SHA-256 before the first write and before the previous route is
+        # taken out (dlss5-refuse-before-the-first-write).
+        why_fov = _foveated_refusal(g, opt)
+        if why_fov:
+            raise InstallError(why_fov)
+        step(0, len(steps), FOVEATED_STEP_PREPARE)
+        log(f"[1/{len(steps)}] {FOVEATED_STEP_PREPARE}")
+
+        def _fov_dl(url: str, fname: str) -> Path:
+            def p(done: int, total: int) -> None:
+                pct = int(done * 100 / total) if total else 0
+                prog(pct, f"{fname} - {net.human(done)}"
+                          + (f" / {net.human(total)}" if total else ""))
+            return net.download(url, fname, progress=p)
+        try:
+            fov = _foveated_prepare(g, foveated_loader(root), _fov_dl, log)
+        except Exception as e:
+            if net.is_disk_full(e):
+                raise InstallError("Nothing was written into the game folder.\n\n"
+                                   + net.disk_full_message(e, root, net.CACHE)) from e
+            raise InstallError("Nothing was written into the game folder.\n\n"
+                               + (str(e) or type(e).__name__)) from e
 
     # Is another injector already in place?
     existing = root / proxy if proxy else root
@@ -3236,7 +5021,9 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
     # ReShade loads under is changed between installs, and when an uninstall
     # that knew only the recorded name left the other one behind. Through
     # DXVK or on a Vulkan game there must be none at all.
-    if opt.path != OPTI:
+    # The foveated route installs no ReShade and leaves one that is not
+    # ours where it is: its loader then goes in as version.dll.
+    if opt.path not in (OPTI, FOVEATED):
         # On the Remix route there is no proxy to keep: every ReShade in the
         # folder has to go, whatever name it is under.
         _clear_stale_reshade(root, "" if opt.path == ROUTE_REMIX else proxy,
@@ -3293,7 +5080,7 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
         # setup is used, which can be older (gate 2.1.0). Unknown = no refusal:
         # step 1 says why it could not resolve ReShade at all.
         try:
-            rver = sources.resolve_reshade()[0]
+            rver = _reshade_release(opt)[0]
         except Exception:
             rver = ""
         if rver and _vkey(rver) < _vkey(UPLIFT_RESHADE_MIN):
@@ -3316,6 +5103,54 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
         if why_fg:
             raise InstallError(why_fg)
 
+    # 3.0: crash protection, test without DLSS and the person's own files -
+    # all decided, and refused, before the previous route is taken out.
+    _man0 = _previous_manifest(root) or {}
+    # Read now: the previous route's uninstall below takes the record away,
+    # and the next install after a "test without DLSS" has to switch the
+    # pass back on (the add-ons keep the off value in ReShade.ini).
+    nr_was_off = bool(_man0.get("nr_off"))
+    if opt.crash_guard and not opt.nr_off and opt.path in NR_OFF_ROUTES \
+            and not nr_was_off and launch_crash(root):
+        opt = replace(opt, nr_off=True)
+        log("      the last launch crashed with DLSS 5 on - this install "
+            "switches the neural pass off (crash protection)")
+        rep.notes.append("Crash protection: the last launch crashed with DLSS 5 "
+                         "on, so this install has the neural pass switched off. "
+                         "If the game now starts, DLSS 5 was the crash; install "
+                         "again with 'test without DLSS 5' unticked to switch it "
+                         "back on.")
+    why_off = nr_off_problem(opt)
+    if why_off:
+        raise InstallError(why_off)
+    why_own = own_files_problem(g, opt)
+    if why_own:
+        raise InstallError(why_own)
+    # Downloads stand-ins: a url that is one of these is the person's file,
+    # handed back by dl() below without a request.
+    own_urls: set = set()
+    own_nr: list = []
+    own_opti = None
+    _src = _own(opt, "dlssnr")
+    if _src is not None:
+        own_nr = [_own_dlssnr_entry(_src)]
+        own_urls.add(own_nr[0]["url"])
+    _src = _own(opt, "optiscaler")
+    if _src is not None:
+        # Unpacked now, into the cache: a package that is not OptiScaler is
+        # refused here, not after the previous route came out (#364's rule).
+        try:
+            _pkg = _own_package(_src)
+            _top_ = optiscaler._unpacked(_pkg)
+        except Exception as e:
+            raise InstallError(f"Your own OptiScaler package could not be "
+                               f"unpacked: {e}") from e
+        if not (_top_ / optiscaler.MAIN_DLL).is_file():
+            raise InstallError(f"Your own OptiScaler package carries no "
+                               f"{optiscaler.MAIN_DLL} at its top: {_src.name}")
+        own_opti = (OWN_PREFIX + _pkg.name.split("-")[1], str(_pkg))
+        own_urls.add(str(_pkg))
+
     previous = _previous_route(root)
     # The route taken out below, named when a failure rolls this one back.
     switched = previous if previous and previous != opt.path else ""
@@ -3329,8 +5164,12 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
     # Belt and braces: whatever the manifest said, no add-on from another
     # route may be left in the folder. ReShade loads them all.
     _purge_foreign_addons(root, opt.path, rep, log)
-    if opt.path not in (OPTI, ROUTE_REMIX):
+    if opt.path not in (OPTI, ROUTE_REMIX, FOVEATED):
         _sideline(root, rep, log)
+    if fov is not None:
+        # Chosen before the previous route came out: dxgi.dll was ours then
+        # and is free now. The record's proxy is the loader.
+        proxy = fov["loader"]
     # An emulator on the wrong render backend never gets a DXGI swap chain,
     # and ReShade then attaches to nothing. Switch it for them, say so, and
     # let uninstall put the config back.
@@ -3344,7 +5183,7 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
                                 f"({e}); {g.emu.renderer_hint}")
 
     n = len(steps)
-    i = 0
+    i = 1 if (amd is not None or fov is not None) else 0     # its first step ran above
     done = False
 
     def begin(name: str) -> None:
@@ -3354,6 +5193,9 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
         i += 1
 
     def dl(url: str, fname: str) -> Path:
+        if url in own_urls:
+            return Path(url)
+
         def p(done: int, total: int) -> None:
             pct = int(done * 100 / total) if total else 0
             prog(pct, f"{fname} - {net.human(done)}"
@@ -3536,8 +5378,8 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
                     rep.warnings.append(sources.last_fallback)
             tried: list[str] = []
             chosen = None
-            candidates = ([sources.pick(catalog["dlssnr"], opt.dlssnr)]
-                          if opt.dlssnr
+            candidates = (own_nr or [sources.pick(catalog["dlssnr"], opt.dlssnr)]
+                          if own_nr or opt.dlssnr
                           else gpu.order_dlssnr(catalog["dlssnr"], sm))
             for e in candidates:
                 f_ = dl(e["url"], f"dlssnr-{e['label']}.zip")
@@ -3605,6 +5447,35 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
             prog(100, "Done")
             return rep
 
+        if opt.path == FOVEATED:
+            _install_foveated(root, g, opt, fov, own_nr, rep, dl, log, begin)
+            clear_failure(root)
+            _set_gpu_pref(root, g, opt, rep, log)
+            _finish_record(_write_manifest(root, g, opt, rep, proxy, level, complete=True), rep, log)
+            if not record_lost(rep):
+                prefs.add_install(root)
+            prog(100, "Done")
+            return rep
+
+        if opt.path == AMD:
+            _install_amd(root, amd, rep, log, begin, prog,
+                         hud=opt.hud_untouched and hud_applies(g, opt),
+                         nr_off=opt.nr_off)
+            # The package's ReShade loads add-ons; its OptiScaler side has none.
+            if amd["sub"] == amdnr.SUB_RESHADE:
+                _place_probe(root, x64, opt, rep, log)
+            if opt.hud_untouched and not hud_applies(g, opt):
+                rep.warnings.append("'HUD untouched' was not set: DLSSNR-AMD's "
+                                    "ReShade side always runs on the finished "
+                                    "picture")
+            clear_failure(root)
+            _set_gpu_pref(root, g, opt, rep, log)
+            _finish_record(_write_manifest(root, g, opt, rep, proxy, level, complete=True), rep, log)
+            if not record_lost(rep):
+                prefs.add_install(root)
+            prog(100, "Done")
+            return rep
+
         if opt.path == OPTI:
             begin("OptiScaler (DLSS-NR build)")
             # A game that ships its own dxgi.dll (an ENB, DXVK, its own
@@ -3617,7 +5488,7 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
             # The RTX 40 MFG package on any other card was refused at the top
             # of install(), before the previous route came out.
             try:
-                orel = optiscaler.resolve(opt.opti_build)
+                orel = own_opti or _opti_pinned(opt) or optiscaler.resolve(opt.opti_build)
             except RuntimeError as e:
                 # A sentence written to be read, not a crash: without this
                 # it reaches the window as traceback.format_exc() and the
@@ -3676,6 +5547,30 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
                     rep.written.append(f)
             except RuntimeError as e:      # the archive carried no OptiScaler
                 raise InstallError(str(e)) from e
+            if own_opti is not None:
+                log(f"      OptiScaler: your own package ({_own(opt, 'optiscaler').name})")
+                rep.notes.append(f"OptiScaler: your own package "
+                                 f"({_own(opt, 'optiscaler').name})")
+            # wilsjo2's package dropped the forwarder in v0.10 ("No NR helper
+            # DLL is required"). One an earlier install of ours put here stays
+            # otherwise - on the record, beside a package that no longer
+            # loads it. A copy with a backup beside it is somebody's own
+            # file swapped by us, and is left to uninstall.
+            _fw = root / optiscaler.FORWARDER
+            if optiscaler.FORWARDER not in {str(w).replace("\\", "/") for w in rep.written} \
+                    and optiscaler.FORWARDER in {p.replace("\\", "/") for p in rep.preinstalled} \
+                    and _fw.is_file() \
+                    and not (root / (optiscaler.FORWARDER + BACKUP_SUFFIX)).is_file():
+                try:
+                    _fw.unlink()
+                    log(f"      removed {optiscaler.FORWARDER} - left by an earlier "
+                        f"package; this one needs none")
+                    rep.notes.append(f"removed the old {optiscaler.FORWARDER} "
+                                     f"(this OptiScaler package needs none)")
+                except OSError:
+                    rep.warnings.append(f"could not remove the old "
+                                        f"{optiscaler.FORWARDER} - delete it by "
+                                        f"hand, this package does not use it")
             # After the files are down, not before: an install that is
             # refused (#364 - the release carried no OptiScaler package)
             # would otherwise leave a manifest naming a version this folder
@@ -3693,7 +5588,8 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
 
             begin("nvngx_dlssnr.dll")
             catalog_ = sources.rhi_catalog()
-            e_ = sources.pick(gpu.order_dlssnr(catalog_["dlssnr"], sm_), opt.dlssnr)
+            e_ = (own_nr[0] if own_nr else
+                  sources.pick(gpu.order_dlssnr(catalog_["dlssnr"], sm_), opt.dlssnr))
             f_ = dl(e_["url"], f"dlssnr-{e_['label']}.zip")
             _extract(f_, DLSSNR, root / DLSSNR, rep, root)
             rep.written.append(DLSSNR)
@@ -3747,6 +5643,18 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
                 # a setting, and its default is off (#81).
                 for k, v in optiscaler.PRESR_BEFORE_SR.items():
                     nr_settings.setdefault(k, v)
+                if opt.hud_untouched:
+                    # before the upscaler, so the HUD drawn after it is left alone
+                    nr_settings.update(optiscaler.PRESR_BEFORE_SR)
+            elif opt.hud_untouched:
+                rep.warnings.append("'HUD untouched' was not set: only the "
+                                    "pre-SR OptiScaler builds (wilsjo2, "
+                                    "Janblade, jlrouzies) run the pass before "
+                                    "the upscaler")
+            if opt.nr_off:
+                # OptiScaler and its files load; the pass stays off
+                nr_settings["Enabled"] = False
+                rep.notes.append(_NR_OFF_NOTE)
             optiscaler.enable_nr(root, log, settings=nr_settings)
             if opt.opti_build == optiscaler.PRESR_MFG:
                 # The package ships its unlock switched off (#286).
@@ -3764,6 +5672,10 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
             # A keyboard without an Insert key has no way into the overlay,
             # which is where neural rendering is switched on (#88).
             optiscaler.set_overlay_key(root, _overlay_key_pref(), log)
+            # 3.0: the optional frame cap; switched off again only when an
+            # install of ours set one (a cap typed in by hand stays)
+            if fps_cap_value(opt.fps_cap) or fps_cap_value(_man0.get("fps_cap")):
+                optiscaler.set_fps_cap(root, fps_cap_value(opt.fps_cap), log)
             for line in optiscaler.describe_nr(nr_settings):
                 rep.notes.append(line)
             if opt.fg and g.api == "DX12":
@@ -3827,10 +5739,17 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
 
         # --- 1) ReShade -------------------------------------------------------
         begin("ReShade")
-        ver, url = sources.resolve_reshade()
-
-        setup = dl(url, f"ReShade_Setup_{ver}_Addon.exe")
-        log(f"      ReShade {ver}")
+        own_rs = _own(opt, "reshade")
+        if own_rs is not None:
+            # The person's own DLL: refused above wherever ReShade's setup
+            # is needed (a Vulkan/OpenXR layer, the 64-bit helper).
+            ver, setup = OWN_PREFIX + _own_hash(own_rs)[:12], None
+            log(f"      ReShade: your own {own_rs.name}")
+            rep.notes.append(f"ReShade: your own file ({own_rs.name})")
+        else:
+            ver, url = _reshade_release(opt)
+            setup = dl(url, f"ReShade_Setup_{ver}_Addon.exe")
+            log(f"      ReShade {ver}")
         rep.components["reshade"] = ver
         if opt.vr and not x64:
             log("      VR: the OpenXR layer is 64-bit only - skipped for this "
@@ -3841,19 +5760,16 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
             prefs.add_openxr_game(root)
             if xr_fresh:
                 rep.notes.append("registered ReShade as an OpenXR layer for this "
-                                 "user, so the pass reaches the headset's image; "
+                                 "user, so ReShade loads into the headset's image; "
                                  "it loads into EVERY OpenXR application until "
                                  "'uninstall' removes it")
             else:
                 rep.notes.append(f"reused the existing ReShade OpenXR layer "
                                  f"({xr_manifest})")
-            rep.warnings.append("VR through OpenXR has not been tried with a "
-                                "headset by the author, and only games that "
-                                "run on OpenXR are reached (OpenVR/SteamVR "
-                                "titles are not): if the headset shows nothing "
-                                "new, or the game refuses to start, untick "
-                                "'VR headset' and install again - and say what "
-                                "happened in a report")
+            rep.warnings.append("VR: ReShade loads into the headset image, the "
+                                "DLSS 5 pass does not run there with "
+                                "ReShade's OpenXR layer; OpenXR games only (not "
+                                "OpenVR/SteamVR)")
         # The installer exe has a zip appended: both ReShade32.dll and ReShade64.dll.
         if g.api == "Vulkan":
             # A Vulkan game never loads dxgi.dll. ReShade reaches it as an
@@ -3883,12 +5799,20 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
             else:
                 rep.notes.append(f"reused the existing ReShade Vulkan layer "
                                  f"({manifest})")
+        elif headset_only(g, opt):
+            # VR headset mode: the OpenXR layer above is how ReShade loads
+            log("      VR headset mode: no proxy DLL - ReShade loads through its OpenXR layer only")
+            rep.warnings.append(VR_HEADSET_NOTE)
+        elif own_rs is not None:
+            _copy(own_rs, root / proxy, rep, root)
+            log(f"      {proxy} <- {own_rs.name} (your own file)")
         else:
             _backup(root / proxy, rep, root)
             net.extract_one(setup, "ReShade64.dll" if x64 else "ReShade32.dll",
                             root / proxy)
             rep.written.append(proxy)
             log(f"      {proxy} <- ReShade{'64' if x64 else '32'}.dll")
+        _place_probe(root, x64, opt, rep, log)
         if _split(g, opt):
             net.extract_one(setup, "ReShade64.dll", host / "dxgi.dll")
             rep.written.append(f"{HOST_DIR}/dxgi.dll")
@@ -4016,14 +5940,16 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
             sf = opt.path == ROUTE_RENODX
             addon_name = RENODX_SF if sf else RENODX
             begin("DLSS 5 add-on (renodx-dlss SF)" if sf else "DLSS 5 add-on (renodx)")
-            # Even without an explicit choice, prefer a local build if one exists:
-            # Discord releases are not on the mirror. Only a build of the right
-            # family, though - the two add-ons are not interchangeable.
+            # Without a choice on this install, the file the person picked
+            # before (Discord releases are not on the mirror) - and only that:
+            # nothing is searched for (Moon Sweepers took a stray file from
+            # beside the source checkout). Only a build of the right family -
+            # the two add-ons are not interchangeable.
             if not opt.renodx_local and not opt.renodx:
                 found, _ = prefs.find_renodx(sf=sf)
                 if found:
                     opt.renodx_local = found
-                    log(f"      found a local renodx build: {found.name}")
+                    log(f"      the renodx build you picked: {found.name}")
             if opt.renodx_local:
                 src = Path(opt.renodx_local)
                 if not src.is_file():
@@ -4122,7 +6048,8 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
         # download, inspect, and move down the list if it does not match.
         tried: list[str] = []
         chosen = None
-        candidates = ([sources.pick(catalog["dlssnr"], opt.dlssnr)] if opt.dlssnr
+        candidates = (own_nr or [sources.pick(catalog["dlssnr"], opt.dlssnr)]
+                      if own_nr or opt.dlssnr
                       else gpu.order_dlssnr(catalog["dlssnr"], sm))
         for e in candidates:
             f = dl(e["url"], f"dlssnr-{e['label']}.zip")
@@ -4368,7 +6295,6 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
             if opt.path == ROUTE_RENODX:
                 _held = reshade_ini.enable_renodx_dlss_nr(
                     root, g.exe.name if g.exe else "")
-                log("      [RENODX-DLSS] NeuralRenderingEnabled=1")
                 if _held == "kept":
                     rep.notes.append(
                         f"DirectNeuralRenderingHookStage is already set in "
@@ -4400,6 +6326,16 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
                 # its motion-vector links; nothing is enabled in a preset.
                 reshade_ini.write_shader_paths(root)
                 log("      shader search paths set for Uplift.fx")
+                # 2.0.0+ switches NR off at every start without this key.
+                if opt.nr_off or nr_was_off:
+                    pass        # the NR switch below decides it
+                elif reshade_ini.enable_uplift_start(root) == "kept":
+                    rep.notes.append(
+                        "StartEnabled is already set under [Uplift] in "
+                        "ReShade.ini and was left as it is - with any value "
+                        "but 1, GITC-Uplift starts every session with NR off.")
+                else:
+                    log("      [Uplift] StartEnabled=1")
                 rep.notes.append(
                     f"GITC-Uplift starts switched off: start the game, open "
                     f"ReShade ({reshade_ini.overlay_key_name()}), go to the GITC "
@@ -4435,6 +6371,34 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
                 rep.notes.append("ReShade's overlay will report 'no .fx files found' "
                                  "on this route - normal, no shaders are used; the "
                                  "add-on tab is what matters")
+
+        if opt.path in HP_ROUTES:
+            _place_highlight_protect(root, opt, rep, log)
+        # 3.0: "test without DLSS" - the add-on's own switch, off; and on the
+        # install after one, back on (the off value stays in ReShade.ini).
+        _sw = NR_SWITCH_OF.get(opt.path)
+        if _sw and (opt.nr_off or nr_was_off):
+            try:
+                _line = reshade_ini.set_nr_switch(root, _sw, not opt.nr_off,
+                                                  g.exe.name if g.exe else "")
+                log(f"      {_line}" + (" - test without DLSS 5" if opt.nr_off
+                                        else " - on again after a test without DLSS 5"))
+                if opt.nr_off:
+                    rep.notes.append(_NR_OFF_NOTE)
+            except OSError as e:
+                rep.warnings.append(f"could not set the add-on's own switch in "
+                                    f"ReShade.ini ({e})")
+        # 3.0: renodx-dlss SF's look dials
+        if opt.look and look_applies(opt):
+            try:
+                for _l in reshade_ini.write_look(root, opt.look):
+                    log(f"      [{reshade_ini.SF_SECTION}] {_l}")
+            except OSError as e:
+                rep.warnings.append(f"could not write the look settings ({e})")
+        elif opt.look:
+            rep.warnings.append("the look settings were not written: they are "
+                                "renodx-dlss SF's, and this route installs "
+                                "another add-on")
 
         # The overlay key, last: carry_over above copies the [INPUT] section
         # from another game and would otherwise put the old binding back.
@@ -4496,7 +6460,10 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
         # A fresh install is taken back out here too (gate 2.0.6): a locked
         # file stopped it just as surely as a failed download. _roll_back
         # says so itself when the lock also keeps the clean-up from finishing.
-        left = _roll_back(g, root, rep, fresh, log, replaced=switched, recorded=recorded)
+        left = _roll_back(g, root, rep, fresh, log, replaced=switched, recorded=recorded,
+                          rewrite=lambda: _write_manifest(
+                              root, g, opt, rep, oproxy or proxy, level,
+                              complete=False))
         log("")
         log(f"Windows refused to write a file: {e}")
         # The cause after what was taken out: the result card shows all
@@ -4514,7 +6481,10 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
     except (sources.RateLimited, sources.Unavailable) as e:
         note_failure(root, e)
         recorded = _write_manifest(root, g, opt, rep, oproxy or proxy, level, complete=False)
-        left = _roll_back(g, root, rep, fresh, log, replaced=switched, recorded=recorded)
+        left = _roll_back(g, root, rep, fresh, log, replaced=switched, recorded=recorded,
+                          rewrite=lambda: _write_manifest(
+                              root, g, opt, rep, oproxy or proxy, level,
+                              complete=False))
         log("")
         log(str(e))
         # The cause last: the window's result card shows the last line.
@@ -4636,16 +6606,23 @@ def uninstall(g: games.Game, on_log=None) -> list[str]:
     found_man = next((m for m in sources_ if m.is_file()), None)
     data: dict = {}
     if found_man is not None:
+        # A record that cannot be read (not UTF-8, nested past the parser's
+        # limit) or is not a dict is read as an unreadable one, and every
+        # field is kept only in the shape this tool writes it (record-shape):
+        # one of them used to stop the uninstall, so nothing was removed.
         try:
-            data = json.loads(found_man.read_text(encoding="utf8"))
+            raw = json.loads(found_man.read_text(encoding="utf8"))
+        except (OSError, ValueError, RecursionError):
+            raw = None
+        if isinstance(raw, dict):
+            data = _sane_record(raw, log)
             # v1.0/v1.1 used Turkish keys
             files = data.get("files") or data.get("dosyalar") or []
             if found_man != man:
                 log(f"found an install recorded by an older version "
                     f"({found_man.name})")
-        except (OSError, json.JSONDecodeError):
+        else:
             files = []
-            data = {}
     else:
         files = [FEEDER_ADDON64, FEEDER_ADDON32, FEEDER_HELPER64, RENODX, RENODX_SF, UPSTREAM_ADDON,
                  STANDALONE_ADDON, DLSSNR, DLSS, DLSSG,
@@ -4756,6 +6733,32 @@ def uninstall(g: games.Game, on_log=None) -> list[str]:
             continue
         safe.append(rel)
     files = safe
+
+    # The foveated route: an ini its F8 menu saved since the install holds
+    # the person's settings, and stays; the logs CheekyFoveatedDLSS wrote
+    # while the game ran go with it.
+    if isinstance(data, dict) and data.get("path") == FOVEATED:
+        fv = data.get("foveated") if isinstance(data.get("foveated"), dict) else {}
+        ini = root / FOVEATED_INI
+        want = str(fv.get("ini") or "").lower()
+        try:
+            kept = ini.is_file() and net.sha256(ini).lower() != want
+        except OSError:
+            kept = True
+        if kept:
+            k = str(Path(FOVEATED_INI)).replace("\\", "/").lower()
+            files = [f for f in files if str(f).replace("\\", "/").lower() != k]
+            log(f"kept: {Path(FOVEATED_INI)} (saved by CheekyFoveatedDLSS's menu)")
+        for lg in [root / "CheekyFoveatedDLSS-Loader.log"] + (
+                list((root / FOVEATED_DIR).glob("*.log")) if (root / FOVEATED_DIR).is_dir() else []):
+            try:
+                if lg.is_file():
+                    lg.unlink()
+                    rel = str(lg.relative_to(root))
+                    removed.append(rel)
+                    log(f"removed: {rel} (log)")
+            except OSError:
+                pass
 
     # Restore backups first, then delete the rest
     # A safety net beyond the manifest: restore every backup sitting in the
@@ -4888,6 +6891,18 @@ def uninstall(g: games.Game, on_log=None) -> list[str]:
             stuck.append(rel)
             log(f"could not remove: {rel} (locked - is the game or its "
                 f"launcher still running?)")
+
+    # DLSSNR-AMD keeps its caches, reports and the network it builds in
+    # its own folder while the game runs; the package's own uninstall
+    # takes the whole folder out, and so does this one - only when the
+    # record says it is ours and nothing was left locked.
+    amd_dir = root / amdnr.DIR
+    if data.get("path") == AMD and not stuck and amd_dir.is_dir() \
+            and not amd_dir.is_symlink():
+        shutil.rmtree(amd_dir, ignore_errors=True)
+        if not amd_dir.exists():
+            removed.append(amdnr.DIR + "/")
+            log(f"removed: {amdnr.DIR}/")
 
     hostdir = root / HOST_DIR
     if hostdir.is_dir():

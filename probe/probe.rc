@@ -1,0 +1,33 @@
+// Version block: SignPath's artifact configuration checks the product name
+// and version, and Explorer shows them in the file's properties.
+#include <winver.h>
+#include "probe_version.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION PROBE_VERSION_RC
+ PRODUCTVERSION PROBE_VERSION_RC
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "DLSS 5 Autopilot"
+            VALUE "FileDescription", "DLSS 5 Autopilot probe (ReShade add-on)"
+            VALUE "FileVersion", PROBE_VERSION_RC_STR
+            VALUE "InternalName", "dlss5-probe"
+            VALUE "LegalCopyright", "MIT licence, see LICENSE and NOTICE"
+            VALUE "OriginalFilename", "dlss5-probe.addon"
+            VALUE "ProductName", "DLSS 5 Autopilot"
+            VALUE "ProductVersion", PROBE_VERSION_RC_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

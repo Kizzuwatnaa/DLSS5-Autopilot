@@ -1,0 +1,33 @@
+{
+ "why": "the scan menu's 'add a game' row opens the folder picker",
+ "fixture": "fixture_library.json",
+ "page": "library",
+ "scales": [
+  1.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "click": "scan",
+   "kind": "Button"
+  },
+  {
+   "click": "add a game  ctrl+o",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "opened_has": "picker: select the game folder"
+   },
+   "why": "the scan menu's 'add a game' row asks for the game folder"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

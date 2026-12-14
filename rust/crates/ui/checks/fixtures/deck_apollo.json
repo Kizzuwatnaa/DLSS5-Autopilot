@@ -1,0 +1,76 @@
+{
+ "clock": 1700000000,
+ "games": [
+  {
+   "name": "Deck Game",
+   "folder": "C:\\Games\\Deck Game",
+   "exe": "C:\\Games\\Deck Game\\DeckGame.exe",
+   "bitness": 64,
+   "api": "dx12"
+  }
+ ],
+ "answers": {
+  "library.load": [
+   {
+    "games": [
+     {
+      "g": 0
+     }
+    ],
+    "rows": []
+   }
+  ],
+  "du.load_cache": [
+   {}
+  ],
+  "du.held": [
+   false
+  ],
+  "video.known": [
+   null
+  ],
+  "stream.detect": [
+   [
+    {
+     "kind": "Apollo",
+     "folder": "C:\\Program Files\\Apollo",
+     "exe": "C:\\Program Files\\Apollo\\sunshine.exe",
+     "config": "C:\\Program Files\\Apollo\\config",
+     "apps": "rust\\crates\\ui\\checks\\fixtures\\deck\\apps.json",
+     "conf": "",
+     "version": "0.4.6",
+     "service": true,
+     "running": true
+    }
+   ]
+  ],
+  "stream.notes": [
+   [
+    "Open Moonlight and pick this PC. Type the PIN Moonlight shows into https://localhost:47990, PIN page.",
+    "In Moonlight's settings: 1280x800 at 60 or 90 FPS, HEVC.",
+    "Not tested with DLSS 5 yet."
+   ]
+  ],
+  "stream.add_game": [
+   {
+    "ok": false,
+    "action": "admin",
+    "message": "Windows lets only an administrator change C:\\Program Files\\Apollo\\config\\apps.json.",
+    "backup": "",
+    "steps": [
+     "Run DLSS5-Autopilot as administrator once and try again, or:",
+     "Open https://localhost:47990, then Applications, then Add New."
+    ]
+   }
+  ],
+  "stream.remove_game": [
+   {
+    "ok": true,
+    "action": "removed",
+    "message": "Removed the game from Apollo's app list.",
+    "backup": "",
+    "steps": []
+   }
+  ]
+ }
+}

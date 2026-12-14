@@ -211,8 +211,37 @@ LEGACY_FILES = ("nvapi64.dll", "nvngx.dll", "OptiScaler.asi",
 # folder has no use for them.
 SKIP_SUFFIXES = {".pdb", ".exp", ".lib"}
 
-# The setup scripts do by hand what this tool does itself.
-SKIP = {"setup_windows.bat", "setup_linux.sh"}
+# The setup scripts do by hand what this tool does itself. From v0.10.3.3
+# wilsjo2's package also carries SHA256SUMS.txt (a list of its own files)
+# and a 0-byte "!! EXTRACT ALL FILES TO GAME FOLDER !!" - instructions for
+# people unpacking by hand, which a game folder has no use for.
+SKIP = {"setup_windows.bat", "setup_linux.sh", "SHA256SUMS.txt"}
+
+
+def skipped(name: str) -> bool:
+    """Is this package file left out of the game folder? The install's
+    copy loop and the preview's list both ask here."""
+    return (name in SKIP or name.startswith("!")
+            or Path(name).suffix.lower() in SKIP_SUFFIXES)
+
+
+# What a drive keeps free beyond a package's own files - the line
+# _raise_if_full already calls a full drive.
+ROOM_MARGIN = 64 << 20
+
+
+def _need_room(where: Path, need: int) -> None:
+    """Refuse before the first write when `where`'s drive cannot take
+    `need` bytes. wilsjo2's v0.10.3.3 package unpacks to 1.95 GB (the
+    OptiScaler/nvfp4 models alone are 1.1 GB): once in the cache, beside
+    its 1.13 GB zip, and again in every game folder it goes into. A copy
+    that dies half-way has already moved the game's own files aside."""
+    try:
+        free = shutil.disk_usage(where).free
+    except OSError:
+        return
+    if free < need + ROOM_MARGIN:
+        raise OSError(28, "No space left on device", str(where))
 
 # What an OptiScaler package's archive is called, on all three release pages:
 # OptiScaler-DLSSNR-v0.2.0.zip, OptiScaler-NR-v0.8.5.zip,
@@ -430,7 +459,7 @@ def _seven_zr_extract(archive: Path, dest: Path, flags: int) -> bool:
                 exe.unlink(missing_ok=True)
                 continue
             r = subprocess.run([str(exe), "x", str(archive), f"-o{dest}", "-y"],
-                               capture_output=True, text=True, creationflags=flags)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=flags)
             _raise_if_full(r, dest)
             return r.returncode == 0
         except Exception as e:
@@ -485,7 +514,7 @@ def extract_7z(archive: Path, dest: Path) -> None:
     sz = _seven_zip()
     if sz is not None:
         r = subprocess.run([str(sz), "x", str(archive), f"-o{dest}", "-y"],
-                           capture_output=True, text=True, creationflags=flags)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=flags)
         _raise_if_full(r, dest)
         if r.returncode == 0:
             return
@@ -504,7 +533,7 @@ def extract_7z(archive: Path, dest: Path) -> None:
             f"and run the install again."
             + (f"\n\n7-Zip said: {seven_err}" if seven_err else ""))
     r = subprocess.run([str(tar), "-xf", str(archive), "-C", str(dest)],
-                       capture_output=True, text=True, creationflags=flags)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=flags)
     _raise_if_full(r, dest)
     if r.returncode != 0 and _seven_zr_extract(archive, dest, flags):
         return
@@ -533,12 +562,24 @@ def _unpacked(archive: Path) -> Path:
     tmp = out.with_name(out.name + ".part")
     shutil.rmtree(tmp, ignore_errors=True)
     shutil.rmtree(out, ignore_errors=True)
-    if archive.suffix.lower() == ".7z":
-        extract_7z(archive, tmp)
-    else:
-        tmp.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(archive) as arc:
-            arc.extractall(tmp)
+    if archive.suffix.lower() != ".7z":
+        # A .7z cannot be listed without unpacking it; _raise_if_full
+        # reads the failure afterwards instead.
+        try:
+            with zipfile.ZipFile(archive) as zf:
+                need = sum(i.file_size for i in zf.infolist())
+        except (OSError, zipfile.BadZipFile, ValueError):
+            need = 0
+        _need_room(net.cache_dir(), need)
+    try:
+        if archive.suffix.lower() == ".7z":
+            extract_7z(archive, tmp)
+            net.refuse_links(tmp)
+        else:
+            net.unzip_inside(archive, tmp)
+    except net.OutsideError:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
     tmp.rename(out)
     return _top(out)
 
@@ -675,6 +716,20 @@ def install(exe_dir: Path, proxy: str = DEFAULT_PROXY, dl=None, log=None,
             f"it is not an OptiScaler build. Pick another 'optiscaler build' "
             f"under settings, or try again later.")
 
+    # Room for the whole package before anything is moved aside: files it
+    # overwrites give their space back.
+    need = 0
+    for src in members:
+        member = src.relative_to(src_root).as_posix()
+        if skipped(src.name):
+            continue
+        target = exe_dir / (proxy if member == MAIN_DLL else member)
+        try:
+            need += src.stat().st_size - (target.stat().st_size if target.is_file() else 0)
+        except OSError:
+            pass
+    _need_room(exe_dir, max(need, 0))
+
     # A copy under a different name would load alongside this one. OptiScaler's
     # own setup only warns; since we can undo it, move it aside properly.
     for other in find_existing(exe_dir, ignore=proxy):
@@ -697,7 +752,7 @@ def install(exe_dir: Path, proxy: str = DEFAULT_PROXY, dl=None, log=None,
 
     for src in members:
         member = src.relative_to(src_root).as_posix()
-        if src.name in SKIP or src.suffix.lower() in SKIP_SUFFIXES:
+        if skipped(src.name):
             continue
         # OptiScaler.dll has to carry whatever name the game will load.
         rel = proxy if member == MAIN_DLL else member
@@ -708,8 +763,11 @@ def install(exe_dir: Path, proxy: str = DEFAULT_PROXY, dl=None, log=None,
         written.append(rel)
 
     log(f"      OptiScaler.dll installed as {proxy}")
-    log(f"      {FORWARDER} placed - the model refuses calls from a module "
-        f"whose path does not contain 'nvngx.dll'")
+    # wilsjo2's package dropped the forwarder in v0.10 ("No NR helper DLL is
+    # required"), so the line is said only when one went in.
+    if FORWARDER in written:
+        log(f"      {FORWARDER} placed - the model refuses calls from a module "
+            f"whose path does not contain 'nvngx.dll'")
     return written
 
 
@@ -729,7 +787,32 @@ LOG_VALUES = {"LogToFile": "true", "LogLevel": "2"}
 # the very thing this route installs (#51).
 HOTFIX_SECTION = "Hotfix"
 HOTFIX_VALUES = {"CheckForUpdate": "false"}
-NR_PRESETS = {0: "Default", 1: "Preset 1", 2: "Preset 2", 3: "Preset 3"}
+# [DlssNr] Preset, as wilsjo2's v0.10.3.3 OptiScaler.ini documents it. 0-2
+# pick the model inside nvngx_dlssnr.dll: 0 its default, 1 Original, 2
+# Optimized (the smaller FP8 model of NR 310.9.16.0). 3 is documented
+# nowhere since and is no longer offered. The rest exist in wilsjo2's
+# package only (NR_PRESET_SM): INT8 and NVFP4 run on the kernels and weights
+# in its OptiScaler/nvfp4 folder, without nvngx_dlssnr.dll; FP8 2x/3x
+# pass-in-one go through NVIDIA's runtime with packaged weights, so they
+# need nvngx_dlssnr.dll like 1 and 2.
+NR_PRESETS = {0: "Default", 1: "Original", 2: "Optimized",
+              25: "INT8", 27: "INT8 alternate training",
+              26: "INT8 2 passes in one", 28: "INT8 2 passes in one, alternate training",
+              23: "FP8 2 passes in one", 24: "FP8 3 passes in one",
+              4: "NVFP4", 21: "NVFP4 2 passes in one", 22: "NVFP4 3 passes in one"}
+# The lowest card each of those runs on: INT8 RTX 30 (sm_86), FP8 RTX 40
+# (sm_89), NVFP4 RTX 50 (sm_120). Not listed: any card the runtime takes.
+NR_PRESET_SM = {25: 86, 26: 86, 27: 86, 28: 86, 23: 89, 24: 89,
+                4: 120, 21: 120, 22: 120}
+
+
+def nr_presets(build: str, sm: int | None) -> dict[int, str]:
+    """The presets worth offering for this build on this card. An unknown
+    card gets only the runtime's own: nothing says the rest would run."""
+    own = build in (PRESR, PRESR_MFG)
+    return {k: v for k, v in NR_PRESETS.items()
+            if k not in NR_PRESET_SM
+            or (own and sm is not None and sm >= NR_PRESET_SM[k])}
 NR_STYLES = {0: "Standard", 1: "Natural", 2: "Cinematic"}
 # The pre-SR forks (wilsjo2, Janblade) run the model again on its own output:
 # [DlssNr] Passes, clamped 1-3 there (#957). 0 is "auto": 1 is written on those
@@ -905,6 +988,20 @@ def set_overlay_key(exe_dir: Path, vk: int, log=None) -> None:
         log(f"      OptiScaler.ini: [Menu] ShortcutKey=0x{int(vk):02X}")
     except OSError:
         log("      could not write the overlay key into OptiScaler.ini")
+
+
+def set_fps_cap(exe_dir: Path, cap: int, log=None) -> None:
+    """[Framerate] FramerateLimit: frames per second (through Reflex where
+    the game has it), or "auto" - OptiScaler's own default, no cap - for 0."""
+    log = log or (lambda *_: None)
+    v = str(cap) if isinstance(cap, int) and not isinstance(cap, bool) and cap > 0 else "auto"
+    p = exe_dir / INI
+    try:
+        text = p.read_text(encoding="utf8", errors="replace") if p.is_file() else ""
+        p.write_text(_ini_set(text, "Framerate", {"FramerateLimit": v}), encoding="utf8")
+        log(f"      OptiScaler.ini: [Framerate] FramerateLimit={v}")
+    except OSError:
+        log("      could not write the frame cap into OptiScaler.ini")
 
 
 # wilsjo2's RTX 40 MFG package carries the unlock, and its OptiScaler.ini

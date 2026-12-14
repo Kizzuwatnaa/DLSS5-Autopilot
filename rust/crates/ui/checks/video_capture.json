@@ -1,0 +1,88 @@
+{
+ "why": "start and stop a webcam, start a screen, look again",
+ "fixture": "fixtures/video_player.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "not_called": "video.start_webcam"
+   },
+   "why": "no capture yet"
+  },
+  {
+   "click": "start",
+   "kind": "Button",
+   "nth": 0
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "called": "video.start_webcam"
+   },
+   "why": "the webcam started"
+  },
+  {
+   "click": "stop",
+   "kind": "Button",
+   "nth": 0
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "called": "video.stop_webcam"
+   },
+   "why": "the webcam stopped"
+  },
+  {
+   "click": "start",
+   "kind": "Button",
+   "nth": 1
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "called": "video.start_screen"
+   },
+   "why": "the screen started"
+  },
+  {
+   "fake": {
+    "video.list_cameras": [
+     [
+      "Cam Z"
+     ]
+    ]
+   }
+  },
+  {
+   "click": "look again",
+   "kind": "Link"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "value": "webcam",
+    "kind": "Dropdown",
+    "is": "Cam Z"
+   },
+   "why": "look again read the webcams again"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

@@ -1,0 +1,201 @@
+{
+ "why": "after an answer: the autopilot over the rest and the work area at 50% under a crash, before / after under a working answer - real clicks",
+ "fixture": "fixture_game.json",
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "open": 2
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "fake": {
+    "diagnose.analyse": [
+     {
+      "ran": true,
+      "verdict": "It started, then the game crashed - see below",
+      "route": "optiscaler",
+      "findings": [],
+      "log_time": "",
+      "never_ran": false
+     }
+    ]
+   }
+  },
+  {
+   "click": "did it work?",
+   "kind": "Button"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "exists": "let autopilot try the rest",
+    "kind": "Button"
+   },
+   "why": "a crash another route could change offers the autopilot over the rest"
+  },
+  {
+   "expect": {
+    "exists": "try work area 50%",
+    "kind": "Button"
+   },
+   "why": "a crash with the work area above 50% offers 50%"
+  },
+  {
+   "expect": {
+    "exists": "before / after",
+    "kind": "Link"
+   },
+   "why": "under a crash the strip keeps before / after"
+  },
+  {
+   "wheel": "install again",
+   "kind": "Button",
+   "dy": 12
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "whole": "Button",
+    "label": "let autopilot try the rest"
+   },
+   "why": "the button is whole on screen"
+  },
+  {
+   "expect": {
+    "whole": "Button",
+    "label": "try work area 50%"
+   },
+   "why": "the button is whole on screen"
+  },
+  {
+   "answer": null
+  },
+  {
+   "click": "let autopilot try the rest",
+   "kind": "Button"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "expect": {
+    "dialog_has": "autopilot"
+   },
+   "why": "it asks first"
+  },
+  {
+   "click": "cancel",
+   "kind": "Button"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "not_called": "autopilot.run"
+   },
+   "why": "cancel runs nothing"
+  },
+  {
+   "click": "try work area 50%",
+   "kind": "Button"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect": {
+    "called": "optiscaler.enable_nr"
+   },
+   "why": "50% is written into the game"
+  },
+  {
+   "expect": {
+    "absent": "try work area 50%",
+    "kind": "Button"
+   },
+   "why": "and the offer goes"
+  },
+  {
+   "fake": {
+    "diagnose.analyse": [
+     {
+      "ran": true,
+      "verdict": "Working. It ran at 60 fps.",
+      "route": "optiscaler",
+      "findings": [],
+      "log_time": "",
+      "never_ran": false
+     }
+    ]
+   }
+  },
+  {
+   "click": "did it work?",
+   "kind": "Button"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "exists": "before / after",
+    "kind": "Button"
+   },
+   "why": "a working answer offers before / after"
+  },
+  {
+   "expect": {
+    "absent": "before / after",
+    "kind": "Link"
+   },
+   "why": "the working row has it: the strip's copy steps aside, one on screen"
+  },
+  {
+   "expect": {
+    "absent": "let autopilot try the rest",
+    "kind": "Button"
+   },
+   "why": "and no autopilot"
+  },
+  {
+   "click": "before / after",
+   "kind": "Button"
+  },
+  {
+   "until": "refresh",
+   "ms": 4000
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "exists": "refresh",
+    "kind": "Button"
+   },
+   "why": "the button opens the comparison"
+  },
+  {
+   "expect": {
+    "absent": "report it"
+   },
+   "why": "no internal error"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

@@ -2,13 +2,44 @@ r"""DLSS 5 Autopilot - entry point.
 
 GUI:            dlss5-autopilot.exe
 Command line:   dlss5-autopilot.exe "D:\Games\Game" [--check | --remove]
-                                                    [--route native|upstream|optiscaler|renodx|bridge|feeder|standalone|uplift|remix]
+                                                    [--route native|upstream|optiscaler|renodx|bridge|feeder|standalone|uplift|remix|amd|foveated]
                                                     [--dxvk | --no-dxvk] [--remix-swap] [--vr]
                                                     [--no-gpu-pref]
                                                     [--opti-build y4my4my4m|wilsjo2|wilsjo2-mfg|janblade|jlrouzies]
                                                     [--feed-helper]
                                                     [--own-fg "D:\Downloads\version.dll" | sm86 | enabler]
+                                                    [--vr-headset | --no-vr-headset] [--fps-cap 60]
+                                                    [--highlight-protect | --no-highlight-protect]
+                                                    [--own dlssnr|optiscaler|reshade|feeder="D:\Downloads\file"]
                 dlss5-autopilot.exe --video ["D:\DLSS5 Player"]  the video player
+                dlss5-autopilot.exe --mirror "window title" | "screen 1"  (experimental)
+                dlss5-autopilot.exe --clip "D:\Games\Game\game.exe" [--seconds 20]
+                dlss5-autopilot.exe --self-check  what this build carries
+
+--clip records a before/after MP4 of the running game into
+Videos\DLSS5-Autopilot: DLSS 5 on, off, on, labelled, by pressing
+ReShade's effect toggle key (Scroll Lock unless you changed it) twice.
+
+--mirror (experimental) runs DLSS 5 over another window, or a whole
+monitor ("screen 1"), through a click-through copy of it with the feeder
+route installed beside it. It shares the graphics card with what it shows,
+so it refuses to start while a game is running. Ctrl+Alt+Shift+M closes
+it; --mirror --remove takes its install out again.
+
+--route amd runs DLSS 5's neural-rendering network on an AMD Radeon card
+through TheAutomatic's DLSSNR-AMD, on Vulkan - NVIDIA's runtime is not
+used. A 64-bit game with a DLSS, FSR or XeSS option gets it as an
+OptiScaler plugin (End opens NR Control); other DirectX 10/11/12 games get
+it through ReShade. RDNA4 (RX 9000) is its main target; RDNA3 and RDNA3.5
+run it as experimental.
+
+--route foveated installs ClarkCheekyKent's CheekyFoveatedDLSS: the game's
+own DLSS at full cost in the centre of the frame and cheaper at the edges,
+for ultrawide screens and VR, with the neural pass in the same place (F8
+opens its menu). It needs a 64-bit DirectX 11/12 or Vulkan game that
+already uses DLSS (SR); VR games with DLSS work the same way, per its
+author. Its OpenXR layer has an installer of its own, which this tool
+does not run. No ReShade.
 
 --dxvk runs a D3D11 game on Vulkan through DXVK, with ReShade as a Vulkan
 layer instead of a DLL inside the game. Games known to need it (MGS V) get
@@ -50,6 +81,31 @@ ini copied beside it) or DLSS Enabler (its version.dll). Give the path of
 the dll the first time; the tool keeps a copy, and after that its name is
 enough: sm86, sm86-winmm, sm86-dxgi, sm86-d3d12, sm86-dbghelp or enabler.
 Experimental, and out again on --remove.
+
+--vr-headset applies with --vr to a 64-bit game on the ReShade routes:
+ReShade goes in as its OpenXR layer only, with no proxy DLL beside the
+game. Untested.
+
+--fps-cap applies to --route optiscaler only: OptiScaler holds the game at
+that many frames per second (1-1000); 0 takes the cap off.
+
+--highlight-protect applies to --route feeder and bridge only: a shader
+after the neural pass that keeps bright skies, lamps and fire from being
+flattened by it.
+
+A reinstall keeps the last install's headset mode, frame cap and highlight
+protection unless one of these flags is given.
+
+--own puts a file you downloaded yourself in place of the download for
+one component: --own dlssnr="D:\Downloads\nvngx_dlssnr.dll". The kinds are
+dlssnr, optiscaler (its .zip or .7z), reshade (ReShade64.dll or
+ReShade32.dll) and feeder (its .addon64 or .addon32); give --own once for
+each. Every file is checked against the game, the route and the card
+before anything is written.
+
+--self-check says whether this build carries its translations, the
+highlight shader, the probe add-ons and the mirror helper; exit code 1
+when one is missing.
 """
 from __future__ import annotations
 
@@ -84,10 +140,55 @@ def _console() -> None:
         pass
 
 
+def _settings(route: str, vr: bool, prev, vr_headset: bool | None,
+              fps_cap: int | None, highlight_protect: bool | None):
+    """Headset mode, frame cap and highlight protect for this run: the flag
+    when one was given, else the last install's record - a command-line
+    reinstall used to drop what the window had set. Each only where it
+    applies. Returns (Options fields, lines to print)."""
+    hs = vr_headset if vr_headset is not None else bool(prev is not None and prev.vr_headset)
+    cap = fps_cap if fps_cap is not None else (prev.fps_cap if prev is not None else 0)
+    hp = (highlight_protect if highlight_protect is not None
+          else bool(prev is not None and prev.highlight_protect))
+    applies_hs = vr and route not in (dlss.OPTI, dlss.REMIX, dlss.AMD)
+    applies_cap = route == dlss.OPTI
+    applies_hp = route in installer.HP_ROUTES
+    lines = []
+    if vr_headset and not applies_hs:
+        lines.append("note    : --vr-headset applies with --vr on the ReShade routes only; ignored here")
+    if fps_cap and not applies_cap:
+        lines.append("note    : --fps-cap applies to --route optiscaler only; ignored here")
+    if highlight_protect and not applies_hp:
+        lines.append("note    : --highlight-protect applies to --route feeder and bridge only; ignored here")
+    hs, cap, hp = hs and applies_hs, (cap if applies_cap else 0), hp and applies_hp
+    kept = [w for w, on, flag in (("VR headset mode", hs, vr_headset),
+                                  (f"frame cap {cap} fps", cap, fps_cap),
+                                  ("highlight protect", hp, highlight_protect))
+            if on and flag is None]
+    if kept:
+        lines.append(f"kept    : {', '.join(kept)} (from the last install)")
+    return dict(vr_headset=hs, fps_cap=cap, highlight_protect=hp,
+                highlight_strength=prev.highlight_strength if hp and prev is not None else -1,
+                highlight_threshold=prev.highlight_threshold if hp and prev is not None else -1), lines
+
+
+def _self_check_rows() -> list:
+    """(name, what, present) for each file the exe must carry."""
+    from core import i18n, mirror
+    word = i18n.t_in("en", "nav.games")
+    return [("lang", f"nav.games = {word}", word != "nav.games"),
+            ("shader", reshade_ini.HP_EFFECT, installer.hp_source() is not None),
+            ("probe", "dlss5-probe.addon64, dlss5-probe.addon32",
+             installer.probe_source(True) is not None and installer.probe_source(False) is not None),
+            ("mirror", mirror.HELPER, mirror.helper_source() is not None)]
+
+
 def cli(target: Path, remove: bool, check: bool, route: str = "",
         dxvk: bool | None = None, game=None, remix_swap: bool = False,
         vr: bool = False, opti_build: str = "", gpu_pref: bool = True,
-        own_fg: str = "", feed_helper: bool = False) -> int:
+        own_fg: str = "", feed_helper: bool = False, vr_headset: bool | None = None,
+        fps_cap: int | None = None, highlight_protect: bool | None = None,
+        own_files: dict | None = None) -> int:
     g = game or games.manual(target)
     if not g.exe:
         print(f"error: no executable found in {target}", file=sys.stderr)
@@ -171,6 +272,23 @@ def cli(target: Path, remove: bool, check: bool, route: str = "",
         print(f"fg files: {_ofg.label(own_fg)} - {', '.join(_ofg.dests(own_fg))} "
               f"({_ofg.UNTRIED})")
 
+    keep, lines = _settings(sup.recommended, vr, installer.options_from_manifest(g.install_dir),
+                            vr_headset, fps_cap, highlight_protect)
+    for line in lines:
+        print(line)
+    popt = installer.Options(path=sup.recommended,
+                             native_dlss=sup.native_dlss, dxvk=use_dxvk, vr=vr, opti_build=opti_build,
+                             upscaler=sup.upscaler,
+                             remix_swap=remix_swap, gpu_pref=gpu_pref, own_fg=own_fg,
+                             feed_helper=feed_helper, own_files=dict(own_files or {}), **keep)
+    # --own: each file checked as the window checks it, before anything is
+    # written (a wrong kind, a missing file, the wrong architecture or card)
+    for kind, path in popt.own_files.items():
+        why = installer.own_file_problem(kind, path, g, popt)
+        if why:
+            print(f"error: --own {kind}: {why}", file=sys.stderr)
+            return 2
+
     ok, why = installer.check_supported(g)
     if check:
         # The RTX 40 MFG package on another card is refused by install()
@@ -185,8 +303,15 @@ def cli(target: Path, remove: bool, check: bool, route: str = "",
         if ok and not refused and own_fg:
             refused = installer._own_fg_refusal(g.install_dir, installer.Options(
                 path=sup.recommended, own_fg=own_fg))
+        # ...and everything else install() refuses before the first write
+        # (an old Radeon, CheekyFoveatedDLSS's files, a mod manager's
+        # folder, DLSS 5 built in, the game running): --check said "ready"
+        # over all of them.
+        blockers = installer.preview(g, popt).blockers if ok and not refused else []
         print(f"installed: {'yes' if g.installed else 'no'}")
-        print(f"status   : {refused or ('ready' if ok else why)}")
+        print(f"status   : {refused or (blockers[0] if blockers else 'ready') if ok else why}")
+        for b in blockers[1:]:
+            print(f"blocked  : {b}")
         # The one mode whose whole job is "look, write nothing" was the one
         # that never said the executable is a launcher: the warning reached
         # the command line only in install()'s report, after the files were
@@ -197,11 +322,6 @@ def cli(target: Path, remove: bool, check: bool, route: str = "",
         local, _ = prefs.find_renodx()
         print(f"renodx   : {local.name if local else 'will download from the mirror'}")
         if ok:
-            popt = installer.Options(path=sup.recommended,
-                                     native_dlss=sup.native_dlss, dxvk=use_dxvk, vr=vr, opti_build=opti_build,
-                                     upscaler=sup.upscaler,
-                                     remix_swap=remix_swap, gpu_pref=gpu_pref, own_fg=own_fg,
-                                     feed_helper=feed_helper)
             print(f"plan     : {' -> '.join(installer.plan(g, popt))}")
             # ...and what the MFG package needs from the game, which only
             # the finished install used to say.
@@ -212,7 +332,9 @@ def cli(target: Path, remove: bool, check: bool, route: str = "",
             gp = installer._gpu_pref_line(g.install_dir, g, popt)
             if gp:
                 print(f"outside  : {gp} (--no-gpu-pref to skip)")
-        return 1 if refused else 0
+        # an unsupported game is not ready either: a script read
+        # "status: <why>" with exit code 0 as fine
+        return 1 if refused or blockers or not ok else 0
     if not ok:
         print(f"error: {why}", file=sys.stderr)
         return 1
@@ -223,10 +345,7 @@ def cli(target: Path, remove: bool, check: bool, route: str = "",
 
     try:
         rep = installer.install(
-            g, installer.Options(path=sup.recommended, native_dlss=sup.native_dlss,
-                                 dxvk=use_dxvk, vr=vr, opti_build=opti_build, upscaler=sup.upscaler,
-                                 remix_swap=remix_swap, gpu_pref=gpu_pref, own_fg=own_fg,
-                                 feed_helper=feed_helper),
+            g, popt,
             on_log=print,
             on_prog=lambda p, m: print(f"\r  {p:3d}%  {m:<60}", end="", flush=True))
     except installer.InstallError as e:
@@ -244,6 +363,14 @@ def cli(target: Path, remove: bool, check: bool, route: str = "",
     if sup.recommended == dlss.REMIX or route == dlss.REMIX:
         print("In game: press Alt+X, then 'Developer Settings Menu', then the "
               "Post-Processing tab: 'Enable Neural Uplift (DLSS-NR)'.")
+    elif sup.recommended == dlss.FOVEATED:
+        # no ReShade on this route; CheekyFoveatedDLSS has its own menu
+        print("In game: turn DLSS on in the game's own settings - CheekyFoveatedDLSS works on the game's DLSS. F8 opens its menu, and what you change there is saved by it.")
+    elif sup.recommended == dlss.AMD:
+        # DLSSNR-AMD has no DLSS 5 panel: its keys and settings depend on how
+        # it went in (OptiScaler plugin or ReShade), which install() says
+        for n in rep.notes:
+            print(f"  {n}")
     elif route == dlss.UPLIFT:
         print(f"In game: press {reshade_ini.overlay_key_name()}, open the GITC "
               f"Uplift tab and tick Enable - it starts switched off. The card "
@@ -328,6 +455,62 @@ def main() -> int:
         except (_ofg.OwnFgError, OSError) as e:
             print(f"error: --own-fg: {e}", file=sys.stderr)
             return 2
+    own_files: dict = {}
+    while "--own" in args:
+        _console()
+        i = args.index("--own")
+        v = args[i + 1] if i + 1 < len(args) else ""
+        kind, eq, path = v.partition("=")
+        if not kind or not eq or not path:
+            print(f"error: --own takes kind=path, the kind one of: {', '.join(installer.OWN_KINDS)}",
+                  file=sys.stderr)
+            return 2
+        del args[i:i + 2]
+        own_files[kind] = path
+    fps_cap = None
+    if "--fps-cap" in args:
+        _console()
+        i = args.index("--fps-cap")
+        v = args.pop(i + 1) if i + 1 < len(args) else ""
+        if (not (0 < len(v) <= 4 and all(c in "0123456789" for c in v))
+                or int(v) > installer.FPS_CAP_MAX):
+            print(f"error: --fps-cap takes frames per second, 1-{installer.FPS_CAP_MAX}, "
+                  f"or 0 for no cap", file=sys.stderr)
+            return 2
+        fps_cap = int(v)
+    if "--clip" in args:
+        _console()
+        from core import clip
+        seconds: float = clip.DEFAULT_SECONDS
+        if "--seconds" in args:
+            i = args.index("--seconds")
+            try:
+                seconds = float(args[i + 1])
+                del args[i:i + 2]
+            except (IndexError, ValueError):
+                print("error: --seconds takes a number", file=sys.stderr)
+                return 2
+        i = args.index("--clip")
+        if i + 1 >= len(args) or args[i + 1].startswith("-"):
+            print("error: --clip takes the game's exe or folder", file=sys.stderr)
+            return 2
+        try:
+            clip.record(Path(args[i + 1]), seconds, on_log=print)
+        except (clip.ClipError, ValueError, OSError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        return 0
+    if "--seconds" in args:
+        # without --clip its number was read as the game's folder
+        _console()
+        print("error: --seconds applies to --clip only", file=sys.stderr)
+        return 2
+    if "--self-check" in args:
+        _console()
+        rows = _self_check_rows()
+        for name, what, present in rows:
+            print(f"{name:<8}: {'ok' if present else 'MISSING'} - {what}")
+        return 0 if all(r[2] for r in rows) else 1
     positional = [a for a in args if not a.startswith("-")]
     if "--video" in args:
         _console()
@@ -344,6 +527,35 @@ def main() -> int:
         print()
         return cli(g.exe, remove="--remove" in args, check="--check" in args,
                    route=route or "feeder", dxvk=False, game=g)
+    if "--mirror" in args:
+        _console()
+        from core import mirror
+        folder = mirror.default_dir()
+        print(f"{mirror.LABEL} -> {folder}")
+        if not positional and "--remove" not in args and "--check" not in args:
+            print("error: --mirror takes a window title or one of: "
+                  + ", ".join(f"'{t}'" for t in mirror.targets()), file=sys.stderr)
+            return 2
+        try:
+            g = mirror.prepare(folder, on_log=print)
+        except (mirror.MirrorError, OSError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        if "--remove" in args or "--check" in args:
+            return cli(g.exe, remove="--remove" in args, check="--check" in args,
+                       route="feeder", dxvk=False, game=g)
+        if not mirror.ready(folder):
+            code = cli(g.exe, remove=False, check=False, route="feeder", dxvk=False, game=g)
+            if code:
+                return code
+        try:
+            mirror.start(folder, positional[0])
+        except mirror.MirrorError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        print(f"mirror running on '{positional[0]}' - {mirror.HOTKEY} closes it "
+              f"(log: {folder / mirror.HELPER_LOG})")
+        return 0
     if positional:
         _console()
         return cli(Path(positional[0]),
@@ -357,7 +569,13 @@ def main() -> int:
                          else False if "--no-dxvk" in args else None),
                    remix_swap="--remix-swap" in args,
                    gpu_pref="--no-gpu-pref" not in args,
-                   feed_helper="--feed-helper" in args)
+                   feed_helper="--feed-helper" in args,
+                   vr_headset=(True if "--vr-headset" in args
+                               else False if "--no-vr-headset" in args else None),
+                   fps_cap=fps_cap,
+                   highlight_protect=(True if "--highlight-protect" in args
+                                      else False if "--no-highlight-protect" in args else None),
+                   own_files=own_files)
     if "--help" in args or "-h" in args:
         _console()
         print(__doc__)

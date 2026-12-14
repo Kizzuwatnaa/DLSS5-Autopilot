@@ -1,0 +1,65 @@
+**Did the game start?** it started and ran
+
+**What happened**
+LumeniteFX Kernel is not installed
+
+---
+- version: 2.1.0
+- gpu: NVIDIA GeForce RTX 4060 Ti (sm_89), driver 621.47
+- game: Metro 2033 Redux
+- exe: metro.exe
+- arch/api: 64-bit / DX11 (loads d3d11.dll at run time (named in the exe); no static graphics import)
+- route: feeder
+- work area: 100%
+- compatibility flags: HIGHDPIAWARE (per user)
+
+**Diagnosis**: Inconclusive - the feed did not get far enough to tell.
+- [info] This folder was set up by version 2.0.8; you are running 2.1.0.
+- [bad] DLSS5_Feed.fx never loaded.
+- [bad] Motion vectors: LumeniteFX Kernel is not installed.
+
+**Files in the folder**
+- dxgi.dll: present
+- dlss5-feed.addon64: present
+- renodx-dlss5.addon64: present
+- ReShade.ini: present
+- nvngx_dlssnr.dll: present
+- reshade-shaders/Shaders/DLSS5_Feed.fx: present
+- reshade-shaders/Shaders/lumenite_Kernel.fx: MISSING
+- DLSS 5 add-on switch: NeuralUplift=1
+
+**What ran, and what it loaded** (seen at 04 Dec 16:41)
+- process: metro.exe
+- ran from: metro.exe
+- DLL list: refused - the process is protected (anti-cheat, or a store build) and will not be opened
+
+**ReShade.log**
+```
+16:42:13:857 [18336] | INFO  | Redirecting IDXGIFactory::CreateSwapChain(this = 0000020ACB5262E0, pDevice = 0000020ACCAA1D50, pDesc = 0000000AED9FB9D0, ppSwapChain = 00007FF7182974C8) ...
+16:42:13:883 [18336] | INFO  | Redirecting IDXGIFactory::CreateSwapChain(this = 0000020ACB5262E0, pDevice = 0000020ACCAA1D50, pDesc = 0000000AED9FB9D0, ppSwapChain = 00007FF7182974C8) ...
+16:42:13:918 [18336] | INFO  | Redirecting IDXGIFactory::CreateSwapChain(this = 0000020ACB5262E0, pDevice = 0000020ACCAA1D50, pDesc = 0000000AED9FB9D0, ppSwapChain = 00007FF7182974C8) ...
+16:42:13:947 [18336] | INFO  | Redirecting IDXGIFactory::CreateSwapChain(this = 0000020ACB5262E0, pDevice = 0000020ACCAA1D50, pDesc = 0000000AED9FB9D0, ppSwapChain = 00007FF7182974C8) ...
+16:42:13:974 [18336] | INFO  | Redirecting IDXGIFactory::CreateSwapChain(this = 0000020ACB5262E0, pDevice = 0000020ACCAA1D50, pDesc = 0000000AED9FB9D0, ppSwapChain = 00007FF7182974C8) ...
+16:42:13:999 [18336] | INFO  | Redirecting IDXGIFactory::CreateSwapChain(this = 0000020ACB5262E0, pDevice = 0000020ACCAA1D50, pDesc = 0000000AED9FB9D0, ppSwapChain = 00007FF7182974C8) ...
+16:42:14:025 [18336] | INFO  | Redirecting IDXGIFactory::CreateSwapChain(this = 0000020ACB5262E0, pDevice = 0000020ACCAA1D50, pDesc = 0000000AED9FB9D0, ppSwapChain = 00007FF7182974C8) ...
+16:42:21:237 [ 1740] | INFO  | [DLSS 5 Neural Rendering] DLSS5 Generic: NR-WARN summary active=0 slugs=- entered=0
+```
+
+**dlss5-feed.log**
+```
+16:41:20.337  dlss5-feed 2.0.0 commit 9bd0af3 (built Nov 12 2026 19:16:45) attached.
+16:41:20.359  [feed] DLSS 5 add-on: renodx-dlss5.addon64 v0.2026.1020.1459 (file version 0.2026.1020.1459) -- v4.7+ (per-present rescan, lazy adoption, reversible colour bridge, fenced workset pool) e
+16:41:31.399  DLSS5_Feed.fx is not loaded (technique/textures missing) -- install it into reshade-shaders\Shaders.
+16:42:13.711  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:13.742  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:13.767  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:13.805  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:13.868  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:13.892  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:13.931  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:13.958  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:13.984  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:14.010  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:14.632  [feed] swapchain colour space: sRGB G2.2 BT.709 (SDR)
+16:42:14.635  [feed] effects: DLSS5_Feed.fx technique MISSING, ColorInput MISSING, DLSS5_MV MISSING, DLSS5_Depth MISSING, DLSS5_Mask absent (older shader: no bias mask), DLSS5_MV_PROVIDER=3 (LumeniteF
+```

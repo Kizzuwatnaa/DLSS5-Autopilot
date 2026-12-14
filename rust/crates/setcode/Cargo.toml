@@ -1,0 +1,17 @@
+[package]
+name = "dlss5-setcode"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# core/setcode.py: a route and its settings as "D5-..." and back.
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-dlss.workspace = true
+crc32fast.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "probe-setcode"
+path = "src/bin/probe-setcode.rs"

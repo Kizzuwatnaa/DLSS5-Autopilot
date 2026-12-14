@@ -1,0 +1,1902 @@
+{
+ "games": [
+  {
+   "name": "Half-Life 2",
+   "folder": "%TEMP%\\dlss5-pages-games\\Half-Life 2",
+   "exe": "%TEMP%\\dlss5-pages-games\\Half-Life 2\\Game.exe",
+   "bitness": 32,
+   "api": "DX9",
+   "api_why": "",
+   "api_detected": "",
+   "source": "Steam",
+   "error": "",
+   "install_root": null,
+   "kind": "game",
+   "exe_warning": ""
+  },
+  {
+   "name": "Cyberpunk 2077",
+   "folder": "%TEMP%\\dlss5-pages-games\\Cyberpunk 2077",
+   "exe": "%TEMP%\\dlss5-pages-games\\Cyberpunk 2077\\Game.exe",
+   "bitness": 64,
+   "api": "DX12",
+   "api_why": "",
+   "api_detected": "",
+   "source": "Steam",
+   "error": "",
+   "install_root": null,
+   "kind": "game",
+   "exe_warning": ""
+  },
+  {
+   "name": "The Witcher 3",
+   "folder": "%TEMP%\\dlss5-pages-games\\The Witcher 3",
+   "exe": "%TEMP%\\dlss5-pages-games\\The Witcher 3\\Game.exe",
+   "bitness": 64,
+   "api": "DX11",
+   "api_why": "",
+   "api_detected": "",
+   "source": "GOG",
+   "error": "",
+   "install_root": null,
+   "kind": "game",
+   "exe_warning": ""
+  },
+  {
+   "name": "Doom Eternal",
+   "folder": "%TEMP%\\dlss5-pages-games\\Doom Eternal",
+   "exe": "%TEMP%\\dlss5-pages-games\\Doom Eternal\\Game.exe",
+   "bitness": 64,
+   "api": "Vulkan",
+   "api_why": "",
+   "api_detected": "",
+   "source": "Steam",
+   "error": "",
+   "install_root": null,
+   "kind": "game",
+   "exe_warning": ""
+  },
+  {
+   "name": "Quake III Arena",
+   "folder": "%TEMP%\\dlss5-pages-games\\Quake III Arena",
+   "exe": "%TEMP%\\dlss5-pages-games\\Quake III Arena\\Game.exe",
+   "bitness": 32,
+   "api": "OpenGL",
+   "api_why": "",
+   "api_detected": "",
+   "source": "Manual",
+   "error": "",
+   "install_root": null,
+   "kind": "game",
+   "exe_warning": ""
+  },
+  {
+   "name": "Apex Legends",
+   "folder": "%TEMP%\\dlss5-pages-games\\Apex Legends",
+   "exe": "%TEMP%\\dlss5-pages-games\\Apex Legends\\Game.exe",
+   "bitness": 64,
+   "api": "DX11",
+   "api_why": "",
+   "api_detected": "",
+   "source": "Steam",
+   "error": "",
+   "install_root": null,
+   "kind": "game",
+   "exe_warning": ""
+  },
+  {
+   "name": "The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation",
+   "folder": "%TEMP%\\dlss5-pages-games\\The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation",
+   "exe": "%TEMP%\\dlss5-pages-games\\The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation\\Game.exe",
+   "bitness": 64,
+   "api": "DX11",
+   "api_why": "",
+   "api_detected": "",
+   "source": "Steam",
+   "error": "",
+   "install_root": null,
+   "kind": "game",
+   "exe_warning": ""
+  },
+  {
+   "name": "Elden Ring",
+   "folder": "%TEMP%\\dlss5-pages-games\\Elden Ring",
+   "exe": "%TEMP%\\dlss5-pages-games\\Elden Ring\\Game.exe",
+   "bitness": 64,
+   "api": "DX12",
+   "api_why": "",
+   "api_detected": "",
+   "source": "Steam",
+   "error": "",
+   "install_root": null,
+   "kind": "game",
+   "exe_warning": ""
+  }
+ ],
+ "prefs": {},
+ "answers": {
+  "sources.last_fallback": [
+   null
+  ],
+  "remixlist.BUILT_IN": [
+   [
+    {
+     "game": "Portal with RTX",
+     "patterns": [
+      "portal with rtx",
+      "portalrtx"
+     ],
+     "mod": "official, free for owners of Portal",
+     "url": "https://store.steampowered.com/app/2012840/",
+     "note": "",
+     "installable": false
+    },
+    {
+     "game": "Portal: Prelude RTX",
+     "patterns": [
+      "prelude rtx"
+     ],
+     "mod": "official, free",
+     "url": "https://store.steampowered.com/app/2410180/",
+     "note": "",
+     "installable": false
+    },
+    {
+     "game": "Half-Life 2 RTX",
+     "patterns": [
+      "half-life 2 rtx",
+      "hl2rtx"
+     ],
+     "mod": "official demo, free",
+     "url": "https://store.steampowered.com/app/2477290/",
+     "note": "",
+     "installable": false
+    }
+   ]
+  ],
+  "remixlist.MODS": [
+   [
+    {
+     "game": "Grand Theft Auto IV",
+     "patterns": [
+      "grand theft auto iv",
+      "gtaiv",
+      "gta 4"
+     ],
+     "mod": "GTAIV RTX Remix Compatibility Mod (xoxor4d)",
+     "url": "https://github.com/xoxor4d/gta4-rtx",
+     "note": "the one this tool was tested against; its runtime already carries DLSS 5, so only the runtime file is needed",
+     "installable": true
+    },
+    {
+     "game": "Need for Speed: Underground 2",
+     "patterns": [
+      "underground 2",
+      "nfsu2",
+      "speed2"
+     ],
+     "mod": "NFSU2-RTX-Remix (Ekozmaster)",
+     "url": "https://github.com/Ekozmaster/NFSU2-RTX-Remix",
+     "note": "",
+     "installable": true
+    },
+    {
+     "game": "Garry's Mod",
+     "patterns": [
+      "garry",
+      "gmod"
+     ],
+     "mod": "Garry's Mod RTX Remixed (Xenthio)",
+     "url": "https://github.com/Xenthio/garrys-mod-rtx-remixed",
+     "note": "needs the game in a fixed-function mode; read its own guide",
+     "installable": false
+    },
+    {
+     "game": "Deus Ex",
+     "patterns": [
+      "deus ex"
+     ],
+     "mod": "Deus Ex Echelon Renderer (onnoj)",
+     "url": "https://github.com/onnoj/DeusExEchelonRenderer",
+     "note": "a renderer that gives the game a fixed-function pipeline first",
+     "installable": false
+    },
+    {
+     "game": "Thief Gold",
+     "patterns": [
+      "thief gold",
+      "thief"
+     ],
+     "mod": "thief-gold-rtx-remix (Night1099)",
+     "url": "https://github.com/Night1099/thief-gold-rtx-remix",
+     "note": "NewDark 1.27",
+     "installable": false
+    },
+    {
+     "game": "The Elder Scrolls III: Morrowind",
+     "patterns": [
+      "morrowind",
+      "openmw"
+     ],
+     "mod": "Morrowind RTX Remix (BrunchyChineapple)",
+     "url": "https://github.com/BrunchyChineapple/Morrowind-RTX-Remix-source",
+     "note": "there is a separate set of loose files for OpenMW",
+     "installable": false
+    },
+    {
+     "game": "Vampire: The Masquerade - Bloodlines",
+     "patterns": [
+      "bloodlines",
+      "vampire"
+     ],
+     "mod": "VTMB RTX Remix (CattoSalad)",
+     "url": "https://github.com/CattoSalad/VTMB-RTX-Remix",
+     "note": "a knowledge base rather than a one-click mod",
+     "installable": false
+    },
+    {
+     "game": "Prince of Persia: The Sands of Time",
+     "patterns": [
+      "sands of time",
+      "prince of persia"
+     ],
+     "mod": "pop-sot-rtx (kaminoer)",
+     "url": "https://github.com/kaminoer/pop-sot-rtx",
+     "note": "",
+     "installable": false
+    },
+    {
+     "game": "Saints Row 2",
+     "patterns": [
+      "saints row 2",
+      "saintsrow2"
+     ],
+     "mod": "sr2-rtx-remix-proxy (BRAGme)",
+     "url": "https://github.com/BRAGme/sr2-rtx-remix-proxy",
+     "note": "",
+     "installable": false
+    },
+    {
+     "game": "Saints Row: The Third",
+     "patterns": [
+      "saints row the third",
+      "saintsrowthethird"
+     ],
+     "mod": "Saints Row The Third RTX Remix shim (PurrsianMilkman)",
+     "url": "https://github.com/PurrsianMilkman/Saints-Row-The-Third-RTX-REMIX-compatibility-mod",
+     "note": "the 2011 DirectX 9 release only",
+     "installable": false
+    },
+    {
+     "game": "Red Faction",
+     "patterns": [
+      "red faction"
+     ],
+     "mod": "RedFaction-RTX (BRAGme)",
+     "url": "https://github.com/BRAGme/RedFaction-RTX",
+     "note": "version 1.20 NA",
+     "installable": false
+    },
+    {
+     "game": "Total Overdose",
+     "patterns": [
+      "total overdose"
+     ],
+     "mod": "TotalOverDoseRTXRemix (Utkar5hM)",
+     "url": "https://github.com/Utkar5hM/TotalOverDoseRTXRemix",
+     "note": "",
+     "installable": false
+    },
+    {
+     "game": "Assassin's Creed II",
+     "patterns": [
+      "assassin's creed ii",
+      "assassinscreediigame",
+      "assassin's creed 2"
+     ],
+     "mod": "ac2-rtx (Kamzik123)",
+     "url": "https://github.com/Kamzik123/ac2-rtx",
+     "note": "later than the era Remix is built for; expect rough edges",
+     "installable": false
+    },
+    {
+     "game": "Populous: The Beginning",
+     "patterns": [
+      "populous"
+     ],
+     "mod": "Populous-3-RTX-Remix (xmarre)",
+     "url": "https://github.com/xmarre/Populous-3-RTX-Remix",
+     "note": "an experiment, in its author's words",
+     "installable": false
+    },
+    {
+     "game": "Silent Storm",
+     "patterns": [
+      "silent storm"
+     ],
+     "mod": "silent-storm-rtx (WormSlayer)",
+     "url": "https://github.com/WormSlayer/silent-storm-rtx",
+     "note": "",
+     "installable": false
+    },
+    {
+     "game": "Dungeon Keeper 2",
+     "patterns": [
+      "dungeon keeper"
+     ],
+     "mod": "dk2-dxwrapper with path tracing (mencelot)",
+     "url": "https://github.com/mencelot/dk2-dxwrapper-with-path-tracing-support",
+     "note": "",
+     "installable": false
+    },
+    {
+     "game": "Grand Theft Auto: Vice City",
+     "patterns": [
+      "vice city"
+     ],
+     "mod": "GTA Vice City RTX Remix ASI (GmanRO)",
+     "url": "https://github.com/GmanRO/GTA-VICE-CITY-RTX-REMIX-.ASI-compiled-within-linux-",
+     "note": "",
+     "installable": false
+    },
+    {
+     "game": "Cry of Fear",
+     "patterns": [
+      "cry of fear"
+     ],
+     "mod": "CryofFear_RTX-REMIX (michaelabilliot)",
+     "url": "https://github.com/michaelabilliot/CryofFear_RTX-REMIX",
+     "note": "",
+     "installable": false
+    },
+    {
+     "game": "Chess Titans",
+     "patterns": [
+      "chess titans"
+     ],
+     "mod": "Chess-Titans-RTX (Kamilkampfwagen-II)",
+     "url": "https://github.com/Kamilkampfwagen-II/Chess-Titans-RTX",
+     "note": "",
+     "installable": false
+    }
+   ]
+  ],
+  "remixlist.MORE": [
+   [
+    [
+     "Every Remix project, community list",
+     "https://www.moddb.com/rtx"
+    ],
+    [
+     "NVIDIA's compatibility notes",
+     "https://github.com/NVIDIAGameWorks/rtx-remix/wiki/Compatibility"
+    ]
+   ]
+  ],
+  "gpu.detect": [
+   [
+    "NVIDIA GeForce RTX 4060 Ti",
+    89
+   ]
+  ],
+  "installer.check_supported": [
+   [
+    true,
+    ""
+   ]
+  ],
+  "installer.check_supported@G:Half-Life 2": [
+   [
+    true,
+    ""
+   ]
+  ],
+  "gpu.driver_version": [
+   "621.40"
+  ],
+  "community.cached": [
+   {
+    "games": {
+     "game.exe": {
+      "routes": {
+       "feeder": {
+        "worked": 7,
+        "failed": 3
+       },
+       "optiscaler": {
+        "worked": 2,
+        "failed": 4
+       }
+      },
+      "drivers": {},
+      "measured": {
+       "feeder": {
+        "fps": 61,
+        "res": 75,
+        "n": 4
+       }
+      }
+     }
+    }
+   }
+  ],
+  "dlss.detect": [
+   {
+    "native_dlss": false,
+    "evidence": [],
+    "recommended": "feeder",
+    "steered_from": "",
+    "shared_from": "",
+    "reason": "32-bit games: most DLSS 5 add-ons are 64-bit only and a 32-bit process cannot load them, so the feeder runs the network in its host64 helper process. GITC-Uplift has a 32-bit add-on that hands the network to a 64-bit helper of its own. DirectX 9 is translated to Vulkan by DXVK first.",
+    "options": [
+     "feeder",
+     "uplift"
+    ],
+    "supported": true,
+    "why_not": "",
+    "upscaler": "",
+    "upscaler_evidence": [],
+    "dlss_source": ""
+   }
+  ],
+  "dlss.detect@%TEMP%\\dlss5-pages-games\\Half-Life 2": [
+   {
+    "native_dlss": false,
+    "evidence": [],
+    "recommended": "feeder",
+    "steered_from": "",
+    "shared_from": "",
+    "reason": "32-bit games: most DLSS 5 add-ons are 64-bit only and a 32-bit process cannot load them, so the feeder runs the network in its host64 helper process. GITC-Uplift has a 32-bit add-on that hands the network to a 64-bit helper of its own. DirectX 9 is translated to Vulkan by DXVK first.",
+    "options": [
+     "feeder",
+     "uplift"
+    ],
+    "supported": true,
+    "why_not": "",
+    "upscaler": "",
+    "upscaler_evidence": [],
+    "dlss_source": ""
+   }
+  ],
+  "installer.reliability": [
+   [
+    "experimental",
+    "DirectX 9 is the least reliable path. The game runs through DXVK translation and then the 32-bit helper process; the DLSS feature frequently fails to create on top of that. Expect it not to work."
+   ]
+  ],
+  "installer.reliability@G:Half-Life 2": [
+   [
+    "experimental",
+    "DirectX 9 is the least reliable path. The game runs through DXVK translation and then the 32-bit helper process; the DLSS feature frequently fails to create on top of that. Expect it not to work."
+   ]
+  ],
+  "anticheat.detect": [
+   {
+    "products": [],
+    "evidence": []
+   }
+  ],
+  "anticheat.detect@%TEMP%\\dlss5-pages-games\\Half-Life 2": [
+   {
+    "products": [],
+    "evidence": []
+   }
+  ],
+  "installer.check_supported@G:Cyberpunk 2077": [
+   [
+    true,
+    ""
+   ]
+  ],
+  "dlss.detect@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   {
+    "native_dlss": true,
+    "evidence": [
+     "nvngx_dlss.dll"
+    ],
+    "recommended": "optiscaler",
+    "steered_from": "",
+    "shared_from": "",
+    "reason": "This game ships its own DLSS and renders with D3D12: OptiScaler runs the model with a model-resolution dial - 75% costs about half of full size, and the frame itself stays full detail. The native route is the simpler, most proven alternative. The author tested RTX 50 only; on your card it runs on the community runtime this tool installs.",
+    "options": [
+     "native",
+     "upstream",
+     "optiscaler",
+     "bridge",
+     "feeder",
+     "standalone",
+     "renodx",
+     "uplift"
+    ],
+    "supported": true,
+    "why_not": "",
+    "upscaler": "",
+    "upscaler_evidence": [],
+    "dlss_source": "the game's own DLSS"
+   }
+  ],
+  "installer.reliability@G:Cyberpunk 2077": [
+   [
+    "beta",
+    "OptiScaler replaces the upscaler and runs the model over its output. The game must already use DLSS; the author tested RTX 50 only, older cards run the community runtime."
+   ]
+  ],
+  "anticheat.detect@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   {
+    "products": [],
+    "evidence": []
+   }
+  ],
+  "installer.check_supported@G:The Witcher 3": [
+   [
+    true,
+    ""
+   ]
+  ],
+  "dlss.detect@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   {
+    "native_dlss": true,
+    "evidence": [
+     "nvngx_dlss.dll"
+    ],
+    "recommended": "bridge",
+    "steered_from": "",
+    "shared_from": "",
+    "reason": "This game has its own DLSS but renders with D3D11, which the add-on cannot hook directly. The bridge reproduces the contract on a private D3D12 session and the game's own quality mode still applies. OptiScaler works too but replaces DLSS with FSR on D3D11. The renodx-dlss add-on is reported working in few games.",
+    "options": [
+     "bridge",
+     "optiscaler",
+     "feeder",
+     "standalone",
+     "renodx",
+     "uplift"
+    ],
+    "supported": true,
+    "why_not": "",
+    "upscaler": "",
+    "upscaler_evidence": [],
+    "dlss_source": "the game's own DLSS"
+   }
+  ],
+  "installer.reliability@G:The Witcher 3": [
+   [
+    "beta",
+    "The bridge reproduces the DLSS contract on a private D3D12 session. Fewer moving parts than the feeder, but less proven."
+   ]
+  ],
+  "anticheat.detect@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   {
+    "products": [],
+    "evidence": []
+   }
+  ],
+  "installer.check_supported@G:Doom Eternal": [
+   [
+    true,
+    ""
+   ]
+  ],
+  "dlss.detect@%TEMP%\\dlss5-pages-games\\Doom Eternal": [
+   {
+    "native_dlss": false,
+    "evidence": [],
+    "recommended": "feeder",
+    "steered_from": "",
+    "shared_from": "",
+    "reason": "Vulkan without DLSS: the feeder builds a DLAA contract through its own Vulkan interop (no launcher needed since 0.5.2). The bridge can instead synthesise one from the driver's optical flow - fewer parts, less proven.",
+    "options": [
+     "feeder",
+     "bridge",
+     "uplift"
+    ],
+    "supported": true,
+    "why_not": "",
+    "upscaler": "",
+    "upscaler_evidence": [],
+    "dlss_source": ""
+   }
+  ],
+  "installer.reliability@G:Doom Eternal": [
+   [
+    "beta",
+    "Vulkan works through ReShade's layer registration and the component's own D3D12 interop. Newer than the DirectX paths, and it has met fewer real games."
+   ]
+  ],
+  "anticheat.detect@%TEMP%\\dlss5-pages-games\\Doom Eternal": [
+   {
+    "products": [],
+    "evidence": []
+   }
+  ],
+  "installer.check_supported@G:Quake III Arena": [
+   [
+    true,
+    ""
+   ]
+  ],
+  "dlss.detect@%TEMP%\\dlss5-pages-games\\Quake III Arena": [
+   {
+    "native_dlss": false,
+    "evidence": [],
+    "recommended": "feeder",
+    "steered_from": "",
+    "shared_from": "",
+    "reason": "32-bit games: most DLSS 5 add-ons are 64-bit only and a 32-bit process cannot load them, so the feeder runs the network in its host64 helper process. GITC-Uplift has a 32-bit add-on that hands the network to a 64-bit helper of its own.",
+    "options": [
+     "feeder",
+     "uplift"
+    ],
+    "supported": true,
+    "why_not": "",
+    "upscaler": "",
+    "upscaler_evidence": [],
+    "dlss_source": ""
+   }
+  ],
+  "installer.reliability@G:Quake III Arena": [
+   [
+    "experimental",
+    "32-bit games go through a cross-process helper (host64). Upstream marks this beta and it often fails to start the DLSS feature."
+   ]
+  ],
+  "anticheat.detect@%TEMP%\\dlss5-pages-games\\Quake III Arena": [
+   {
+    "products": [],
+    "evidence": []
+   }
+  ],
+  "installer.check_supported@G:Apex Legends": [
+   [
+    true,
+    ""
+   ]
+  ],
+  "dlss.detect@%TEMP%\\dlss5-pages-games\\Apex Legends": [
+   {
+    "native_dlss": false,
+    "evidence": [],
+    "recommended": "standalone",
+    "steered_from": "feeder",
+    "shared_from": "",
+    "reason": "Driver 621.40 is one of the 616.64+ builds that fault inside NVIDIA's own NGX runtime on every evaluate, and every route that loads the renodx-dlss5 add-on - feeder included - goes through the path that faults. The tool pins that add-on to 4.55 on this driver, which gets most games through and not all. standalone-dlssnr does not load it at all, so it never takes that path: it brings its own feed and presents through a window of its own. At native resolution that needs nothing from you; to run below native there is an option for reduced-resolution fullscreen and borderless swap chains on its 'Standalone DLSS-NR + SR' tab in the ReShade overlay (reported by the person who got it working, #173). It is the less tested of the two and the reports behind this are a handful, so if it does not suit the game, feeder is one dropdown away - and rolling the driver back to 616.56 is the other answer.",
+    "options": [
+     "feeder",
+     "bridge",
+     "standalone",
+     "renodx",
+     "uplift"
+    ],
+    "supported": true,
+    "why_not": "",
+    "upscaler": "",
+    "upscaler_evidence": [],
+    "dlss_source": ""
+   }
+  ],
+  "installer.reliability@G:Apex Legends": [
+   [
+    "experimental",
+    "standalone-dlssnr does everything itself - own feed, DLAA or DLSS Super Resolution, frame generation - and shows the result through a topmost window of its own. That window trick is the fragile part: resolution or display-mode changes need a restart, and some games hang at start. Few games tested."
+   ]
+  ],
+  "anticheat.detect@%TEMP%\\dlss5-pages-games\\Apex Legends": [
+   {
+    "products": [
+     "Easy Anti-Cheat"
+    ],
+    "evidence": [
+     "EasyAntiCheat",
+     "EasyAntiCheat_x64.dll"
+    ]
+   }
+  ],
+  "installer.check_supported@G:The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation": [
+   [
+    true,
+    ""
+   ]
+  ],
+  "dlss.detect@%TEMP%\\dlss5-pages-games\\The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation": [
+   {
+    "native_dlss": false,
+    "evidence": [],
+    "recommended": "standalone",
+    "steered_from": "feeder",
+    "shared_from": "",
+    "reason": "Driver 621.40 is one of the 616.64+ builds that fault inside NVIDIA's own NGX runtime on every evaluate, and every route that loads the renodx-dlss5 add-on - feeder included - goes through the path that faults. The tool pins that add-on to 4.55 on this driver, which gets most games through and not all. standalone-dlssnr does not load it at all, so it never takes that path: it brings its own feed and presents through a window of its own. At native resolution that needs nothing from you; to run below native there is an option for reduced-resolution fullscreen and borderless swap chains on its 'Standalone DLSS-NR + SR' tab in the ReShade overlay (reported by the person who got it working, #173). It is the less tested of the two and the reports behind this are a handful, so if it does not suit the game, feeder is one dropdown away - and rolling the driver back to 616.56 is the other answer.",
+    "options": [
+     "feeder",
+     "bridge",
+     "standalone",
+     "renodx",
+     "uplift"
+    ],
+    "supported": true,
+    "why_not": "",
+    "upscaler": "",
+    "upscaler_evidence": [],
+    "dlss_source": ""
+   }
+  ],
+  "installer.reliability@G:The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation": [
+   [
+    "experimental",
+    "standalone-dlssnr does everything itself - own feed, DLAA or DLSS Super Resolution, frame generation - and shows the result through a topmost window of its own. That window trick is the fragile part: resolution or display-mode changes need a restart, and some games hang at start. Few games tested."
+   ]
+  ],
+  "anticheat.detect@%TEMP%\\dlss5-pages-games\\The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation": [
+   {
+    "products": [],
+    "evidence": []
+   }
+  ],
+  "installer.check_supported@G:Elden Ring": [
+   [
+    true,
+    ""
+   ]
+  ],
+  "dlss.detect@%TEMP%\\dlss5-pages-games\\Elden Ring": [
+   {
+    "native_dlss": false,
+    "evidence": [],
+    "recommended": "standalone",
+    "steered_from": "feeder",
+    "shared_from": "",
+    "reason": "Driver 621.40 is one of the 616.64+ builds that fault inside NVIDIA's own NGX runtime on every evaluate, and every route that loads the renodx-dlss5 add-on - feeder included - goes through the path that faults. The tool pins that add-on to 4.55 on this driver, which gets most games through and not all. standalone-dlssnr does not load it at all, so it never takes that path: it brings its own feed and presents through a window of its own. At native resolution that needs nothing from you; to run below native there is an option for reduced-resolution fullscreen and borderless swap chains on its 'Standalone DLSS-NR + SR' tab in the ReShade overlay (reported by the person who got it working, #173). It is the less tested of the two and the reports behind this are a handful, so if it does not suit the game, feeder is one dropdown away - and rolling the driver back to 616.56 is the other answer.",
+    "options": [
+     "feeder",
+     "bridge",
+     "standalone",
+     "renodx",
+     "uplift"
+    ],
+    "supported": true,
+    "why_not": "",
+    "upscaler": "",
+    "upscaler_evidence": [],
+    "dlss_source": ""
+   }
+  ],
+  "installer.reliability@G:Elden Ring": [
+   [
+    "experimental",
+    "standalone-dlssnr does everything itself - own feed, DLAA or DLSS Super Resolution, frame generation - and shows the result through a topmost window of its own. That window trick is the fragile part: resolution or display-mode changes need a restart, and some games hang at start. Few games tested."
+   ]
+  ],
+  "anticheat.detect@%TEMP%\\dlss5-pages-games\\Elden Ring": [
+   {
+    "products": [],
+    "evidence": []
+   }
+  ],
+  "prefs.vulkan_games_or_none": [
+   []
+  ],
+  "vulkan.machine_leftover": [
+   []
+  ],
+  "games.api_override": [
+   ""
+  ],
+  "games.api_override@%TEMP%\\dlss5-pages-games\\Half-Life 2": [
+   ""
+  ],
+  "games.api_override@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   ""
+  ],
+  "games.api_override@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   ""
+  ],
+  "games.api_override@%TEMP%\\dlss5-pages-games\\Doom Eternal": [
+   ""
+  ],
+  "games.api_override@%TEMP%\\dlss5-pages-games\\Quake III Arena": [
+   ""
+  ],
+  "games.api_override@%TEMP%\\dlss5-pages-games\\Apex Legends": [
+   ""
+  ],
+  "games.api_override@%TEMP%\\dlss5-pages-games\\The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation": [
+   ""
+  ],
+  "games.api_override@%TEMP%\\dlss5-pages-games\\Elden Ring": [
+   ""
+  ],
+  "games.same_exe_once": [
+   [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  ],
+  "library.load": [
+   {
+    "games": [
+     {
+      "g": 0
+     },
+     {
+      "g": 1
+     },
+     {
+      "g": 2
+     },
+     {
+      "g": 3
+     },
+     {
+      "g": 4
+     },
+     {
+      "g": 5
+     },
+     {
+      "g": 6
+     },
+     {
+      "g": 7
+     }
+    ],
+    "rows": [
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Half-Life 2",
+       "%TEMP%\\dlss5-pages-games\\Half-Life 2\\Game.exe"
+      ],
+      [
+       true,
+       "feeder",
+       "experimental",
+       "often fails",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Cyberpunk 2077",
+       "%TEMP%\\dlss5-pages-games\\Cyberpunk 2077\\Game.exe"
+      ],
+      [
+       true,
+       "optiscaler",
+       "beta",
+       "beta",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\The Witcher 3",
+       "%TEMP%\\dlss5-pages-games\\The Witcher 3\\Game.exe"
+      ],
+      [
+       true,
+       "bridge",
+       "beta",
+       "beta",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Doom Eternal",
+       "%TEMP%\\dlss5-pages-games\\Doom Eternal\\Game.exe"
+      ],
+      [
+       true,
+       "feeder",
+       "beta",
+       "beta",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Quake III Arena",
+       "%TEMP%\\dlss5-pages-games\\Quake III Arena\\Game.exe"
+      ],
+      [
+       true,
+       "feeder",
+       "experimental",
+       "often fails",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Apex Legends",
+       "%TEMP%\\dlss5-pages-games\\Apex Legends\\Game.exe"
+      ],
+      [
+       true,
+       "standalone",
+       "experimental",
+       "often fails",
+       true,
+       "Easy Anti-Cheat"
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation",
+       "%TEMP%\\dlss5-pages-games\\The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation\\Game.exe"
+      ],
+      [
+       true,
+       "standalone",
+       "experimental",
+       "often fails",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Elden Ring",
+       "%TEMP%\\dlss5-pages-games\\Elden Ring\\Game.exe"
+      ],
+      [
+       true,
+       "standalone",
+       "experimental",
+       "often fails",
+       false,
+       ""
+      ]
+     ]
+    ],
+    "changed": []
+   }
+  ],
+  "library.load@2.1.1": [
+   {
+    "games": [
+     {
+      "g": 0
+     },
+     {
+      "g": 1
+     },
+     {
+      "g": 2
+     },
+     {
+      "g": 3
+     },
+     {
+      "g": 4
+     },
+     {
+      "g": 5
+     },
+     {
+      "g": 6
+     },
+     {
+      "g": 7
+     }
+    ],
+    "rows": [
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Half-Life 2",
+       "%TEMP%\\dlss5-pages-games\\Half-Life 2\\Game.exe"
+      ],
+      [
+       true,
+       "feeder",
+       "experimental",
+       "often fails",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Cyberpunk 2077",
+       "%TEMP%\\dlss5-pages-games\\Cyberpunk 2077\\Game.exe"
+      ],
+      [
+       true,
+       "optiscaler",
+       "beta",
+       "beta",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\The Witcher 3",
+       "%TEMP%\\dlss5-pages-games\\The Witcher 3\\Game.exe"
+      ],
+      [
+       true,
+       "bridge",
+       "beta",
+       "beta",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Doom Eternal",
+       "%TEMP%\\dlss5-pages-games\\Doom Eternal\\Game.exe"
+      ],
+      [
+       true,
+       "feeder",
+       "beta",
+       "beta",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Quake III Arena",
+       "%TEMP%\\dlss5-pages-games\\Quake III Arena\\Game.exe"
+      ],
+      [
+       true,
+       "feeder",
+       "experimental",
+       "often fails",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Apex Legends",
+       "%TEMP%\\dlss5-pages-games\\Apex Legends\\Game.exe"
+      ],
+      [
+       true,
+       "standalone",
+       "experimental",
+       "often fails",
+       true,
+       "Easy Anti-Cheat"
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation",
+       "%TEMP%\\dlss5-pages-games\\The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation\\Game.exe"
+      ],
+      [
+       true,
+       "standalone",
+       "experimental",
+       "often fails",
+       false,
+       ""
+      ]
+     ],
+     [
+      [
+       "%TEMP%\\dlss5-pages-games\\Elden Ring",
+       "%TEMP%\\dlss5-pages-games\\Elden Ring\\Game.exe"
+      ],
+      [
+       true,
+       "standalone",
+       "experimental",
+       "often fails",
+       false,
+       ""
+      ]
+     ]
+    ],
+    "changed": []
+   }
+  ],
+  "video.known": [
+   null
+  ],
+  "components.check": [
+   []
+  ],
+  "components.check@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   []
+  ],
+  "components.check@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   []
+  ],
+  "components.check@%TEMP%\\dlss5-pages-games\\Elden Ring": [
+   []
+  ],
+  "components.stale_counts": [
+   {}
+  ],
+  "diagnose._manifest": [
+   {
+    "version": 1,
+    "complete": true,
+    "exe": "Game.exe",
+    "bitness": 64,
+    "api": "DX12",
+    "proxy": "dxgi.dll",
+    "path": "feeder",
+    "files": [
+     "dxgi.dll",
+     "dlss5-feed.addon64",
+     "dlss5-probe.addon64",
+     "ReShade.ini"
+    ]
+   }
+  ],
+  "diagnose._manifest@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   {
+    "version": 1,
+    "complete": true,
+    "exe": "Game.exe",
+    "bitness": 64,
+    "api": "DX12",
+    "proxy": "dxgi.dll",
+    "path": "feeder",
+    "files": [
+     "dxgi.dll",
+     "dlss5-feed.addon64",
+     "dlss5-probe.addon64",
+     "ReShade.ini"
+    ]
+   }
+  ],
+  "diagnose._manifest@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   {
+    "version": 1,
+    "complete": true,
+    "exe": "Game.exe",
+    "bitness": 64,
+    "api": "DX11",
+    "proxy": "dxgi.dll",
+    "path": "optiscaler",
+    "files": [
+     "dxgi.dll",
+     "OptiScaler.ini",
+     "nvngx.dll"
+    ]
+   }
+  ],
+  "diagnose._manifest@%TEMP%\\dlss5-pages-games\\Elden Ring": [
+   {}
+  ],
+  "art.find": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\Half-Life 2\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "art.find@G:Half-Life 2": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\Half-Life 2\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "art.find@G:Cyberpunk 2077": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\Cyberpunk 2077\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "art.find@G:The Witcher 3": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\The Witcher 3\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "art.find@G:Doom Eternal": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\Doom Eternal\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "art.find@G:Quake III Arena": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\Quake III Arena\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "art.find@G:Apex Legends": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\Apex Legends\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "art.find@G:The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\The Elder Scrolls V Skyrim Special Edition Anniversary Upgrade With Every Creation\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "art.find@G:Elden Ring": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\Elden Ring\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "installer._previous_manifest": [
+   {
+    "version": 1,
+    "complete": true,
+    "exe": "Game.exe",
+    "bitness": 64,
+    "api": "DX12",
+    "proxy": "dxgi.dll",
+    "path": "feeder",
+    "files": [
+     "dxgi.dll",
+     "dlss5-feed.addon64",
+     "dlss5-probe.addon64",
+     "ReShade.ini"
+    ]
+   }
+  ],
+  "installer._previous_manifest@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   {
+    "version": 1,
+    "complete": true,
+    "exe": "Game.exe",
+    "bitness": 64,
+    "api": "DX12",
+    "proxy": "dxgi.dll",
+    "path": "feeder",
+    "files": [
+     "dxgi.dll",
+     "dlss5-feed.addon64",
+     "dlss5-probe.addon64",
+     "ReShade.ini"
+    ]
+   }
+  ],
+  "installer._previous_manifest@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   {
+    "version": 1,
+    "complete": true,
+    "exe": "Game.exe",
+    "bitness": 64,
+    "api": "DX11",
+    "proxy": "dxgi.dll",
+    "path": "optiscaler",
+    "files": [
+     "dxgi.dll",
+     "OptiScaler.ini",
+     "nvngx.dll"
+    ]
+   }
+  ],
+  "installer._previous_manifest@%TEMP%\\dlss5-pages-games\\Elden Ring": [
+   null
+  ],
+  "lookout.set_games": [
+   2
+  ],
+  "lookout.count": [
+   2
+  ],
+  "covers.undecided": [
+   false
+  ],
+  "installer._previous_manifest@%TEMP%\\dlss5-pages-games\\Doom Eternal": [
+   null
+  ],
+  "art.peek": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\Doom Eternal\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "art.peek@G:Doom Eternal": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\Doom Eternal\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "reengine.detected": [
+   false
+  ],
+  "reengine.detected@%TEMP%\\dlss5-pages-games\\Doom Eternal": [
+   false
+  ],
+  "games._recorded_exe": [
+   null
+  ],
+  "games._recorded_exe@%TEMP%\\dlss5-pages-games\\Doom Eternal": [
+   null
+  ],
+  "installer.wants_dxvk": [
+   null
+  ],
+  "installer.wants_dxvk@G:Doom Eternal": [
+   null
+  ],
+  "diagnose._installed_at": [
+   0.0
+  ],
+  "diagnose._installed_at@%TEMP%\\dlss5-pages-games\\Doom Eternal": [
+   0.0
+  ],
+  "watch.last_sighting": [
+   {}
+  ],
+  "watch.last_sighting@%TEMP%\\dlss5-pages-games\\Doom Eternal": [
+   {}
+  ],
+  "mfg.applies": [
+   [
+    false,
+    "the game has no DLSS Frame Generation to unlock"
+   ]
+  ],
+  "du.load_cache": [
+   {}
+  ],
+  "prefs.is_renodx_sf": [
+   true
+  ],
+  "prefs.find_renodx": [
+   [
+    null,
+    []
+   ]
+  ],
+  "ownfg.available": [
+   []
+  ],
+  "gpu.no_dlss_here": [
+   null
+  ],
+  "installer.other_ngx_hooks": [
+   []
+  ],
+  "installer.other_ngx_hooks@%TEMP%\\dlss5-pages-games\\Doom Eternal": [
+   []
+  ],
+  "installer.plan": [
+   [
+    "ReShade (Vulkan layer)",
+    "ReShade shader headers",
+    "DLSS5-Feeder",
+    "LumeniteFX (motion vectors)",
+    "DLSS 5 add-on (renodx)",
+    "nvngx_dlssnr.dll",
+    "nvngx_dlss.dll",
+    "ReShade configuration",
+    "dlss5-feed.cfg"
+   ]
+  ],
+  "installer.plan@G:Doom Eternal": [
+   [
+    "ReShade (Vulkan layer)",
+    "ReShade shader headers",
+    "DLSS5-Feeder",
+    "LumeniteFX (motion vectors)",
+    "DLSS 5 add-on (renodx)",
+    "nvngx_dlssnr.dll",
+    "nvngx_dlss.dll",
+    "ReShade configuration",
+    "dlss5-feed.cfg"
+   ]
+  ],
+  "gpu.hdr_on": [
+   false
+  ],
+  "gpupref.other_gpu": [
+   "AMD"
+  ],
+  "gpupref.hybrid": [
+   true
+  ],
+  "profiles.list_profiles": [
+   [
+    "Quality",
+    "Balanced",
+    "Performance"
+   ]
+  ],
+  "art.peek@G:Cyberpunk 2077": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\Cyberpunk 2077\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "reengine.detected@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   false
+  ],
+  "games._recorded_exe@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   "Game.exe"
+  ],
+  "installer.wants_dxvk@G:Cyberpunk 2077": [
+   null
+  ],
+  "diagnose._installed_at@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   1795821881.0424852
+  ],
+  "watch.last_sighting@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   {}
+  ],
+  "watch.procs": [
+   []
+  ],
+  "installer.options_from_manifest": [
+   {
+    "provider": 3,
+    "renodx": null,
+    "renodx_local": null,
+    "dlssnr": null,
+    "dlss": null,
+    "dlssd": "",
+    "keep_game_dlss": true,
+    "feed": {},
+    "ignore_gpu_mismatch": false,
+    "path": "feeder",
+    "opti_proxy": "",
+    "opti_build": "",
+    "reshade_proxy": "dxgi.dll",
+    "native_dlss": false,
+    "upscaler": "",
+    "feeder_prerelease": false,
+    "feeder_tag": "",
+    "feed_helper": false,
+    "dxvk": false,
+    "nr": {},
+    "fg": false,
+    "mfg": false,
+    "vr": false,
+    "remix_swap": false,
+    "own_fg": "",
+    "gpu_pref": true
+   }
+  ],
+  "installer.options_from_manifest@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   {
+    "provider": 3,
+    "renodx": null,
+    "renodx_local": null,
+    "dlssnr": null,
+    "dlss": null,
+    "dlssd": "",
+    "keep_game_dlss": true,
+    "feed": {},
+    "ignore_gpu_mismatch": false,
+    "path": "feeder",
+    "opti_proxy": "",
+    "opti_build": "",
+    "reshade_proxy": "dxgi.dll",
+    "native_dlss": false,
+    "upscaler": "",
+    "feeder_prerelease": false,
+    "feeder_tag": "",
+    "feed_helper": false,
+    "dxvk": false,
+    "nr": {},
+    "fg": false,
+    "mfg": false,
+    "vr": false,
+    "remix_swap": false,
+    "own_fg": "",
+    "gpu_pref": true
+   }
+  ],
+  "installer.other_ngx_hooks@%TEMP%\\dlss5-pages-games\\Cyberpunk 2077": [
+   []
+  ],
+  "installer.plan@G:Cyberpunk 2077": [
+   [
+    "ReShade",
+    "ReShade shader headers",
+    "DLSS5-Feeder",
+    "LumeniteFX (motion vectors)",
+    "DLSS 5 add-on (renodx)",
+    "nvngx_dlssnr.dll",
+    "nvngx_dlss.dll",
+    "ReShade configuration",
+    "dlss5-feed.cfg"
+   ]
+  ],
+  "art.peek@G:The Witcher 3": [
+   {
+    "cover": null,
+    "hero": null,
+    "blur": null,
+    "logo": null,
+    "exe": "%TEMP%\\dlss5-pages-games\\The Witcher 3\\Game.exe",
+    "accent": null,
+    "chosen": false
+   }
+  ],
+  "reengine.detected@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   false
+  ],
+  "games._recorded_exe@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   "Game.exe"
+  ],
+  "installer.wants_dxvk@G:The Witcher 3": [
+   null
+  ],
+  "diagnose._installed_at@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   1795821881.044986
+  ],
+  "watch.last_sighting@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   {}
+  ],
+  "installer.options_from_manifest@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   {
+    "provider": 3,
+    "renodx": null,
+    "renodx_local": null,
+    "dlssnr": null,
+    "dlss": null,
+    "dlssd": "",
+    "keep_game_dlss": true,
+    "feed": {},
+    "ignore_gpu_mismatch": false,
+    "path": "optiscaler",
+    "opti_proxy": "dxgi.dll",
+    "opti_build": "",
+    "reshade_proxy": "",
+    "native_dlss": true,
+    "upscaler": "",
+    "feeder_prerelease": false,
+    "feeder_tag": "",
+    "feed_helper": false,
+    "dxvk": false,
+    "nr": {},
+    "fg": false,
+    "mfg": false,
+    "vr": false,
+    "remix_swap": false,
+    "own_fg": "",
+    "gpu_pref": true
+   }
+  ],
+  "installer.other_ngx_hooks@%TEMP%\\dlss5-pages-games\\The Witcher 3": [
+   [
+    "OptiScaler.ini",
+    "nvngx.dll"
+   ]
+  ],
+  "installer.plan@G:The Witcher 3": [
+   [
+    "OptiScaler (Dagherbou's DLSS-NR build)",
+    "nvngx_dlssnr.dll",
+    "OptiScaler configuration"
+   ]
+  ],
+  "library.FILE.is_file": [
+   true
+  ],
+  "sources.rhi_catalog": [
+   {
+    "renodx": [
+     {
+      "label": "4.7.0"
+     },
+     {
+      "label": "4.6.2"
+     },
+     {
+      "label": "4.55"
+     }
+    ],
+    "renodx_sf": [
+     {
+      "label": "sf-1.2"
+     }
+    ],
+    "dlssnr": [
+     {
+      "label": "310.4.0"
+     },
+     {
+      "label": "310.3.0"
+     }
+    ],
+    "dlss": [
+     {
+      "label": "310.4.0"
+     },
+     {
+      "label": "310.2.1"
+     }
+    ],
+    "dlssd": [
+     {
+      "label": "310.4.0"
+     }
+    ]
+   }
+  ],
+  "sources.feeder_releases": [
+   [
+    [
+     "1.18.0",
+     false
+    ],
+    [
+     "1.17.2",
+     false
+    ]
+   ]
+  ],
+  "community.fetch": [
+   {
+    "games": {
+     "game.exe": {
+      "routes": {
+       "feeder": {
+        "worked": 7,
+        "failed": 3
+       },
+       "optiscaler": {
+        "worked": 2,
+        "failed": 4
+       }
+      },
+      "drivers": {},
+      "measured": {
+       "feeder": {
+        "fps": 61,
+        "res": 75,
+        "n": 4
+       }
+      }
+     }
+    }
+   }
+  ],
+  "community.for_game": [
+   {
+    "routes": {
+     "feeder": {
+      "worked": 7,
+      "failed": 3
+     },
+     "optiscaler": {
+      "worked": 2,
+      "failed": 4
+     }
+    },
+    "drivers": {},
+    "measured": {
+     "feeder": {
+      "fps": 61,
+      "res": 75,
+      "n": 4
+     }
+    }
+   }
+  ],
+  "community.advice": [
+   []
+  ],
+  "community.class_line": [
+   ""
+  ],
+  "community.driver_note": [
+   ""
+  ],
+  "community.measured_note": [
+   ""
+  ],
+  "watch.Recorder": [
+   null
+  ],
+  "watch.Recorder.add": [
+   null
+  ],
+  "imaging.exe_icon": [
+   null
+  ],
+  "lookout.start": [
+   null
+  ],
+  "installer.install": [
+   {
+    "written": [
+     "dxgi.dll"
+    ],
+    "skipped": [],
+    "notes": [],
+    "warnings": [],
+    "components": {},
+    "preinstalled": [],
+    "sidelined": [],
+    "remix": {},
+    "gpu_pref": null
+   }
+  ],
+  "installer.uninstall": [
+   {
+    "removed": [],
+    "restored": [],
+    "notes": []
+   }
+  ],
+  "autopilot.plan": [
+   [
+    "feeder",
+    "optiscaler"
+   ]
+  ],
+  "autopilot.may_start": [
+   [
+    true,
+    ""
+   ]
+  ],
+  "autopilot.start": [
+   [
+    true,
+    "started"
+   ]
+  ],
+  "probe.read": [
+   {
+    "presents": 5400,
+    "effect_frames": 5300,
+    "techniques": [
+     "dlss5_feed.fx:Feed"
+    ],
+    "vram_used_mb": 7600,
+    "vram_budget_mb": 8000,
+    "reason": "shutdown"
+   }
+  ],
+  "benchmark.state": [
+   [
+    "ok",
+    {
+     "on": {
+      "avg_ms": 16.4,
+      "p1_low_ms": 25.0,
+      "frames": 3600
+     },
+     "off": {
+      "avg_ms": 11.1,
+      "frames": 5400
+     },
+     "width": 2560,
+     "height": 1440,
+     "api": "d3d12",
+     "seconds": 60
+    },
+    ""
+   ]
+  ],
+  "benchmark.request": [
+   1700000100
+  ],
+  "benchmark.cancel": [
+   true
+  ],
+  "installer.game_updated": [
+   {
+    "offer": true,
+    "text": "The game updated and took dxgi.dll out - put it back?"
+   }
+  ],
+  "installer.crash_offer": [
+   null
+  ],
+  "installer.worked_versions": [
+   [
+    "feeder 2.1.0"
+   ]
+  ],
+  "installer.repair": [
+   {
+    "written": [
+     "dxgi.dll"
+    ],
+    "notes": [],
+    "warnings": [],
+    "skipped": []
+   }
+  ],
+  "prefs.launch_args": [
+   "-dx12"
+  ],
+  "pe.cheeky_warning": [
+   ""
+  ],
+  "community.settings_of": [
+   {
+    "pr": 10
+   }
+  ],
+  "community.worked_settings": [
+   [
+    {
+     "pr": 10
+    },
+    7,
+    10
+   ]
+  ],
+  "community.page_settings": [
+   {
+    "preset": 10
+   }
+  ],
+  "sharecard.make": [
+   "C:\\Users\\x\\Pictures\\DLSS5-Autopilot\\game-card-20261213T120000Z.png"
+  ]
+ },
+ "clock": 1795821881.0486104
+}

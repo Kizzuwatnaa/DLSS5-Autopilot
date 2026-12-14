@@ -1,0 +1,35 @@
+{
+ "why": "restore original puts the game's own files back",
+ "fixture": "fixtures/dlss.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "not_called": "du.restore"
+   },
+   "why": "nothing restored yet"
+  },
+  {
+   "click": "restore original",
+   "kind": "Link"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "called": "du.restore"
+   },
+   "why": "the restore ran"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

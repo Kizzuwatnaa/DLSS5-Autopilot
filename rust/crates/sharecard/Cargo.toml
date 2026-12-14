@@ -1,0 +1,28 @@
+[package]
+name = "dlss5-sharecard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# core/sharecard.py: one PNG per game - on/off screenshot, clip frame,
+# benchmark, game, card, driver, route. Nothing is uploaded.
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-dlss.workspace = true
+dlss5-benchmark.workspace = true
+dlss5-prefs.workspace = true
+dlss5-video.workspace = true
+dlss5-child.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+chrono.workspace = true
+# PORTING.md rule 7: PNG in and out (the image crate is already in the
+# lock through the window), and the font outlines for the card's words
+# (skrifa is already in the lock through epaint); the rasteriser is ours.
+image = { version = "0.25", default-features = false, features = ["png"] }
+skrifa = "0.44"
+
+[[bin]]
+name = "probe-sharecard"
+path = "src/bin/probe-sharecard.rs"

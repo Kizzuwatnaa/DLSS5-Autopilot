@@ -23,7 +23,7 @@ from .process import _loaded_note
 
 __all__ = [
     "_analyse_optiscaler", "_analyse_remix", "_analyse_standalone", "_analyse_upstream",
-    "_analyse_uplift",
+    "_analyse_uplift", "_analyse_amd", "_analyse_foveated",
     "_check_inputs", "_last_run", "_opti_checklist", "_overlay_key",
     "_section"
 ]
@@ -765,9 +765,39 @@ def _analyse_uplift(rep: Report, rtext: str, install_dir: Path | None = None) ->
         return rep
     helper = line(r"Uplift's 64-bit helper (?:could not start|stopped|did not answer)[^\n]*")
     start = line(r"Uplift could not start on this [^\n]*")
+    # A lost device after NR ran is written in four shapes (1.8.0 and 2.0.0
+    # binaries); it comes before "ran", which every one of these follows.
+    lost = line(r"\[Uplift\] (?:warning: |error: )?((?:The game's device was removed|Device removed"
+                r"|The device was removed|Vulkan device lost|The game shut NVIDIA's NGX down)"
+                r"[^\n]*?(?:soon after|while) NR ran[^\n]*)")
+    if lost:
+        rep.add(BAD, lost.group(1).strip().rstrip(".") + ".",
+                "GITC-Uplift's own words: NR ran, then the game's graphics "
+                "device was lost. It keeps its DLSS placements off from the "
+                "next start; its tab in ReShade has 'Clear latch for next launch' "
+                "to try again.")
+        rep.verdict = ("GITC-Uplift ran NR and then the game's device was lost - "
+                       "press 'Clear latch for next launch' in its tab to try again.")
+        return rep
+    # 1.7.0 wrote "NR ran on the game's frame (API, bits)" once. 1.8.0 and
+    # 2.0.0 still carry that string but mostly write these two instead
+    # (#1001): "NR running: N frames with <motion> in T s, of a S s run"
+    # once a minute, and "NR diagnostic: enabled <API> evaluation recorded"
+    # per evaluation. On a 32-bit game the helper writes them, with
+    # "helper: " in front.
     ran = line(r"NR ran on the game's frame \(([^)\n]*)\)")
-    if ran:
-        rep.add(OK, f"NR ran on the game's frame ({ran.group(1)}).")
+    running = [m for m in re.finditer(
+        r"NR running: (\d+) frames with ([^\n]+?) in (\d+) s\b", rtext) if int(m.group(1)) > 0]
+    diag = line(r"NR diagnostic: enabled (D3D12|Vulkan) evaluation recorded")
+    if ran or running or diag:
+        api = ran.group(1) if ran else (
+            {"D3D12": "D3D12", "Vulkan": "Vulkan"}[diag.group(1)] if diag else "")
+        if running:
+            m = running[-1]
+            rep.add(OK, f"NR ran: {m.group(1)} frames in {m.group(3)} s with "
+                        f"{m.group(2)}" + (f" ({api})." if api else "."))
+        else:
+            rep.add(OK, f"NR ran on the game's frame ({api}).")
         rep.verdict = "Working."
         return rep
     if helper or start:
@@ -783,19 +813,53 @@ def _analyse_uplift(rep: Report, rtext: str, install_dir: Path | None = None) ->
     if reg:
         # Its switch is [Uplift] Enabled in the game's ReShade.ini, and the
         # add-on logs "Enabled set to N in ReShade.ini" when it is ticked.
-        # The log line is this session's; the file is the state now.
-        sw = line(r"Enabled set to (\w+) in ReShade\.ini")
-        switch = sw.group(1) if sw else None
-        if switch is None and install_dir is not None:
+        # The log line is this session's; the file is the state now. The
+        # hotkey says "Hotkey: NR enabled|disabled" instead.
+        sw = line(r"Enabled set to (\w+) in ReShade\.ini|Hotkey: NR (enabled|disabled)")
+        switch = (sw.group(1) or ("1" if sw.group(2) == "enabled" else "0")) if sw else None
+        start = None
+        if install_dir is not None:
             try:
                 from .. import reshade_ini as _ri
-                switch = _ri.Ini.load(Path(install_dir) / "ReShade.ini").get("Uplift", "Enabled")
+                _ini = _ri.Ini.load(Path(install_dir) / "ReShade.ini")
+                start = _ini.get("Uplift", "StartEnabled")
+                if switch is None:
+                    switch = _ini.get("Uplift", "Enabled")
             except Exception:
-                switch = None
+                start = None
+        # 2.0.0+ switches NR off at every start unless [Uplift]
+        # StartEnabled=1 (its own words below, src/addon/host_common.hpp),
+        # and writes Enabled=0 back. Only a later switch line that says on
+        # means it came back on in this session.
+        held = line(r"NR starts disabled: Enabled was 1 in ReShade\.ini and StartEnabled is off")
+        if held:
+            if not (sw and sw.start() > held.start()
+                    and (switch or "").strip().lower() in ("1", "true", "on")):
+                rep.add(WARN, "GITC-Uplift switched NR off at start: [Uplift] StartEnabled "
+                              "is not 1 in ReShade.ini.",
+                        "It starts every session with NR off unless that "
+                        "key is 1. Install again (it writes StartEnabled=1), or tick "
+                        "Enable in the GITC Uplift tab each time the game starts.")
+                rep.verdict = ("Loaded and set up; no neural frame yet - GITC-Uplift switched "
+                               "NR off at start ([Uplift] StartEnabled is not 1): install again, "
+                               "or tick Enable in its tab each session.")
+                return rep
+        _v2 = re.match(r"v?([0-9]+)", reg.group(1))
+        start_off = (install_dir is not None and _v2 is not None and int(_v2.group(1)) >= 2
+                     and (start or "").strip().lower() not in ("1", "true"))
         if (switch or "").strip().lower() in ("1", "true", "on"):
             rep.add(INFO, f"Enable is ticked in the GITC Uplift tab ([Uplift] Enabled={switch}).")
             rep.verdict = ("Switched on, but no frame got NR in this session - the "
                            "card at the top of the GITC Uplift tab says why.")
+            return rep
+        if start_off:
+            rep.add(WARN, "[Uplift] StartEnabled=1 is not in ReShade.ini.",
+                    "GITC-Uplift starts every session with NR off "
+                    "unless that key is 1. Install again (it writes it), or tick "
+                    "Enable in the GITC Uplift tab each time the game starts.")
+            rep.verdict = ("Loaded and set up; no neural frame yet - tick Enable in the "
+                           "GITC Uplift tab; without [Uplift] StartEnabled=1 (install "
+                           "again) it is off at every start.")
             return rep
         rep.verdict = ("Loaded and set up; no neural frame yet - open the GITC "
                        "Uplift tab in ReShade and tick Enable.")
@@ -1074,12 +1138,17 @@ def _analyse_standalone(rep: Report, since: float, reshade_ran: bool,
             rep.add(BAD, f"{', '.join(gone)} "
                          f"{'is' if len(gone) == 1 else 'are'} gone from "
                          f"reshade-shaders\\Shaders.",
-                    "The install wrote it there and it is no longer in the "
-                    "folder - antivirus quarantine, or the shader pack was "
-                    "tidied up. Without it the add-on runs on zero-motion "
-                    "guides and the picture ghosts. Install again.")
-            rep.verdict = ("The motion-vector shader was removed after the "
-                           "install - install again.")
+                    ("The install wrote it there and it is no longer in the "
+                     "folder" if len(gone) == 1 else
+                     "The install wrote them there and they are no longer in "
+                     "the folder")
+                    + " - antivirus quarantine, or the shader pack was "
+                    "tidied up. Without " + ("it" if len(gone) == 1 else "them")
+                    + " the add-on runs on zero-motion guides and the picture "
+                    "ghosts. Install again.")
+            rep.verdict = ("The motion-vector shader was removed after the install - install again."
+                           if len(gone) == 1 else
+                           "The motion-vector shaders were removed after the install - install again.")
             return rep
         rep.add(WARN, "Running on zero-motion guides - expect ghosting.",
                 "Both shaders are in the folder, so this is not a missing "
@@ -1145,4 +1214,191 @@ def _analyse_standalone(rep: Report, since: float, reshade_ran: bool,
                 f"reports the stage it is at and why. The tail of its log "
                 f"is in the bug report.")
         rep.verdict = "Inconclusive - the add-on attached but built nothing."
+    return rep
+
+
+def _analyse_amd(install_dir: Path, rep: Report, since: float, man: dict) -> Report:
+    """The amd route: DLSSNR-AMD writes dlssnr-amd.log beside the game.
+
+    Its words were read from the 0.1.1m1 add-on and plugin binaries; no
+    Radeon session has been read yet, so every line here is matched on its
+    shape and the absent log says only what it can (pending, not failed)."""
+    from .. import amdnr as _amd
+    rep.ran = False
+    log = install_dir / _amd.LOG
+    crash = install_dir / _amd.CRASH
+    text = _tail(log) if _fresh(log, since) else ""
+    sub = "OptiScaler plugin" if (install_dir / "OptiScaler.ini").is_file() \
+        and not (install_dir / _amd.ADDON64).is_file() \
+        and not (install_dir / _amd.ADDON32).is_file() else "ReShade add-on"
+    if _fresh(crash, since):
+        rep.ran = True
+        rep.add(BAD, "DLSSNR-AMD wrote a crash dump since the install "
+                     f"({_amd.CRASH}).",
+                "The game closed while DLSSNR-AMD was running. Its log, the "
+                "dump and the game's name belong in a report on "
+                "TheAutomatic/DLSSNR-AMD. To play meanwhile, uninstall from "
+                "here.")
+        rep.verdict = "DLSSNR-AMD crashed the game - see below."
+        return rep
+    if not text:
+        other = install_dir / ("OptiScaler.log" if sub == "OptiScaler plugin"
+                               else "ReShade.log")
+        if _fresh(other, since):
+            rep.ran = True
+            rep.add(BAD, f"The game ran, but DLSSNR-AMD wrote no {_amd.LOG}.",
+                    f"{other.name} is new since the install, so the "
+                    f"{'OptiScaler' if sub == 'OptiScaler plugin' else 'ReShade'} "
+                    f"it came with loaded; its {sub} did not. "
+                    + ("OptiScaler loads plugins only with LoadAsiPlugins=true "
+                       "in OptiScaler.ini and only once the game turns DLSS, "
+                       "FSR or XeSS on - turn it on in the game's settings."
+                       if sub == "OptiScaler plugin" else
+                       "ReShade lists the add-on on its Add-ons page; if it is "
+                       "missing there, install again."))
+            rep.verdict = f"DLSSNR-AMD's {sub} never loaded - see below."
+            return rep
+        rep.never_ran = True
+        rep.add(INFO, "The game has not been started since the install.",
+                f"DLSSNR-AMD writes {_amd.LOG} in the game folder on every "
+                f"start; there is none yet. Start the game once, then press "
+                f"'did it work?' again.")
+        rep.verdict = "Nothing to read yet - start the game once, then ask again."
+        return rep
+    rep.ran = True
+    seen = _amd.read_log(text)
+    if seen["why"]:
+        rep.add(BAD, "DLSSNR-AMD did not run NR: " + seen["why"].rstrip(".") + ".",
+                "Its own words from " + _amd.LOG + ". "
+                + ("RX 7000 and the Radeon 700M/800M graphics run NR only with "
+                   "ACO Mode on (End opens NR Control; in the ReShade route it "
+                   "is on the Add-ons page)."
+                   if "ACO" in seen["why"] else
+                   "Install again if it names a missing file; anything else "
+                   "belongs in a report on TheAutomatic/DLSSNR-AMD with this log."))
+        rep.verdict = "DLSSNR-AMD loaded and said why it would not run - see below."
+        return rep
+    if seen["ran"]:
+        rep.add(OK, "DLSSNR-AMD ran NR on the game's frames.")
+        rep.verdict = "Working: DLSSNR-AMD ran NR."
+        return rep
+    if seen["loaded"]:
+        rep.add(INFO, f"DLSSNR-AMD's {sub} loaded; its log shows no NR frame yet.",
+                "NR starts once the game draws its 3D scene"
+                + (" with DLSS, FSR or XeSS on" if sub == "OptiScaler plugin" else "")
+                + ". Play past the menus for a minute, then ask again.")
+        rep.verdict = "DLSSNR-AMD loaded - play past the menus, then ask again."
+        return rep
+    rep.add(INFO, f"{_amd.LOG} is new since the install and names neither a "
+                  f"loaded {sub} nor an NR frame.",
+            "This tool does not know every line this preview writes. Open the "
+            "log; NR Control (End) shows whether NR runs.")
+    rep.verdict = "DLSSNR-AMD wrote a log this tool cannot read - see below."
+    return rep
+
+
+FOV_DIR = "CheekyFoveatedDLSS"
+FOV_LOADER_LOG = "CheekyFoveatedDLSS-Loader.log"
+FOV_LOGS = ("CheekyFoveatedDLSS-Host.log", "CheekyFoveatedDLSS-Standalone.log")
+# the words of the lines the reader below uses, for the report's excerpt
+FOV_KEEP = ("cheeky:", "feature_create", "canonical", "another cheeky",
+            "startup stage", "dxgi2.dll")
+
+
+def _fov_line(text: str, *words: str) -> str:
+    """The last line holding every word (case ignored), or ""."""
+    hit = ""
+    for line in text.splitlines():
+        low = line.lower()
+        if all(w in low for w in words):
+            hit = line.strip()
+    return hit
+
+
+def _analyse_foveated(install_dir: Path, rep: Report, since: float, man: dict) -> Report:
+    """The foveated route: CheekyFoveatedDLSS writes its loader log beside
+    the loader and its host/standalone logs in its own folder (or, by its
+    docs, beside the exe). The words are its format strings, read from the
+    v0.7.0 binaries; no session has been read yet, so an absent or unread
+    log says only what it can (pending, not failed)."""
+    rep.ran = False
+    loader = install_dir / FOV_LOADER_LOG
+    ltext = _tail(loader) if _fresh(loader, since) else ""
+    texts = []
+    for n in FOV_LOGS:
+        for p in (install_dir / FOV_DIR / n, install_dir / n):
+            if _fresh(p, since):
+                texts.append(_tail(p))
+    text = "\n".join(texts)
+    if not ltext and not text:
+        rep.never_ran = True
+        rep.add(INFO, "The game has not been started since the install.",
+                f"CheekyFoveatedDLSS writes {FOV_LOADER_LOG} beside the game on "
+                f"every start; there is none yet. Start the game once, then "
+                f"press 'did it work?' again.")
+        rep.verdict = "Nothing to read yet - start the game once, then ask again."
+        return rep
+    rep.ran = True
+    if "cannot locate bootstrap dll" in ltext.lower() or "bootstrap path is too long" in ltext.lower():
+        rep.add(BAD, "CheekyFoveatedDLSS's loader could not find its host.",
+                f"Its own words from {FOV_LOADER_LOG}: "
+                + _fov_line(ltext, "cheeky:", "bootstrap")[:200]
+                + f". The {FOV_DIR} folder must sit beside the loader; "
+                  f"install again.")
+        rep.verdict = "CheekyFoveatedDLSS's loader ran but its host is missing - install again."
+        return rep
+    if not text:
+        rep.add(BAD, f"The loader ran, but CheekyFoveatedDLSS's host wrote no log.",
+                f"{FOV_LOADER_LOG} is new since the install and neither "
+                f"{FOV_LOGS[0]} nor {FOV_LOGS[1]} is. The tail of the loader "
+                f"log is in the bug report; it belongs in a report on "
+                f"ClarkCheekyKent/CheekyFoveatedDLSS.")
+        rep.verdict = "CheekyFoveatedDLSS's host never started - see below."
+        return rep
+    other = _fov_line(text, "another cheeky integration is loaded")
+    if other:
+        rep.add(BAD, "Two Cheeky integrations are loaded in this game.",
+                "Its own words: " + other[:200] + " Keep this one: remove the "
+                "other (a ReShade add-on, an OptiScaler plugin or UEVR's).")
+        rep.verdict = "Two CheekyFoveatedDLSS integrations - keep one, then restart the game."
+        return rep
+    bad = _fov_line(text, "canonical create", "result=0xbad0000b")
+    if bad:
+        rep.add(BAD, "CheekyFoveatedDLSS could not create its DLSS feature.",
+                "Its own words: " + bad[:200] + ". Its docs read 0xBAD0000B "
+                "here as a private feature creation failure, not a missing NR "
+                "DLL; the log belongs in a report on "
+                "ClarkCheekyKent/CheekyFoveatedDLSS.")
+        rep.verdict = "CheekyFoveatedDLSS attached but its DLSS feature failed - see below."
+        return rep
+    made = ""
+    for line in text.splitlines():
+        low = line.lower()
+        if "feature_create end" in low and "result=0x00000000" in low:
+            made = line.strip()
+    failed = _fov_line(text, "canonical evaluate failed")
+    if made and not failed:
+        rep.add(OK, "CheekyFoveatedDLSS hooked the game's DLSS.",
+                "Its own words: " + made[:200] + ". F8 opens its menu; "
+                "Alt+Shift+> switches its NR on and off.")
+        rep.verdict = "Working: CheekyFoveatedDLSS hooked the game's DLSS."
+        return rep
+    if failed:
+        rep.add(WARN, "CheekyFoveatedDLSS hooked the game's DLSS, but a frame failed.",
+                "Its own words: " + failed[:200] + ". The tail of its log is "
+                "in the bug report.")
+        rep.verdict = "CheekyFoveatedDLSS attached and a DLSS frame failed - see below."
+        return rep
+    refused = _fov_line(text, "feature_create end", "result=0x")
+    if refused:
+        rep.add(WARN, "CheekyFoveatedDLSS saw the game create DLSS, and the creation failed.",
+                "Its own words: " + refused[:200] + ". The game's own DLSS "
+                "did not start, so there was nothing to foveate; the tail of "
+                "its log is in the bug report.")
+        rep.verdict = "The game's DLSS failed to start under CheekyFoveatedDLSS - see below."
+        return rep
+    rep.add(INFO, "CheekyFoveatedDLSS started; its log shows no DLSS feature yet.",
+            "It works on the game's own DLSS: turn DLSS on in the game's "
+            "settings and play past the menus, then ask again. F8 opens its menu.")
+    rep.verdict = "CheekyFoveatedDLSS started - turn DLSS on in the game, then ask again."
     return rep

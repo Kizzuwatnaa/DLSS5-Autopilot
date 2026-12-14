@@ -1,0 +1,42 @@
+{
+ "why": "the two links open their pages",
+ "fixture": "fixtures/vr_none.json",
+ "page": "vr",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "click": "read reshade's own notes on vr",
+   "kind": "Link"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "opened_has": "reshade.me"
+   },
+   "why": "reshade's notes"
+  },
+  {
+   "click": "what this page is for",
+   "kind": "Link"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect": {
+    "opened_has": "docs/vr.md"
+   },
+   "why": "our docs"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

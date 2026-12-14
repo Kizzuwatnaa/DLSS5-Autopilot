@@ -1,0 +1,48 @@
+**Did the game start?** it never started
+
+**What happened**
+The installation process got stuck on 9% and eventually stopped.
+
+---
+- version: 2.1.1
+- gpu: NVIDIA GeForce RTX 5070 (sm_120), driver 616.56
+- game: ENSLAVED™: Odyssey to the West™ Premium Edition
+- exe: UnrealLightmass.exe
+- arch/api: 32-bit / DX9 (set by hand (detected DX9))
+- route: feeder
+
+**Files in the folder**
+- ReShade.ini: MISSING
+- nvngx_dlssnr.dll: MISSING
+- reshade-shaders/Shaders/DLSS5_Feed.fx: MISSING
+- install record: MISSING (no install recorded in this folder)
+
+**ReShade.log**
+```
+(none)
+```
+
+**dlss5-feed.log**
+```
+(none)
+```
+
+**Last error**
+```
+Traceback (most recent call last):
+  File "core\net.py", line 401, in download
+  File "http\client.py", line 479, in read
+  File "socket.py", line 720, in readinto
+  File "ssl.py", line 1251, in recv_into
+  File "ssl.py", line 1103, in read
+TimeoutError: The read operation timed out
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "core\installer.py", line 3832, in install
+  File "core\installer.py", line 3361, in dl
+  File "core\net.py", line 486, in download
+core.net.Unreachable: reshade.me: reshade.me did not answer in time (The read operation timed out). A slow or filtered connection. Try again in a few minutes or from another network; what already downloaded is kept.
+
+```

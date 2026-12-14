@@ -57,11 +57,19 @@ techs = R.split_list(R.Ini.load(d / "ReShadePreset.ini").get("", "Techniques"))
 assert techs == ["Clarity@Clarity.fx"], techs
 print("4) removal OK ->", techs)
 
-# 5) QuantMotion saglayicisi
+# 5) QuantMotion (4) is retired: not offered, no technique written, and an
+#    old install's technique is still ours to remove
+assert 4 not in R.PROVIDERS and 4 in R.RETIRED
 R.write_preset(d, 4)
 techs = R.split_list(R.Ini.load(d / "ReShadePreset.ini").get("", "Techniques"))
-assert techs[0] == "Lumenite_QuantMotion@lumenite_QuantMotion.fx", techs
-print("5) provider 4 OK ->", techs)
+assert "Lumenite_QuantMotion@lumenite_QuantMotion.fx" not in techs, techs
+pre = R.Ini.load(d / "ReShadePreset.ini")
+pre.set("", "Techniques", R.join_list([R.RETIRED[4]] + techs))
+pre.save(d / "ReShadePreset.ini")
+R.remove_our_techniques(d, 4)
+left = R.split_list(R.Ini.load(d / "ReShadePreset.ini").get("", "Techniques"))
+assert left == ["Clarity@Clarity.fx"], left
+print("5) provider 4 retired OK ->", techs)
 
 # 6) Saglayici 0 (kullanici kendi shaderini kurar) -> sadece feed eklenir
 R.remove_our_techniques(d)

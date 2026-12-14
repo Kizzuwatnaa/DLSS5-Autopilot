@@ -1,0 +1,22 @@
+[package]
+name = "dlss5-profiles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-installbase.workspace = true
+dlss5-prefs.workspace = true
+dlss5-net.workspace = true
+dlss5-update.workspace = true
+dlss5-reshade-ini.workspace = true
+dlss5-dlss.workspace = true
+dlss5-feedcfg.workspace = true
+dlss5-optiscaler.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+
+[[bin]]
+name = "probe-profiles"
+path = "src/bin/probe-profiles.rs"

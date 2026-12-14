@@ -1,0 +1,35 @@
+{
+ "why": "keep its own marks the game for update all",
+ "fixture": "fixtures/dlss.json",
+ "page": "dlss",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "not_called": "du.set_held"
+   },
+   "why": "nothing marked yet"
+  },
+  {
+   "click": "keep its own",
+   "kind": "Link"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "called": "du.set_held"
+   },
+   "why": "the mark was written"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

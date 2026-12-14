@@ -1,0 +1,17 @@
+{"why": "no card lights up under a pointer that did not move (cards drawn under it after a search is cleared); moving onto a card or the arrow keys light one, as Tk's <Enter> and keys do",
+ "fixture": "fixture_game.json",
+ "page": "library",
+ "scales": [1.0],
+ "steps": [
+  {"wait": 1500},
+  {"expect": {"absent": "focus ring", "kind": "Mark"}, "why": "no card is lit at start"},
+  {"type": "cyberpunk"}, {"wait": 800},
+  {"expect": {"absent": "Half-Life 2", "kind": "Item"}, "why": "the search left one card"},
+  {"move": [1057, 280]}, {"wait": 400},
+  {"expect": {"absent": "focus ring", "kind": "Mark"}, "why": "the pointer rests where no card is"},
+  {"key": "Escape"}, {"wait": 1000},
+  {"expect": {"exists": "Doom Eternal", "kind": "Item"}, "why": "the search is cleared and every card is back"},
+  {"expect": {"absent": "focus ring", "kind": "Mark"}, "why": "a card drawn under the still pointer is not lit"},
+  {"move": [1060, 285]}, {"wait": 500},
+  {"expect": {"exists": "focus ring", "kind": "Mark"}, "why": "moving onto a card lights it"},
+  {"quit": true}]}

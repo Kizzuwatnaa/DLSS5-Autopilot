@@ -1,0 +1,46 @@
+{
+ "why": "a project with no install says so and offers retry",
+ "fixture": "fixtures/remix.json",
+ "page": "remix",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "fake": {
+    "remixdl.install": [
+     {
+      "raise": "NotAModError",
+      "msg": "This project publishes no .zip release"
+     }
+    ]
+   }
+  },
+  {
+   "click": "download & install",
+   "kind": "Button"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect": {
+    "exists": "retry",
+    "kind": "Button"
+   },
+   "why": "the row offers retry"
+  },
+  {
+   "expect": {
+    "log_has": "no .zip release"
+   },
+   "why": "the reason is in the log"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

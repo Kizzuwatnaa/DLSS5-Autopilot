@@ -1,0 +1,11 @@
+{"why": "before / after without a pair: one shot cannot be swapped, a jpg cannot be exported",
+ "steps": [
+  {"wait": 800},
+  {"run": "compare.fixture", "arg": "one", "ms": 300}, {"until": "refresh", "ms": 4000}, {"wait": 800},
+  {"expect": {"enabled": "swap", "is": false}, "why": "one shot: nothing to swap"},
+  {"expect": {"enabled": "export png", "is": false}, "why": "one shot: nothing to export"},
+  {"click": "close", "kind": "Button"}, {"wait": 300},
+  {"run": "compare.fixture", "arg": "jpg", "ms": 300}, {"until": "refresh", "ms": 4000}, {"wait": 800},
+  {"expect": {"enabled": "swap", "is": true}, "why": "a png and a jpg are still a pair"},
+  {"expect": {"enabled": "export png", "is": false}, "why": "a jpg cannot be exported"},
+  {"quit": true}]}

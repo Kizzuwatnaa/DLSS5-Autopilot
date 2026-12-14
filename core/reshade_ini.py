@@ -19,7 +19,6 @@ from pathlib import Path
 # Provider number -> (label, technique entry or None, we install the shader)
 PROVIDERS = {
     3: ("LumeniteFX Kernel 2.0 (recommended)", "Lumenite_Kernel@lumenite_Kernel.fx", True),
-    4: ("LumeniteFX QuantMotion", "Lumenite_QuantMotion@lumenite_QuantMotion.fx", True),
     0: ("Generic texMotionVectors (qUINT etc. - install it yourself)", None, False),
     1: ("iMMERSE Launchpad (install it yourself)", None, False),
     # VORT Motion (Vortigern, MIT): optical-flow motion vectors from the
@@ -32,6 +31,11 @@ PROVIDERS = {
     # Direct3D 10 or Vulkan, so it is offered, not picked for anyone.
     5: ("Built in - DLSS5_Feed.fx's own (feeder 2.0.0 and newer)", None, False),
 }
+# No longer offered: the pinned LumeniteFX has no lumenite_QuantMotion.fx
+# (it became lumenite_PocketMV.fx, namespace PocketMV), and DLSS5_Feed.fx
+# reads QuantMotion::tFlow, which nothing provides (#101, #434). Installs
+# made with it still carry its technique, so uninstall keeps owning it.
+RETIRED = {4: "Lumenite_QuantMotion@lumenite_QuantMotion.fx"}
 # The feeder build that first carries provider 5.
 BUILTIN = 5
 BUILTIN_MIN = "v2.0.0"
@@ -207,14 +211,19 @@ def overlay_key_name(default: str = "Home") -> str:
     must not then be told to press one of them.
     """
     from . import prefs
+    # An overlay_key of Infinity/1e400 is no key (int() raised
+    # OverflowError out of every "press ..." text, and enable_nr with it),
+    # and a code outside a virtual key's 1-254 is the route's own key too:
+    # set_overlay_key writes nothing for it, so "0x-5" named a key that was
+    # never bound (reshade-key, the Rust port's answer since 2026-11).
     try:
         vk = int(prefs.get("overlay_key") or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         vk = 0
     # ROUTE_DEFAULT means "write nothing", and it is stored as 0. A hand
     # edited settings file can still carry the code itself, and the caller
     # knows which key its own route opens on, so it is the same answer.
-    if not vk:                    # ROUTE_DEFAULT: the caller's own key
+    if not 1 <= vk <= 0xFE:       # ROUTE_DEFAULT: the caller's own key
         return default
     for name, code in OVERLAY_KEYS.items():
         if code == vk:
@@ -225,6 +234,10 @@ def overlay_key_name(default: str = "Home") -> str:
 def set_overlay_key(game_dir: Path, vk: int) -> None:
     """Bind ReShade's overlay to `vk`. The three zeros are ctrl/shift/alt."""
     if not vk:
+        return
+    # A code a virtual key can be (1-254); a negative or too-large one wrote
+    # "-5,0,0,0", a binding ReShade cannot open on (reshade-key).
+    if isinstance(vk, int) and not 1 <= vk <= 0xFE:
         return
     p = Path(game_dir) / "ReShade.ini"
     if not p.is_file():
@@ -380,24 +393,130 @@ def starts_off(exe_name: str) -> bool:
     return str(exe_name or "").strip().lower() in START_OFF_EXES
 
 
-def enable_renodx_dlss_nr(game_dir: Path, exe_name: str = "") -> bool:
-    """Ask ShortFuse's renodx-dlss add-on for neural rendering up front.
+def enable_renodx_dlss_nr(game_dir: Path, exe_name: str = "") -> str:
+    """The hook stage of ShortFuse's renodx-dlss add-on, for the games that
+    need it held.
 
-    The add-on keeps its settings in ReShade.ini under [RENODX-DLSS]; the key
-    is what its overlay toggles. Only set when absent, so a user who turned it
-    off on purpose is not overruled. For a game in START_OFF_EXES the hook
-    stage starts at 0 instead, and the overlay switches it on. Returns
-    "set" when 0 was written, "kept" when a stage was already there (it is
-    left alone), "" for every other game.
+    The add-on starts neural rendering by itself: the renodx route worked
+    40 of 49 times while the key this used to write (NeuralRenderingEnabled)
+    was read by no build at all (_research/AYAR-DENETIMI.md row 36). A stage
+    written for every game would override the add-on's own per-game default,
+    and #886 shows a non-zero stage at start closes Mafia II. So only a game
+    in START_OFF_EXES gets DirectNeuralRenderingHookStage=0 under
+    [RENODX-DLSS], and the overlay switches it on. Returns "set" when 0 was
+    written, "kept" when a stage was already there (it is left alone), ""
+    for every other game - whose ReShade.ini is not touched.
     """
+    if not starts_off(exe_name):
+        return ""
     p = game_dir / "ReShade.ini"
     ini = Ini.load(p)
-    ini.set_default("RENODX-DLSS", "NeuralRenderingEnabled", "1")
-    held = ""
-    if starts_off(exe_name):
-        held = ("kept" if ini.get("RENODX-DLSS", "DirectNeuralRenderingHookStage")
-                not in (None, "") else "set")
-        ini.set_default("RENODX-DLSS", "DirectNeuralRenderingHookStage", "0")
+    held = ("kept" if ini.get(SF_SECTION, SF_HOOK_KEY) not in (None, "") else "set")
+    ini.set_default(SF_SECTION, SF_HOOK_KEY, "0")
+    ini.save(p)
+    return held
+
+
+# renodx-dlss SF keeps its settings under this section of ReShade.ini; the
+# stage key is its own "hook nothing yet" at 0.
+SF_SECTION = "RENODX-DLSS"
+SF_HOOK_KEY = "DirectNeuralRenderingHookStage"
+
+# 3.0, "test without DLSS": each add-on's own off switch - the one it reads,
+# so the loader and ReShade still go in and only the neural pass stays off.
+# renodx-dlss5 (native, bridge, feeder): [RenoDX.DLSS5] NeuralUplift=0;
+# renodx-dlss SF: the hook stage at 0; GITC-Uplift: [Uplift] StartEnabled
+# with any value but 1 starts every session with NR off.
+NR_SWITCHES = {"renodx-dlss5": ("RenoDX.DLSS5", "NeuralUplift"),
+               "renodx-sf": (SF_SECTION, SF_HOOK_KEY),
+               "uplift": ("Uplift", "StartEnabled")}
+
+
+def set_nr_switch(game_dir: Path, addon: str, on: bool, exe_name: str = "") -> str:
+    """Force one add-on's own NR switch, whatever is there; the line for the log.
+
+    Off writes the off value. On is for the install after one that switched
+    it off: NeuralUplift=1 and StartEnabled=1 go back, and the SF stage is
+    taken out so the add-on's own default applies again - except on a game in
+    START_OFF_EXES, which keeps its 0.
+    """
+    sec, key = NR_SWITCHES[addon]
+    p = Path(game_dir) / "ReShade.ini"
+    ini = Ini.load(p)
+    if addon == "renodx-sf" and on and not starts_off(exe_name):
+        for name, kv in ini.sections:
+            if name.lower() == sec.lower():
+                kv[:] = [e for e in kv if e[0].lower() != key.lower()]
+        line = f"[{sec}] {key} taken out (the add-on's own default)"
+    else:
+        value = "0" if not on or addon == "renodx-sf" else "1"
+        ini.set(sec, key, value)
+        line = f"[{sec}] {key}={value}"
+    ini.save(p)
+    return line
+
+
+# 3.0, the look of the pass on renodx-dlss SF: the dials its pinned build
+# (26.1025.0009) reads, by the name its overlay shows. Each slider runs 0 to 1
+# there ("the normalized range 0 to 1"); a value is handed in as a whole
+# percent and written as 0.00-1.00, so nothing here rounds a float. Character
+# Mask is a switch. GlobalToneStrength is in SF 0.51 only - the build that
+# installs reads no such key, so it is not offered.
+LOOK_KEYS = {"LocalToneStrength": "DirectNeuralRenderingLocalToneStrength",       # Tone Intensity
+             "SkinStructureStrength": "DirectNeuralRenderingSkinStructureStrength",  # Character Intensity
+             "AutoMask": "DirectNeuralRenderingAutoMask"}                        # Character Mask
+LOOK_SWITCHES = ("AutoMask",)
+
+
+def look_value(name: str, v) -> str | None:
+    """The text written for one look dial, or None when it is not one."""
+    if name not in LOOK_KEYS or isinstance(v, bool) or not isinstance(v, int):
+        if name in LOOK_SWITCHES and isinstance(v, bool):
+            return "1" if v else "0"
+        return None
+    if name in LOOK_SWITCHES:
+        return "1" if v else "0"
+    n = max(0, min(100, v))
+    return f"{n // 100}.{n % 100:02d}"
+
+
+def write_look(game_dir: Path, look: dict) -> list[str]:
+    """Write the look dials given into [RENODX-DLSS]; "Key=value" for each."""
+    out = []
+    if not isinstance(look, dict) or not look:
+        return out
+    p = Path(game_dir) / "ReShade.ini"
+    ini = Ini.load(p)
+    for name in LOOK_KEYS:
+        if name not in look:
+            continue
+        text = look_value(name, look[name])
+        if text is None:
+            continue
+        ini.set(SF_SECTION, LOOK_KEYS[name], text)
+        out.append(f"{LOOK_KEYS[name]}={text}")
+    if out:
+        ini.save(p)
+    return out
+
+
+# GITC-Uplift 2.0.0 and later switch NR off at every start ("NR starts
+# disabled in every session") unless [Uplift] StartEnabled=1 is in
+# ReShade.ini; the add-on then writes Enabled=0 back (src/addon/
+# host_common.hpp, ApplyStartEnabled). Without the key a tick in its tab
+# lasts one session.
+UPLIFT_SECTION = "Uplift"
+UPLIFT_START_KEY = "StartEnabled"
+
+
+def enable_uplift_start(game_dir: Path) -> str:
+    """[Uplift] StartEnabled=1, only when absent: a value already there was
+    put by the person and is left. "set" when written, "kept" otherwise."""
+    p = game_dir / "ReShade.ini"
+    ini = Ini.load(p)
+    held = "kept" if ini.get(UPLIFT_SECTION, UPLIFT_START_KEY) not in (None, "") else "set"
+    if held == "set":
+        ini.set(UPLIFT_SECTION, UPLIFT_START_KEY, "1")
     ini.save(p)
     return held
 
@@ -462,8 +581,13 @@ def remove_our_techniques(game_dir: Path, provider: int | None = None) -> None:
         # branch stripped them (2.1.1).
         ours = {FEED_TECHNIQUE, *FEED_EXTRA} | (
             {PROVIDERS[provider][1]} if PROVIDERS[provider][1] else set())
+    elif provider in RETIRED:
+        ours = {FEED_TECHNIQUE, *FEED_EXTRA, RETIRED[provider]}
     else:
-        ours = {FEED_TECHNIQUE, *FEED_EXTRA} | {v[1] for k, v in PROVIDERS.items() if v[1] and k in (3, 4)}
+        ours = ({FEED_TECHNIQUE, *FEED_EXTRA, PROVIDERS[3][1]}
+                | set(RETIRED.values()))
+    # the highlight-protect pass is ours on every route that wrote it (3.0)
+    ours |= {HP_TECHNIQUE, HP_BEFORE}
     ini = Ini.load(p)
     changed = False
     for key in ("Techniques", "TechniqueSorting"):
@@ -476,3 +600,80 @@ def remove_our_techniques(game_dir: Path, provider: int | None = None) -> None:
             changed = True
     if changed:
         ini.save(p)
+
+
+# 3.0, the Look panel's second half: our own DLSS5_HighlightProtect.fx
+# (src/shaders, MIT) soft-clips the highlights the neural pass blows out.
+# Off by default - its techniques are in the list only once switched on.
+# On the feeder route _Before sits right above DLSS5_Feed (the frame before
+# the pass) and the protect pass right below DLSS5_Feed and its own extra
+# techniques: the add-on runs NR right after DLSS5_Feed, and everything
+# below it is applied to the neural output. Anywhere else (the bridge runs
+# NR inside the game's frame, before every effect) the protect pass goes
+# last, with no _Before and HP_UseBefore=0.
+HP_EFFECT = "DLSS5_HighlightProtect.fx"
+HP_TECHNIQUE = "DLSS5_HighlightProtect@DLSS5_HighlightProtect.fx"
+HP_BEFORE = "DLSS5_HighlightProtect_Before@DLSS5_HighlightProtect.fx"
+HP_DIALS = {"strength": "HP_Strength", "threshold": "HP_Threshold"}
+HP_USE_BEFORE = "HP_UseBefore"
+# whole percents, as the shader's own slider ranges
+HP_RANGES = {"strength": (0, 100), "threshold": (50, 98)}
+
+
+def hp_value(name: str, v) -> str | None:
+    """A dial handed in as a whole percent, written as 0.00-1.00 inside its
+    slider's range; None when it is not one."""
+    if name not in HP_DIALS or isinstance(v, bool) or not isinstance(v, int):
+        return None
+    lo, hi = HP_RANGES[name]
+    n = max(lo, min(hi, v))
+    return f"{n // 100}.{n % 100:02d}"
+
+
+def highlight_protect_order(items: list[str], on: bool) -> list[str]:
+    """A technique list with the two highlight-protect techniques placed
+    (on) or taken out (off); every other entry keeps its order."""
+    rest = [t for t in items if t not in (HP_TECHNIQUE, HP_BEFORE)]
+    if not on:
+        return rest
+    if FEED_TECHNIQUE in rest:
+        rest.insert(rest.index(FEED_TECHNIQUE), HP_BEFORE)
+        last = max(i for i, t in enumerate(rest) if t in (FEED_TECHNIQUE, *FEED_EXTRA))
+        rest.insert(last + 1, HP_TECHNIQUE)
+        return rest
+    return rest + [HP_TECHNIQUE]
+
+
+def write_highlight_protect(game_dir: Path, on: bool, dials: dict | None = None) -> list[str]:
+    """Switch DLSS5_HighlightProtect on or off in ReShadePreset.ini, and on
+    write the dials given (whole percents: strength 0-100, threshold 50-98)
+    and HP_UseBefore for the route the list shows. A line per change;
+    nothing written (and [] back) when there was nothing to change."""
+    p = Path(game_dir) / "ReShadePreset.ini"
+    if not on and not p.is_file():
+        return []
+    ini = Ini.load(p)
+    out: list[str] = []
+    for key in ("Techniques", "TechniqueSorting"):
+        raw = ini.get("", key)
+        if raw is None and (key == "TechniqueSorting" or not on):
+            continue
+        items = split_list(raw or "")
+        new = highlight_protect_order(items, on)
+        if new != items:
+            ini.set("", key, join_list(new))
+            out.append(f"{key}: {HP_TECHNIQUE.split('@')[0]} {'on' if on else 'off'}")
+    if on:
+        feeder = FEED_TECHNIQUE in split_list(ini.get("", "Techniques") or "")
+        want = {HP_USE_BEFORE: "1" if feeder else "0"}
+        for name, key in HP_DIALS.items():
+            text = hp_value(name, dials.get(name)) if isinstance(dials, dict) and name in dials else None
+            if text is not None:
+                want[key] = text
+        for key, text in want.items():
+            if ini.get(HP_EFFECT, key) != text:
+                ini.set(HP_EFFECT, key, text)
+                out.append(f"{key}={text}")
+    if out:
+        ini.save(p)
+    return out

@@ -1,0 +1,76 @@
+{
+ "why": "at 350% the player's buttons wrap to whole rows instead of running off the right edge",
+ "fixture": "fixtures/video_player.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "whole": "Button",
+    "label": "open the player"
+   },
+   "why": "the first row is whole"
+  },
+  {
+   "expect": {
+    "whole": "Button",
+    "label": "neural rendering"
+   },
+   "why": "the toggle wrapped inside the window"
+  },
+  {
+   "wheel": "open the player",
+   "kind": "Button",
+   "dy": 1
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "whole": "Button",
+    "label": "settings"
+   },
+   "why": "scrolled, settings is whole"
+  },
+  {
+   "expect": {
+    "count_min": 1,
+    "kind": "Button",
+    "label": "settings"
+   },
+   "why": "and on screen"
+  },
+  {
+   "wheel": "settings",
+   "kind": "Button",
+   "dy": 2
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "whole": "Button",
+    "label": "download, then play"
+   },
+   "why": "the link row is whole"
+  },
+  {
+   "expect": {
+    "count_min": 1,
+    "kind": "Button",
+    "label": "download, then play"
+   },
+   "why": "and on screen"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  3.5
+ ]
+}

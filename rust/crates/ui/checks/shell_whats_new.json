@@ -1,0 +1,200 @@
+{
+ "why": "What's new: shown at an upgrade's first start; closes on Esc, a click outside and its close button; reopens from help; its actions open what they name; the help menu draws key hints",
+ "fixture": "fixture_whats_new.json",
+ "page": "library",
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "whatsnew",
+    "kind": "Mark"
+   },
+   "why": "an upgrade's first start shows the card"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "expect": {
+    "absent": "whatsnew",
+    "kind": "Mark"
+   },
+   "why": "Esc closes it"
+  },
+  {
+   "click": "nav_help"
+  },
+  {
+   "expect": {
+    "exists": "key ctrl+k",
+    "kind": "Mark"
+   },
+   "why": "the help menu draws the palette's key hint"
+  },
+  {
+   "expect": {
+    "exists": "log doctor",
+    "kind": "MenuRow"
+   },
+   "why": "the log doctor is in help"
+  },
+  {
+   "click": "what's new",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "whatsnew",
+    "kind": "Mark"
+   },
+   "why": "help > what's new opens it again"
+  },
+  {
+   "press_at": [
+    190,
+    940
+   ]
+  },
+  {
+   "wait": 200
+  },
+  {
+   "expect": {
+    "absent": "whatsnew",
+    "kind": "Mark"
+   },
+   "why": "a click outside closes it"
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "and goes nowhere"
+  },
+  {
+   "click": "nav_help"
+  },
+  {
+   "click": "what's new",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "whatsnew close",
+   "kind": "Mark"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "expect": {
+    "absent": "whatsnew",
+    "kind": "Mark"
+   },
+   "why": "its close button closes it"
+  },
+  {
+   "click": "nav_help"
+  },
+  {
+   "click": "what's new",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "wheel": "whatsnew",
+   "kind": "Mark",
+   "dy": 10
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "choose",
+   "kind": "Link"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "English",
+    "kind": "MenuRow"
+   },
+   "why": "'choose' opens the language menu"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "click": "nav_help"
+  },
+  {
+   "click": "what's new",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "wheel": "whatsnew",
+   "kind": "Mark",
+   "dy": 10
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "open",
+   "kind": "Link",
+   "nth": 0
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "page": "captures"
+   },
+   "why": "captures' 'open' opens the captures page"
+  },
+  {
+   "click": "nav_help"
+  },
+  {
+   "click": "log doctor",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "opened_has": "/doctor/"
+   },
+   "why": "log doctor opens the site's doctor page"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

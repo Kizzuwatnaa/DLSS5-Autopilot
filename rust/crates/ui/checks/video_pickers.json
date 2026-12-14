@@ -1,0 +1,45 @@
+{
+ "why": "a picker left empty starts nothing",
+ "fixture": "fixtures/video_player.json",
+ "page": "video",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "answer": false
+  },
+  {
+   "click": "open a video file...",
+   "kind": "Link"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "not_called": "video.launch"
+   },
+   "why": "no file, nothing played"
+  },
+  {
+   "click": "pick a video and render it",
+   "kind": "Button"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "not_called": "video.process"
+   },
+   "why": "no file, nothing rendered"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0
+ ]
+}

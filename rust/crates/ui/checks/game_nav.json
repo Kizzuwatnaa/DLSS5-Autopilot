@@ -1,0 +1,16 @@
+{"why": "the game page's ways back: the games button, Esc and Backspace each lead to the library",
+ "fixture": "fixture_game.json",
+ "steps": [
+  {"wait": 1200},
+  {"open": 3}, {"wait": 800},
+  {"expect": {"page": "game"}, "why": "a game opens on its page"},
+  {"expect": {"exists": "games", "kind": "Button"}, "why": "the back button is drawn"},
+  {"click": "games", "kind": "Button"},
+  {"expect": {"page": "library"}, "why": "the games button goes to the library"},
+  {"open": 3}, {"wait": 800},
+  {"key": "Escape"},
+  {"expect": {"page": "library"}, "why": "esc goes back to the library"},
+  {"open": 3}, {"wait": 800},
+  {"key": "Backspace"},
+  {"expect": {"page": "library"}, "why": "backspace goes back to the library"},
+  {"quit": true}]}

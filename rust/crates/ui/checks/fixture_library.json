@@ -1,0 +1,240 @@
+{
+ "games": [
+  {
+   "name": "Cyberpunk 2077",
+   "folder": "C:/Games/libcheck/g0",
+   "exe": "C:/Games/libcheck/g0/game.exe",
+   "api": "dx12",
+   "bitness": "64",
+   "source": "steam"
+  },
+  {
+   "name": "Alan Wake 2",
+   "folder": "C:/Games/libcheck/g1",
+   "exe": "C:/Games/libcheck/g1/game.exe",
+   "api": "dx12",
+   "bitness": "64",
+   "source": "steam"
+  },
+  {
+   "name": "Hades II",
+   "folder": "C:/Games/libcheck/g2",
+   "exe": "C:/Games/libcheck/g2/game.exe",
+   "api": "dx12",
+   "bitness": "64",
+   "source": "steam"
+  },
+  {
+   "name": "Control",
+   "folder": "C:/Games/libcheck/g3",
+   "exe": "C:/Games/libcheck/g3/game.exe",
+   "api": "dx12",
+   "bitness": "32",
+   "source": "steam"
+  },
+  {
+   "name": "Starfield",
+   "folder": "C:/Games/libcheck/g4",
+   "exe": "C:/Games/libcheck/g4/game.exe",
+   "api": "dx12",
+   "bitness": "64",
+   "source": "steam"
+  },
+  {
+   "name": "A Very Long Game Name That Will Not Fit On The Card",
+   "folder": "C:/Games/libcheck/g5",
+   "exe": "C:/Games/libcheck/g5/game.exe",
+   "api": "dx12",
+   "bitness": "64",
+   "source": "steam"
+  },
+  {
+   "name": "Baldur's Gate 3",
+   "folder": "C:/Games/libcheck/g6",
+   "exe": "C:/Games/libcheck/g6/game.exe",
+   "api": "dx12",
+   "bitness": "64",
+   "source": "steam"
+  },
+  {
+   "name": "Elden Ring",
+   "folder": "C:/Games/libcheck/g7",
+   "exe": "C:/Games/libcheck/g7/game.exe",
+   "api": "dx12",
+   "bitness": "64",
+   "source": "steam"
+  }
+ ],
+ "answers": {
+  "library.load": [
+   {
+    "games": [
+     {
+      "g": 0
+     },
+     {
+      "g": 1
+     },
+     {
+      "g": 2
+     },
+     {
+      "g": 3
+     },
+     {
+      "g": 4
+     },
+     {
+      "g": 5
+     },
+     {
+      "g": 6
+     },
+     {
+      "g": 7
+     }
+    ],
+    "rows": [
+     [
+      [
+       "C:/Games/libcheck/g0",
+       "C:/Games/libcheck/g0/game.exe"
+      ],
+      false
+     ],
+     [
+      [
+       "C:/Games/libcheck/g1",
+       "C:/Games/libcheck/g1/game.exe"
+      ],
+      false
+     ],
+     [
+      [
+       "C:/Games/libcheck/g2",
+       "C:/Games/libcheck/g2/game.exe"
+      ],
+      false
+     ],
+     [
+      [
+       "C:/Games/libcheck/g3",
+       "C:/Games/libcheck/g3/game.exe"
+      ],
+      false
+     ],
+     [
+      [
+       "C:/Games/libcheck/g4",
+       "C:/Games/libcheck/g4/game.exe"
+      ],
+      false
+     ],
+     [
+      [
+       "C:/Games/libcheck/g5",
+       "C:/Games/libcheck/g5/game.exe"
+      ],
+      false
+     ],
+     [
+      [
+       "C:/Games/libcheck/g6",
+       "C:/Games/libcheck/g6/game.exe"
+      ],
+      false
+     ],
+     [
+      [
+       "C:/Games/libcheck/g7",
+       "C:/Games/libcheck/g7/game.exe"
+      ],
+      false
+     ]
+    ],
+    "changed": []
+   }
+  ],
+  "games.quick_scan": [
+   {
+    "gs": [
+     {
+      "g": 0
+     },
+     {
+      "g": 1
+     },
+     {
+      "g": 2
+     },
+     {
+      "g": 3
+     },
+     {
+      "g": 4
+     },
+     {
+      "g": 5
+     },
+     {
+      "g": 6
+     },
+     {
+      "g": 7
+     }
+    ],
+    "fresh": []
+   }
+  ],
+  "games.scan_all": [
+   {
+    "gs": [
+     {
+      "g": 0
+     },
+     {
+      "g": 1
+     },
+     {
+      "g": 2
+     },
+     {
+      "g": 3
+     },
+     {
+      "g": 4
+     },
+     {
+      "g": 5
+     },
+     {
+      "g": 6
+     },
+     {
+      "g": 7
+     }
+    ]
+   }
+  ],
+  "art.find": [
+   {
+    "accent": "#4fa3e0",
+    "cover": ""
+   }
+  ],
+  "art.peek": [
+   null
+  ],
+  "art.retry": [
+   null
+  ],
+  "art.peek@G:Starfield": [
+   {
+    "chosen": true
+   }
+  ],
+  "art.reset": [
+   null
+  ]
+ }
+}

@@ -1,0 +1,56 @@
+# Stand-in for windows-sys 0.59 in the log doctor's wasm build ONLY.
+# build-wasm.sh patches it in a staged copy of the workspace; the real
+# workspace never sees it. Every use of windows-sys in the crates the
+# diagnosis needs is behind cfg(windows), so on wasm32 nothing is used -
+# but windows-sys itself does not compile there (its structs are defined
+# per x86/x86_64/aarch64 only).
+[package]
+name = "windows-sys"
+version = "0.59.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = []
+Win32 = []
+Wdk = []
+Win32_Foundation = []
+Win32_Globalization = []
+Win32_Graphics = []
+Win32_Graphics_Dwm = []
+Win32_Graphics_Gdi = []
+Win32_Graphics_GdiPlus = []
+Win32_Security = []
+Win32_Storage = []
+Win32_Storage_FileSystem = []
+Win32_Storage_Xps = []
+Win32_System = []
+Win32_System_Com = []
+Win32_System_Console = []
+Win32_System_DataExchange = []
+Win32_System_Diagnostics = []
+Win32_System_Diagnostics_ToolHelp = []
+Win32_System_Environment = []
+Win32_System_IO = []
+Win32_System_LibraryLoader = []
+Win32_System_Memory = []
+Win32_System_ProcessStatus = []
+Win32_System_Registry = []
+Win32_System_Threading = []
+Win32_UI = []
+Win32_UI_Controls = []
+Win32_UI_Controls_Dialogs = []
+Win32_UI_HiDpi = []
+Win32_UI_Input = []
+Win32_UI_Input_KeyboardAndMouse = []
+Win32_UI_Shell = []
+Win32_UI_Shell_Common = []
+Win32_UI_WindowsAndMessaging = []
+Win32_Networking = []
+Win32_Networking_WinSock = []
+Win32_System_SystemInformation = []
+Win32_System_Pipes = []
+Win32_System_WindowsProgramming = []

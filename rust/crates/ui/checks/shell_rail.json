@@ -1,0 +1,115 @@
+{
+ "why": "every rail item opens its page; the logo and ctrl+h go home; backspace goes back",
+ "steps": [
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "opens on the library"
+  },
+  {
+   "click": "nav_dlss"
+  },
+  {
+   "expect": {
+    "page": "dlss"
+   },
+   "why": "rail: dlss"
+  },
+  {
+   "click": "nav_video"
+  },
+  {
+   "expect": {
+    "page": "video"
+   },
+   "why": "rail: video"
+  },
+  {
+   "click": "nav_remix"
+  },
+  {
+   "expect": {
+    "page": "remix"
+   },
+   "why": "rail: remix"
+  },
+  {
+   "click": "nav_vr"
+  },
+  {
+   "expect": {
+    "page": "vr"
+   },
+   "why": "rail: vr"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "expect": {
+    "page": "remix"
+   },
+   "why": "backspace goes back"
+  },
+  {
+   "key": "H",
+   "mods": "ctrl"
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "ctrl+h goes home"
+  },
+  {
+   "click": "nav_dlss"
+  },
+  {
+   "click": "nav_library"
+  },
+  {
+   "expect": {
+    "page": "library"
+   },
+   "why": "rail: games"
+  },
+  {
+   "click": "nav_deck"
+  },
+  {
+   "expect": {
+    "page": "deck"
+   },
+   "why": "rail: deck"
+  },
+  {
+   "click": "nav_captures"
+  },
+  {
+   "expect": {
+    "page": "captures"
+   },
+   "why": "rail: captures"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "expect": {
+    "page": "deck"
+   },
+   "why": "backspace goes back from captures"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0,
+  1.5
+ ]
+}

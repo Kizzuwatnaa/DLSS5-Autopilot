@@ -1,0 +1,14 @@
+{"why": "the page's scrollbar thumb shows whenever the content overflows, with the pointer away from it (Tk draws it always); a short page has none",
+ "fixture": "fixture_game.json",
+ "scales": [1.0],
+ "steps": [
+  {"wait": 1200},
+  {"open": 3}, {"wait": 1000},
+  {"click": "settings", "kind": "Button"}, {"wait": 800},
+  {"move": [300, 300]}, {"wait": 400},
+  {"expect": {"exists": "reset to auto", "kind": "Link"}, "why": "the settings panel is open"},
+  {"expect": {"exists": "scroll thumb", "kind": "Mark"}, "why": "the open panel overflows the window: the thumb is drawn without hovering it"},
+  {"key": "Escape"}, {"wait": 500},
+  {"page": "video"}, {"wait": 1200},
+  {"expect": {"absent": "scroll thumb", "kind": "Mark"}, "why": "a page that fits has no thumb"},
+  {"quit": true}]}

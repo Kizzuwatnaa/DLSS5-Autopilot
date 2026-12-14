@@ -1,0 +1,18 @@
+{"why": "3.0 rows in the settings: probe, test without DLSS 5, protect highlights with its dials, launch arguments, and the per-group reset",
+ "fixture": "fixture_game30.json",
+ "scales": [1.0, 3.5],
+ "steps": [
+  {"wait": 1200},
+  {"open": 1}, {"wait": 1500},
+  {"click": "settings", "kind": "Button"}, {"wait": 700},
+  {"expect": {"exists": "in-game probe", "kind": "Toggle"}, "why": "the probe can be turned off"},
+  {"expect": {"exists": "test without DLSS 5", "kind": "Toggle"}, "why": "the nr-off switch"},
+  {"expect": {"exists": "protect highlights", "kind": "Toggle"}, "why": "highlight protect on the feeder route"},
+  {"click": "protect highlights", "kind": "Toggle"}, {"wait": 600},
+  {"expect": {"count_min": 2, "kind": "Slider"}, "why": "its two dials appear (strength, from brightness)"},
+  {"expect": {"exists": "reset", "kind": "Link"}, "why": "the look group changed: its reset shows"},
+  {"click": "reset", "kind": "Link"}, {"wait": 600},
+  {"expect": {"enabled": "protect highlights", "kind": "Toggle"}, "why": "reset left the row in place"},
+  {"expect": {"exists": "edit", "kind": "Link"}, "why": "launch arguments can be edited"},
+  {"expect": {"absent": "report it"}, "why": "no internal error"},
+  {"quit": true}]}

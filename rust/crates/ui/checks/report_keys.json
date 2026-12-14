@@ -1,0 +1,12 @@
+{"why": "the report questions answer to ctrl+1..3 and ctrl+enter while the caret is in the text box",
+ "steps": [
+  {"wait": 800}, {"answer": null},
+  {"click": "nav_help"}, {"click": "report a bug", "kind": "MenuRow"}, {"until": "open the report", "ms": 4000},
+  {"type": "it closed on the title screen"},
+  {"expect": {"enabled": "open the report", "is": false}, "why": "the text box had the caret, but no row is picked"},
+  {"key": "2", "mods": "ctrl"},
+  {"expect": {"enabled": "open the report", "is": true}, "why": "ctrl+2 picked a row"},
+  {"key": "Enter", "mods": "ctrl"}, {"wait": 600},
+  {"expect": {"absent": "open the report"}, "why": "ctrl+enter opened it"},
+  {"expect": {"called": "app.report_bug"}, "why": "the answers went on to the report"},
+  {"quit": true}]}

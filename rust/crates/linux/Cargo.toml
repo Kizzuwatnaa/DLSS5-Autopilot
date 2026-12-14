@@ -1,0 +1,33 @@
+[package]
+name = "dlss5-linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# A Linux command-line build for Steam / Proton, Heroic and Lutris games.
+# Reuses pe (detection), gpu (card rules), sources (download resolution),
+# reshade_ini / feedcfg (the files the routes write) and the installer's
+# names and record format. The installer's own install()/uninstall() are
+# not called: they go through dlss5-core's py::path, which is ntpath (a
+# "/home/x" path becomes "\home\x"), so they would write wrong names on
+# Linux. See README.md.
+
+[lib]
+name = "dlss5_linux"
+
+[dependencies]
+dlss5-core.workspace = true
+dlss5-net.workspace = true
+dlss5-gpu.workspace = true
+dlss5-installbase.workspace = true
+dlss5-installer.workspace = true
+dlss5-optiscaler.workspace = true
+dlss5-amdnr.workspace = true
+dlss5-reshade-ini.workspace = true
+dlss5-feedcfg.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+
+[[bin]]
+name = "dlss5-autopilot-linux"
+path = "src/bin/dlss5-autopilot-linux.rs"

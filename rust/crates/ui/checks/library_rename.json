@@ -1,0 +1,210 @@
+{
+ "why": "rename from the card menu: the card, the search and the sort use the new name; 'use the original name' and Esc",
+ "fixture": "fixture_library.json",
+ "page": "library",
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "answer": null
+  },
+  {
+   "click": "Cyberpunk 2077",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "rename...",
+    "kind": "MenuRow"
+   },
+   "why": "the card menu offers rename"
+  },
+  {
+   "expect": {
+    "exists": "choose cover...",
+    "kind": "MenuRow"
+   },
+   "why": "and the cover row next to it"
+  },
+  {
+   "expect": {
+    "absent": "use the original name",
+    "kind": "MenuRow"
+   },
+   "why": "not renamed yet, so no way back to show"
+  },
+  {
+   "click": "rename...",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "dialog_has": "rename Cyberpunk 2077"
+   },
+   "why": "the question names the game"
+  },
+  {
+   "type": "Night City"
+  },
+  {
+   "key": "Enter"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect": {
+    "dialog": false
+   },
+   "why": "the dialog closed"
+  },
+  {
+   "expect": {
+    "exists": "Night City",
+    "kind": "Item"
+   },
+   "why": "the card shows the new name"
+  },
+  {
+   "expect": {
+    "absent": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "and not the old one"
+  },
+  {
+   "expect": {
+    "called": "prefs.set_"
+   },
+   "why": "kept in prefs"
+  },
+  {
+   "click": "Night City",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "rename...",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "dialog_has": "rename Night City"
+   },
+   "why": "asked again"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 400
+  },
+  {
+   "expect": {
+    "dialog": false
+   },
+   "why": "Esc closed it"
+  },
+  {
+   "expect": {
+    "exists": "Night City",
+    "kind": "Item"
+   },
+   "why": "and kept the name"
+  },
+  {
+   "click": "Night City",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "expect": {
+    "exists": "use the original name",
+    "kind": "MenuRow"
+   },
+   "why": "a renamed game offers its own name back"
+  },
+  {
+   "click": "use the original name",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "exists": "Cyberpunk 2077",
+    "kind": "Item"
+   },
+   "why": "the store's name is back"
+  },
+  {
+   "click": "Cyberpunk 2077",
+   "kind": "Item",
+   "right": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "click": "rename...",
+   "kind": "MenuRow"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "type": "Night City"
+  },
+  {
+   "key": "Enter"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "type": "night ci"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "exists": "Night City",
+    "kind": "Item"
+   },
+   "why": "search finds the shown name"
+  },
+  {
+   "expect": {
+    "absent": "Alan Wake 2",
+    "kind": "Item"
+   },
+   "why": "and only it"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

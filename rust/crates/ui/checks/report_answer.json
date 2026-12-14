@@ -1,0 +1,100 @@
+{
+ "why": "the report questions: the button stays dim until a row is picked and a few words are typed, then it opens the report",
+ "steps": [
+  {
+   "wait": 800
+  },
+  {
+   "answer": null
+  },
+  {
+   "click": "nav_help"
+  },
+  {
+   "click": "report a bug",
+   "kind": "MenuRow"
+  },
+  {
+   "until": "open the report",
+   "ms": 4000
+  },
+  {
+   "expect": {
+    "exists": "it started and ran",
+    "kind": "Item"
+   },
+   "why": "the first answer is a row"
+  },
+  {
+   "expect": {
+    "exists": "it started, then closed itself",
+    "kind": "Item"
+   },
+   "why": "the second answer is a row"
+  },
+  {
+   "expect": {
+    "enabled": "open the report",
+    "is": false
+   },
+   "why": "nothing answered yet: the button is dim"
+  },
+  {
+   "wheel": "it started and ran",
+   "dy": 2,
+   "why": "where the card is taller than the window (350%) the questions scroll; at 100% nothing moves"
+  },
+  {
+   "expect": {
+    "exists": "it never started",
+    "kind": "Item"
+   },
+   "why": "the third answer is a row (in view once the questions scroll at 350%)"
+  },
+  {
+   "click": "it never started",
+   "kind": "Item"
+  },
+  {
+   "type": "crashed"
+  },
+  {
+   "expect": {
+    "enabled": "open the report",
+    "is": false
+   },
+   "why": "one word is not enough"
+  },
+  {
+   "type": " at the menu"
+  },
+  {
+   "expect": {
+    "enabled": "open the report",
+    "is": true
+   },
+   "why": "a row and three words: it can open"
+  },
+  {
+   "click": "open the report"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect": {
+    "absent": "open the report"
+   },
+   "why": "the card closed"
+  },
+  {
+   "expect": {
+    "called": "app.report_bug"
+   },
+   "why": "the answers went on to the report"
+  },
+  {
+   "quit": true
+  }
+ ]
+}

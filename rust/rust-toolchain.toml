@@ -1,0 +1,7 @@
+# The compiler every build of the Rust port uses, here and in release.yml.
+# The version the port was written and diffed with; move it on purpose, in
+# its own change, and re-run the diff (PORTING.md).
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["clippy"]

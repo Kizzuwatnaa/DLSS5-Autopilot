@@ -1,0 +1,92 @@
+{
+ "why": "the deck page with no streaming server: fps readouts, credit, links, copy",
+ "fixture": "fixtures/deck_none.json",
+ "page": "deck",
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "expect": {
+    "exists": "24-26 fps",
+    "kind": "Mark"
+   },
+   "why": "the estimate is in fps"
+  },
+  {
+   "expect": {
+    "exists": "66-68 fps",
+    "kind": "Mark"
+   },
+   "why": "every 3rd frame with frame gen"
+  },
+  {
+   "expect": {
+    "exists": "credit: TheAutomatic's DLSSNR-AMD",
+    "kind": "Mark"
+   },
+   "why": "TheAutomatic's work is credited with its branch"
+  },
+  {
+   "expect": {
+    "exists": "no Sunshine or Apollo on this PC",
+    "kind": "Mark"
+   },
+   "why": "no server says so"
+  },
+  {
+   "expect": {
+    "exists": "get Apollo",
+    "kind": "Link"
+   },
+   "why": "and offers Apollo"
+  },
+  {
+   "click": "results and fps: #1099",
+   "kind": "Link"
+  },
+  {
+   "expect": {
+    "opened_has": "issues/1099"
+   },
+   "why": "the tracking issue opens"
+  },
+  {
+   "click": "get Apollo",
+   "kind": "Link"
+  },
+  {
+   "expect": {
+    "opened_has": "ClassicOldSong/Apollo"
+   },
+   "why": "Apollo's page opens"
+  },
+  {
+   "click": "copy",
+   "kind": "Button"
+  },
+  {
+   "expect": {
+    "status_has": "copied"
+   },
+   "why": "copy says it copied"
+  },
+  {
+   "expect": {
+    "exists": "steps on the deck",
+    "kind": "Mark"
+   },
+   "why": "the Deck-side steps are listed"
+  },
+  {
+   "quit": true
+  }
+ ],
+ "scales": [
+  1.0,
+  2.0
+ ],
+ "env": {
+  "DLSS5_DECK": "0"
+ }
+}
