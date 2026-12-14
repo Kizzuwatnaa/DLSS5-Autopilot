@@ -21,7 +21,7 @@
    },
    "feeder": {
     "failed": 7,
-    "worked": 18
+    "worked": 19
    },
    "renodx": {
     "failed": 0,
@@ -511,7 +511,7 @@
    },
    "feeder": {
     "failed": 0,
-    "worked": 1
+    "worked": 2
    },
    "optiscaler": {
     "failed": 0,
@@ -2726,13 +2726,41 @@
     "616.92": {
      "failed": 1,
      "worked": 0
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "measured": {
+    "feeder": {
+     "fps": 38.9,
+     "n": 1,
+     "res": 100
     }
    },
    "name": "The Evil Within",
    "routes": {
+    "feeder": {
+     "failed": 0,
+     "worked": 1
+    },
     "standalone": {
      "failed": 1,
      "worked": 0
+    }
+   },
+   "settings": {
+    "feeder": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "mv": 3,
+      "nr": "310.8.0",
+      "pr": 0,
+      "wa": 100
+     }
     }
    }
   },
@@ -7327,6 +7355,6 @@
    }
   }
  },
- "generated": "2026-12-14T20:51:46Z",
- "reports": 746
+ "generated": "2026-12-14T22:30:51Z",
+ "reports": 747
 }
