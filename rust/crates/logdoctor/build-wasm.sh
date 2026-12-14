@@ -22,14 +22,20 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUST="$(cd "$HERE/../.." && pwd)"
 SRC="$(cd "$RUST/.." && pwd)"
 OUT="${1:-$SRC/site/doctor}"
-STAGE="${DOCTOR_STAGE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dlss5-doctor-stage}"
+BASE="${DOCTOR_STAGE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dlss5-doctor-stage}"
+# the crates embed files from beside rust/ (include_bytes!("../../../../lang/..")
+# and shaders/): the stage keeps that layout, rust/ inside it, those beside
+STAGE="$BASE/rust"
 TARGET_DIR="${DOCTOR_TARGET_DIR:-$STAGE-target}"
 
 CHANNEL="$(sed -n 's/^channel = "\(.*\)"/\1/p' "$RUST/rust-toolchain.toml")"
 rustup target add wasm32-wasip1 --toolchain "$CHANNEL" >/dev/null
 
-rm -rf "$STAGE"
+rm -rf "$BASE"
 mkdir -p "$STAGE/crates"
+for d in lang shaders; do
+  cp -r "$RUST/../$d" "$BASE/$d"
+done
 cp "$RUST/Cargo.toml" "$RUST/Cargo.lock" "$RUST/rust-toolchain.toml" "$STAGE/"
 for c in "$RUST"/crates/*/; do
   name="$(basename "$c")"
