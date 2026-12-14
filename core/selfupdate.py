@@ -112,8 +112,11 @@ def _fetch(workdir: Path, progress=None) -> Path:
                      if a["name"] == "SHA256SUMS.txt"), None)
     tag = (rel.get("tag_name") or "new").lstrip("vV")
 
+    # Always fetched fresh: the cache is keyed by tag, and a tag that was
+    # rebuilt kept serving the first build, which then failed the hash.
     if zip_url:
-        z = net.download(zip_url, f"update-{tag}.zip", progress=progress)
+        z = net.download(zip_url, f"update-{tag}.zip", progress=progress,
+                         force=True)
         with zipfile.ZipFile(z) as arc:
             member = next((n for n in arc.namelist()
                            if n.lower().endswith(".exe")), None)
@@ -146,7 +149,8 @@ def _fetch(workdir: Path, progress=None) -> Path:
                 with arc.open(member) as src, open(out, "wb") as dst:
                     dst.write(src.read())
     elif exe_url:
-        got = net.download(exe_url, f"update-{tag}.exe", progress=progress)
+        got = net.download(exe_url, f"update-{tag}.exe", progress=progress,
+                           force=True)
         out = workdir / got.name
         out.write_bytes(got.read_bytes())
     else:

@@ -223,7 +223,9 @@ fn fetch_into(net: &Net, workdir: &Path, progress: Option<&mut dyn FnMut(i64, i6
 
     let out: PathBuf;
     if truthy(&zip_url) {
-        let z = net.download(&url_str(&zip_url), &format!("update-{tag}.zip"), progress, false, 4)?;
+        // fresh every time: the cache is keyed by tag, and a rebuilt tag kept
+        // serving the first build, which then failed the hash
+        let z = net.download(&url_str(&zip_url), &format!("update-{tag}.zip"), progress, true, 4)?;
         let mut arc = py::zip::ZipFile::open(&z)?;
         let names = arc.namelist();
         let Some(member) = names.iter().find(|n| n.to_lowercase().ends_with(".exe")).cloned() else {
@@ -262,7 +264,7 @@ fn fetch_into(net: &Net, workdir: &Path, progress: Option<&mut dyn FnMut(i64, i6
             write_member(&mut arc, &member, &out)?;
         }
     } else if truthy(&exe_url) {
-        let got = net.download(&url_str(&exe_url), &format!("update-{tag}.exe"), progress, false, 4)?;
+        let got = net.download(&url_str(&exe_url), &format!("update-{tag}.exe"), progress, true, 4)?;
         out = workdir.join(py::name(&got));
         let data = fs::read(&got).map_err(|e| PyErr::io(&e, Some(&got)))?;
         py::os::write_bytes(&out, &data).map_err(|e| PyErr::io(&e, Some(&out)))?;
