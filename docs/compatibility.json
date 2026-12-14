@@ -83,7 +83,7 @@
   "DX12/none": {
    "bridge": {
     "failed": 1,
-    "worked": 0
+    "worked": 1
    },
    "feeder": {
     "failed": 2,
@@ -411,7 +411,7 @@
   "621.01": {
    "bridge": {
     "failed": 0,
-    "worked": 4
+    "worked": 5
    },
    "feeder": {
     "failed": 11,
@@ -5305,10 +5305,18 @@
     "617.42": {
      "failed": 0,
      "worked": 1
+    },
+    "621.01": {
+     "failed": 0,
+     "worked": 1
     }
    },
    "name": "Resident Evil 3",
    "routes": {
+    "bridge": {
+     "failed": 0,
+     "worked": 1
+    },
     "renodx": {
      "failed": 0,
      "worked": 1
@@ -7319,6 +7327,6 @@
    }
   }
  },
- "generated": "2026-12-14T01:28:01Z",
- "reports": 745
+ "generated": "2026-12-14T11:22:00Z",
+ "reports": 746
 }
