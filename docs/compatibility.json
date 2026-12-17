@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 38,
-    "worked": 186
+    "worked": 187
    },
    "renodx": {
     "failed": 1,
@@ -261,7 +261,7 @@
    },
    "optiscaler": {
     "failed": 8,
-    "worked": 33
+    "worked": 34
    },
    "remix": {
     "failed": 2,
@@ -6717,6 +6717,41 @@
     }
    }
   },
+  "tlou-i.exe": {
+   "drivers": {
+    "616.56": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "measured": {
+    "optiscaler": {
+     "ms": 9.39,
+     "n": 1,
+     "res": 75
+    }
+   },
+   "name": "The Last of Us - Part I",
+   "routes": {
+    "optiscaler": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "optiscaler": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "nr": "310.8.SF-v2",
+      "pr": 0,
+      "st": 0,
+      "wa": 75
+     }
+    }
+   }
+  },
   "tlou-ii-l.exe": {
    "drivers": {
     "616.92": {
@@ -7355,6 +7390,6 @@
    }
   }
  },
- "generated": "2026-12-16T20:04:39Z",
- "reports": 747
+ "generated": "2026-12-17T09:05:20Z",
+ "reports": 748
 }
