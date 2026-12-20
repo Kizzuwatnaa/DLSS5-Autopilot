@@ -123,7 +123,7 @@
   "OPENGL/none": {
    "feeder": {
     "failed": 3,
-    "worked": 4
+    "worked": 5
    }
   },
   "UNKNOWN/dlss": {
@@ -511,7 +511,7 @@
    },
    "feeder": {
     "failed": 0,
-    "worked": 3
+    "worked": 4
    },
    "optiscaler": {
     "failed": 0,
@@ -6079,13 +6079,30 @@
     "616.56": {
      "failed": 1,
      "worked": 0
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
     }
    },
    "name": "SOMA",
    "routes": {
     "feeder": {
      "failed": 1,
-     "worked": 0
+     "worked": 1
+    }
+   },
+   "settings": {
+    "feeder": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "mv": 2,
+      "nr": "310.8.0",
+      "pr": 0,
+      "wa": 100
+     }
     }
    }
   },
@@ -7448,6 +7465,6 @@
    }
   }
  },
- "generated": "2026-12-19T16:35:51Z",
- "reports": 752
+ "generated": "2026-12-20T01:26:38Z",
+ "reports": 753
 }
