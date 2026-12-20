@@ -50,7 +50,7 @@
     "worked": 3
    },
    "optiscaler": {
-    "failed": 38,
+    "failed": 39,
     "worked": 189
    },
    "renodx": {
@@ -198,6 +198,12 @@
    "optiscaler": {
     "failed": 0,
     "worked": 1
+   }
+  },
+  "592.00": {
+   "optiscaler": {
+    "failed": 1,
+    "worked": 0
    }
   },
   "595.76": {
@@ -2713,6 +2719,10 @@
   },
   "eurotrucks2.exe": {
    "drivers": {
+    "592.00": {
+     "failed": 1,
+     "worked": 0
+    },
     "617.14": {
      "failed": 0,
      "worked": 1
@@ -2725,6 +2735,10 @@
    "name": "Euro Truck Simulator 2",
    "routes": {
     "feeder": {
+     "failed": 1,
+     "worked": 0
+    },
+    "optiscaler": {
      "failed": 1,
      "worked": 0
     },
@@ -7465,6 +7479,6 @@
    }
   }
  },
- "generated": "2026-12-20T10:08:13Z",
- "reports": 753
+ "generated": "2026-12-20T19:10:32Z",
+ "reports": 754
 }
