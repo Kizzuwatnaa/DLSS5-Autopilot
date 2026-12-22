@@ -1228,8 +1228,9 @@ and the game's nvngx_dlss.dll is left alone"
         if compat == Some(false) && !opt.ignore_gpu_mismatch {
             if opt.dlssnr.as_deref().is_some_and(|w| !w.is_empty()) {
                 return Err(install_error(format!(
-                    "Build {label} will not run on {your}.\n\n{why_gpu}\n\nLeave the version on Auto and the tool \
-picks the newest build that supports your card."
+                    "Build {label} will not run on {your}.\n\n{why_gpu}{}\n\nLeave the version on Auto and the tool \
+picks the newest build that supports your card.",
+                    dlss5_gpu::other_build(&label)
                 )));
             }
             c.log(&format!("      skipped {label} - {why_gpu}"));

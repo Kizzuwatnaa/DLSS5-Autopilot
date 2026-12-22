@@ -518,6 +518,13 @@ matters.
   the same dial model resolution): 75 % is about half the cost of 100 %,
   50 % a quarter. The frame keeps full detail; only the model's
   contribution is computed small.
+- **nvngx_dlssnr** (the neural runtime): auto installs 310.8. 310.9.16 adds a
+  smaller model and uses it by default. On an RTX 4060 Ti at 2560x1440 it took
+  about a third less GPU time than 310.8, measured offline on one picture, not
+  in a game. `310.9.16` has code for RTX 20 to 50; `310.9.16-nvidia` is
+  NVIDIA's own file and runs on RTX 50 only. The picture differs slightly;
+  on the optiscaler route the model preset *Original* brings the 310.8 model back. Leave 32-bit games
+  on auto: crashes at the first neural frame have been reported there.
 - **feeder build**: newest release, newest pre-release, or any exact release when
   the newest breaks a game. Builds before 0.8 pair with add-on 4.55 and the
   tool pins it. OpenGL games are pinned to 4.60 (4.70 stalls on GL).

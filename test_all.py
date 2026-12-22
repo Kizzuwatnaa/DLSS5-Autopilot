@@ -23839,6 +23839,14 @@ _w31 = lambda m: _cm31.record(None, "optiscaler", "worked", measured=m,  # noqa:
 check("share: the settings carry the work area the session was measured at (#1110)",
       _w31({"res": 35, "ms": 16.15})["wa"] == 35 and _w31({})["wa"] == 75, _w31({"res": 35}))
 
+check("runtime list: the two 310.9.16 builds say which cards they run on (#1088)",
+      gpu.build_label("310.9.16").endswith("RTX 20 to 50, lighter")
+      and gpu.build_label("310.9.16-nvidia").endswith("RTX 50 only, lighter")
+      and gpu.build_label("310.8.0") == "310.8.0")
+check("runtime refusal: NVIDIA's 310.9.16 on an older card names the build that runs (#1088)",
+      "Pick 310.9.16 (without -nvidia)" in gpu.other_build("310.9.16-nvidia") and not gpu.other_build("310.8.0")
+      and (SRC_DIR / "core" / "installer.py").read_text(encoding="utf8").count("gpu.other_build(") == 4)
+
 
 section("RESULT")
 _REACHED_RESULT = True

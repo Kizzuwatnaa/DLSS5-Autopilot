@@ -490,6 +490,30 @@ def order_dlssnr(entries: list[dict], sm: int | None) -> list[dict]:
     return first + rest
 
 
+# Runtime 310.9.16 comes as two builds of one name: NVIDIA's own file has code
+# for RTX 50 only, ShortFuse's compatibility build has it for sm_75 to sm_120
+# (read out of both files, 2026-12-22). #1088 picked the first on an RTX 4090
+# and was told 310.9.16 cannot run there, with the other one line below it.
+NR_NEW, NR_NEW_NVIDIA = "310.9.16", "310.9.16-nvidia"
+
+
+def build_label(name: str) -> str:
+    """A runtime build as the version list shows it."""
+    if name == NR_NEW:
+        return f"{name}  -  RTX 20 to 50, lighter"
+    if name == NR_NEW_NVIDIA:
+        return f"{name}  -  RTX 50 only, lighter"
+    return name
+
+
+def other_build(name: str) -> str:
+    """What to pick instead of a build this card has no code for, or ""."""
+    if name != NR_NEW_NVIDIA:
+        return ""
+    return (f"\n\nPick {NR_NEW} (without -nvidia) instead: the same model, with "
+            f"code for RTX 20 to 50.")
+
+
 def tier_note(sm: int | None, chosen: str = "") -> str | None:
     """One honest sentence about what this card gets, for the log and notes."""
     if sm is None:

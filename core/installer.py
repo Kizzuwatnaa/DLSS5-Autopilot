@@ -4662,7 +4662,8 @@ def _install_foveated(root: Path, g: games.Game, opt: Options, fov: dict, own_nr
         if compat is False and not opt.ignore_gpu_mismatch:
             if opt.dlssnr:
                 raise InstallError(f"Build {e['label']} will not run on "
-                                   f"{card or 'your card'}.\n\n{why_gpu}")
+                                   f"{card or 'your card'}.\n\n{why_gpu}"
+                                   f"{gpu.other_build(e['label'])}")
             tried.append(e["label"])
             log(f"      skipped {e['label']} - {why_gpu}")
             continue
@@ -5389,7 +5390,8 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
                     if opt.dlssnr:
                         raise InstallError(
                             f"Build {e['label']} will not run on "
-                            f"{card or 'your card'}.\n\n{why_gpu}")
+                            f"{card or 'your card'}.\n\n{why_gpu}"
+                            f"{gpu.other_build(e['label'])}")
                     tried.append(e["label"])
                     log(f"      skipped {e['label']} - {why_gpu}")
                     continue
@@ -5604,7 +5606,8 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
                 rep.notes.append(tier_)
             if compat_ is False and not opt.ignore_gpu_mismatch:
                 raise InstallError(
-                    f"Build {e_['label']} will not run on your card.\n\n{why_}")
+                    f"Build {e_['label']} will not run on your card.\n\n{why_}"
+                    f"{gpu.other_build(e_['label'])}")
 
             if _opti_needs_dlss(opt):
                 # The game has FSR/XeSS and no DLSS: OptiScaler will call
@@ -6059,7 +6062,7 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
                 if opt.dlssnr:
                     raise InstallError(
                         f"Build {e['label']} will not run on {card or 'your card'}.\n\n"
-                        f"{why_gpu}\n\nLeave the version on Auto and the tool picks "
+                        f"{why_gpu}{gpu.other_build(e['label'])}\n\nLeave the version on Auto and the tool picks "
                         f"the newest build that supports your card.")
                 tried.append(e["label"])
                 log(f"      skipped {e['label']} - {why_gpu}")

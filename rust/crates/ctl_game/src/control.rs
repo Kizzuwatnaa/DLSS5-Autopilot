@@ -1259,7 +1259,8 @@ impl GameControl {
             }
             "dlssnr" | "dlss" => {
                 let mut out = vec![(s(AUTO), "auto".to_string())];
-                out.extend(cat(key)?);
+                let nr = key == "dlssnr";
+                out.extend(cat(key)?.into_iter().map(|(v, t)| (v, if nr { dlss5_gpu::build_label(&t) } else { t })));
                 out
             }
             "dlssd" => {

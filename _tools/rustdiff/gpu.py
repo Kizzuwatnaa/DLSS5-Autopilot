@@ -434,6 +434,8 @@ def _answer(req: dict):
         return gpu.amd_refusal(req["name"], req["arch"])
     if op == "label":
         return gpu.label(req["sm"])
+    if op == "build_words":
+        return [gpu.build_label(req["name"]), gpu.other_build(req["name"])]
     if op == "tier_note":
         return gpu.tier_note(req["sm"])
     if op == "marketing":
@@ -544,6 +546,8 @@ def requests(base: Path, games: list[Path]):
     for h in ("616.56", None):
         for w in (5, None, ["616"]):
             yield {"op": "driver_at_least", "want": w, "have": h}
+    for n in ("310.9.16", "310.9.16-nvidia", "310.8.0-RTX40", "310.8.SF-v2", ""):
+        yield {"op": "build_words", "name": n}
     for entries in entry_lists():
         for s in (None, 61, 75, 86, 89, 90, 120, 121, 200, "x", [1], True, 89.0):
             yield {"op": "order_dlssnr", "entries": entries, "sm": s}

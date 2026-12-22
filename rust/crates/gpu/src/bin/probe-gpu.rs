@@ -140,6 +140,10 @@ fn main() {
                 Sm::Str => ok("unknown"),
                 Sm::Unhashable => err("TypeError"),
             },
+            "build_words" => {
+                let n = req["name"].as_str().unwrap_or("");
+                ok([gpu::build_label(n), gpu::other_build(n)])
+            }
             "tier_note" => match sm_arg(&req["sm"]) {
                 Sm::N(sm) => ok(gpu::tier_note(sm)),
                 _ => err("TypeError"),

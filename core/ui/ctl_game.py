@@ -1243,7 +1243,8 @@ class GameControl:
                 out.insert(1, ("local", f"your file: {found.name}"))
             return out
         if key == "dlssnr":
-            return [(AUTO, "auto")] + [(e["label"], e["label"]) for e in self.catalog.get("dlssnr", [])]
+            return [(AUTO, "auto")] + [(e["label"], gpu.build_label(e["label"]))
+                                    for e in self.catalog.get("dlssnr", [])]
         if key == "dlss":
             return [(AUTO, "auto")] + [(e["label"], e["label"]) for e in self.catalog.get("dlss", [])]
         if key == "dlssd":

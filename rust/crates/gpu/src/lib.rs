@@ -571,6 +571,29 @@ pub fn order_dlssnr(entries: &[Value], sm: Option<i64>) -> Result<Vec<Value>, &'
     Ok(first)
 }
 
+// Runtime 310.9.16 comes as two builds of one name: NVIDIA's own file has
+// code for RTX 50 only, ShortFuse's compatibility build for sm_75 to sm_120
+// (#1088 picked the first on an RTX 4090).
+pub const NR_NEW: &str = "310.9.16";
+pub const NR_NEW_NVIDIA: &str = "310.9.16-nvidia";
+
+/// A runtime build as the version list shows it.
+pub fn build_label(name: &str) -> String {
+    match name {
+        NR_NEW => format!("{name}  -  RTX 20 to 50, lighter"),
+        NR_NEW_NVIDIA => format!("{name}  -  RTX 50 only, lighter"),
+        _ => name.to_string(),
+    }
+}
+
+/// What to pick instead of a build this card has no code for, or "".
+pub fn other_build(name: &str) -> String {
+    if name != NR_NEW_NVIDIA {
+        return String::new();
+    }
+    format!("\n\nPick {NR_NEW} (without -nvidia) instead: the same model, with code for RTX 20 to 50.")
+}
+
 /// One honest sentence about what this card gets, for the log and notes.
 pub fn tier_note(sm: Option<i64>) -> Option<&'static str> {
     let sm = sm?;
