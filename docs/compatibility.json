@@ -50,7 +50,7 @@
     "worked": 3
    },
    "optiscaler": {
-    "failed": 39,
+    "failed": 40,
     "worked": 189
    },
    "renodx": {
@@ -454,7 +454,7 @@
     "worked": 2
    },
    "optiscaler": {
-    "failed": 1,
+    "failed": 2,
     "worked": 7
    },
    "renodx": {
@@ -3322,6 +3322,10 @@
      "failed": 1,
      "worked": 2
     },
+    "621.14": {
+     "failed": 1,
+     "worked": 0
+    },
     "621.24": {
      "failed": 0,
      "worked": 1
@@ -3337,7 +3341,7 @@
    "name": "Forza Horizon 6",
    "routes": {
     "optiscaler": {
-     "failed": 5,
+     "failed": 6,
      "worked": 13
     },
     "renodx": {
@@ -7479,6 +7483,6 @@
    }
   }
  },
- "generated": "2026-12-22T11:36:01Z",
- "reports": 754
+ "generated": "2026-12-22T14:43:07Z",
+ "reports": 755
 }
