@@ -95,6 +95,8 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
     # Only the rebuild: two of them at once would race on the same commit,
     # and the newest one has read every issue anyway. The `file` job above
     # must never be cancelled, or a result it was about to close stays open.
@@ -128,10 +130,18 @@ jobs:
             echo "no log doctor build to add"
           fi
 
+      # one name per attempt: a re-run finds two artifacts of one name and
+      # refuses to publish. The deploy job takes the name from here, so
+      # re-running it alone still finds the page.
       - name: Hand the page to Pages
+        id: page
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: _site
+
+      - id: name
+        run: echo "artifact=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
 
       # main moves under a running build - a release push, or the bot's own
       # commit from the run before - and a plain push was rejected ("fetch
@@ -189,6 +199,8 @@ jobs:
         id: first
         continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}
 
       - if: steps.first.outcome == 'failure'
         run: sleep 30
@@ -197,3 +209,5 @@ jobs:
         id: second
         if: steps.first.outcome == 'failure'
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}

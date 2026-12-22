@@ -678,13 +678,18 @@ def _analyse(install_dir: Path, last_error: str, foreign: list) -> Report:
         # install's own traceback says it for a record without the note.
         card_ = stopped if _CARD_REFUSAL in stopped.lower() else ""
         if not card_:
-            why_, line_ = _install_crash(last_error)
-            if why_ and _CARD_REFUSAL in line_.lower():
-                card_ = line_
+            # any line of it: what to pick instead comes after the refusal
+            line_ = next((ln.strip() for ln in reversed((last_error or "").splitlines())
+                          if _CARD_REFUSAL in ln.lower()), "")
+            if line_ and _install_crash(last_error)[0]:
+                card_ = line_[:200]
         if card_:
+            other_ = ("310.9.16 (without -nvidia) is the same model with code "
+                      "for RTX 20 to 50: pick that, or set"
+                      if "310.9.16-nvidia" in f"{stopped}\n{last_error or ''}" else "Set")
             rep.add(BAD, "The build picked for this install does not run on "
                          "this card.",
-                    f"It said: {card_.rstrip('.')}. Set 'nvngx_dlssnr' back to auto "
+                    f"It said: {card_.rstrip('.')}. {other_} 'nvngx_dlssnr' back to auto "
                     "- the tool then picks one that runs on your card - and "
                     "install again.")
             rep.verdict = ("The build picked will not run on this card - set "
@@ -1618,7 +1623,7 @@ def _analyse(install_dir: Path, last_error: str, foreign: list) -> Report:
                        "mod loader. " if inner.lower().endswith(".asi") else "")
                     + "Take " + inner + " (or the mod that owns it) out of "
                     "the game's folder, start the game once, and put it back "
-                    "only if the crash stays away." + pacer_note + where)
+                    "only if the crash stays away." + pacer_note)
             rep.verdict = (f"The crash is in {inner}, not in this install - "
                            f"take that file out and try again.")
         elif chain and _in(inner, _NGX_IN_STACK):
@@ -1655,7 +1660,7 @@ def _analyse(install_dir: Path, last_error: str, foreign: list) -> Report:
                      "programs, let Windows manage the page file, lower the "
                      "game's texture quality, and start it again.")
                     + " If it still closes, uninstall here and start the game "
-                    "once: that shows whether it closes on its own." + where)
+                    "once: that shows whether it closes on its own.")
             rep.verdict = ("The game ran out of memory - lower its texture "
                            "quality and anti-aliasing, then start it again.")
         else:

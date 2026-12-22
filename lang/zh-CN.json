@@ -436,6 +436,7 @@
   "verdict.windows_fault": "Windows 记录到游戏出错 - 请看下方应先移除什么。",
   "verdict.nr_then_closed": "神经渲染运行过，随后游戏自行关闭 - 请看下方应先移除什么。",
   "verdict.feed_crashed": "feed 启动后崩溃 - 这是 feeder 的问题；请换一个 feeder 版本。",
+  "verdict.out_of_memory": "游戏内存不足 - 请降低纹理质量和抗锯齿，然后重新启动游戏。",
   "verdict.feed_stopped": "已经开始，随后 feed 停止 - 原因见下方。",
   "verdict.opti_missing": "游戏文件夹中没有 OptiScaler - 请重新安装。",
   "verdict.install_crashed": "安装在完成前崩溃 - 请重新安装。",

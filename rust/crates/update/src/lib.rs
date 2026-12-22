@@ -18,7 +18,7 @@ use dlss5_core::py::val::{self as pyval, get_opt, truthy};
 use dlss5_net::{Net, PyErr, PyResult};
 use serde_json::{json, Value};
 
-pub const VERSION: &str = "3.0.0";
+pub const VERSION: &str = "3.0.1";
 pub const REPO: &str = "Kizzuwatnaa/DLSS5-Autopilot";
 pub const API: &str = "https://api.github.com/repos/Kizzuwatnaa/DLSS5-Autopilot/releases/latest";
 pub const RELEASES_PAGE: &str = "https://github.com/Kizzuwatnaa/DLSS5-Autopilot/releases/latest";

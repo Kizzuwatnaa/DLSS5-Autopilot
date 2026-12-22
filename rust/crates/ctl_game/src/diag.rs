@@ -835,7 +835,7 @@ impl GameControl {
                         format!("{} {val}", shared_set_name(k))
                     })
                     .collect();
-                carried += &format!(", and the settings it was installed with ({})", parts.join(", "));
+                carried += &format!(", and the settings used ({})", parts.join(", "));
             }
         }
         let bj = get("bench");

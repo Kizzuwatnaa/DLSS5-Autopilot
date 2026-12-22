@@ -237,7 +237,7 @@ pub fn extract_models(net: &Net, pkg: &Path, dll: &Path, log: &mut dyn FnMut(&st
                 "RuntimeError",
                 format!(
                     "The model DLSSNR-AMD read out of nvngx_dlssnr.dll ({name}) has the wrong SHA-256 - that DLL is \
-not 310.9.16 or 310.8.0. Nothing was installed."
+not 310.9.16-nvidia or 310.8.0. Nothing was installed."
                 ),
             ));
         }
@@ -250,7 +250,7 @@ not 310.9.16 or 310.8.0. Nothing was installed."
         return Err(PyErr::new(
             "RuntimeError",
             format!(
-                "DLSSNR-AMD could not read the model out of nvngx_dlssnr.dll (exit code {rc}): it takes 310.9.16 or \
+                "DLSSNR-AMD could not read the model out of nvngx_dlssnr.dll (exit code {rc}): it takes 310.9.16-nvidia or \
 310.8.0 only. Nothing was installed."
             ),
         ));

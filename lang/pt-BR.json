@@ -436,6 +436,7 @@
   "verdict.windows_fault": "O Windows registrou uma falha do jogo - veja abaixo o que remover primeiro.",
   "verdict.nr_then_closed": "A renderização neural rodou e depois o jogo fechou sozinho - veja abaixo o que remover primeiro.",
   "verdict.feed_crashed": "O feed travou depois de iniciar - um bug do feeder; teste outra versão do feeder.",
+  "verdict.out_of_memory": "O jogo ficou sem memória - reduza a qualidade das texturas e o antialiasing e inicie-o de novo.",
   "verdict.feed_stopped": "Começou e depois o feed parou - veja o motivo abaixo.",
   "verdict.opti_missing": "O OptiScaler não está na pasta do jogo - instale de novo.",
   "verdict.install_crashed": "A instalação travou antes de terminar - instale de novo.",

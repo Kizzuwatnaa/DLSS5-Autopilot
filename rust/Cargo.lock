@@ -490,7 +490,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-amdnr"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-child",
  "dlss5-core",
@@ -502,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-anticheat"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "regex",
@@ -511,7 +511,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-app"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-clip",
  "dlss5-core",
@@ -535,7 +535,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-autopilot"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-anticheat",
  "dlss5-child",
@@ -556,7 +556,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-autotune"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-prefs",
@@ -566,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-backend"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-anticheat",
  "dlss5-autopilot",
@@ -621,7 +621,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-benchmark"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-autotune",
  "dlss5-core",
@@ -633,7 +633,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-child"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-selfupdate",
@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-clip"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-child",
  "dlss5-core",
@@ -658,7 +658,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-compare"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-prefs",
@@ -669,7 +669,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-components"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-amdnr",
  "dlss5-core",
@@ -683,7 +683,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-core"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "chrono",
  "crc32fast",
@@ -697,7 +697,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-covers"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-net",
@@ -708,7 +708,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-ctl"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-diagnose-model",
@@ -725,7 +725,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-ctl-game"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-amdnr",
  "dlss5-anticheat",
@@ -756,7 +756,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-diagnose"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-amdnr",
  "dlss5-anticheat",
@@ -790,7 +790,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-diagnose-model"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-vulkan",
@@ -800,7 +800,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-dlss"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-amdnr",
  "dlss5-core",
@@ -816,7 +816,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-dlssupdate"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-anticheat",
  "dlss5-core",
@@ -832,7 +832,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-drivernote"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-dlss",
@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-dxvk"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "crc32fast",
  "dlss5-core",
@@ -858,7 +858,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-feedcfg"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "regex",
@@ -867,7 +867,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-games"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-net",
@@ -879,7 +879,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-gpu"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "memchr",
@@ -890,7 +890,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-gpupref"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-gpu",
@@ -900,7 +900,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-i18n"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-prefs",
@@ -910,7 +910,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-installbase"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-net",
@@ -919,7 +919,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-installer"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-amdnr",
  "dlss5-anticheat",
@@ -952,7 +952,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-library"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-games",
@@ -964,7 +964,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-linux"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-amdnr",
  "dlss5-core",
@@ -981,7 +981,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-logdoctor"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-amdnr",
  "dlss5-anticheat",
@@ -1000,7 +1000,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-lookout"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-games",
@@ -1012,7 +1012,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-mfg"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-dlss",
@@ -1026,7 +1026,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-mirror"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-child",
  "dlss5-core",
@@ -1040,7 +1040,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-net"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "crc32fast",
  "dlss5-core",
@@ -1057,7 +1057,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-openxr"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-vulkan",
@@ -1066,7 +1066,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-optiscaler"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-gpu",
@@ -1080,7 +1080,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-ownfg"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-installbase",
@@ -1093,7 +1093,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-prefs"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "regex",
@@ -1102,7 +1102,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-probe"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "serde_json",
@@ -1110,7 +1110,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-profiles"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "chrono",
  "dlss5-core",
@@ -1127,7 +1127,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-reengine"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "serde_json",
@@ -1135,7 +1135,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-refw"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-net",
@@ -1144,7 +1144,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-remix"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "regex",
@@ -1153,7 +1153,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-remixdl"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-net",
@@ -1164,7 +1164,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-remixlist"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "serde_json",
@@ -1172,7 +1172,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-reportout"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-amdnr",
  "dlss5-core",
@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-reshade-ini"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-prefs",
@@ -1196,7 +1196,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-selfupdate"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-net",
@@ -1209,7 +1209,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-sessioncard"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-verdicts",
@@ -1218,7 +1218,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-setcode"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "crc32fast",
  "dlss5-core",
@@ -1228,7 +1228,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-sharecard"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "chrono",
  "dlss5-benchmark",
@@ -1245,7 +1245,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-stream"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-prefs",
@@ -1256,7 +1256,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-ui"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-app",
  "dlss5-backend",
@@ -1288,7 +1288,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-update"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-net",
@@ -1299,7 +1299,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-verdicts"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "regex",
@@ -1308,7 +1308,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-video"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "chrono",
  "dlss5-child",
@@ -1324,7 +1324,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-vulkan"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "dlss5-net",
@@ -1335,7 +1335,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-watch"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "serde_json",
@@ -1344,7 +1344,7 @@ dependencies = [
 
 [[package]]
 name = "dlss5-wincrash"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "dlss5-core",
  "regex",

@@ -15,7 +15,7 @@ import time
 
 from . import net, prefs
 
-VERSION = "3.0.0"
+VERSION = "3.0.1"
 
 REPO = "Kizzuwatnaa/DLSS5-Autopilot"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"

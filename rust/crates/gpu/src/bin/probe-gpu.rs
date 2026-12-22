@@ -142,10 +142,10 @@ fn main() {
             },
             "build_words" => {
                 let n = req["name"].as_str().unwrap_or("");
-                ok([gpu::build_label(n), gpu::other_build(n)])
+                ok([gpu::build_label(n, &[]), gpu::other_build(n), gpu::build_label(n, &["310.9.16-nvidia", "310.8.0"])])
             }
             "tier_note" => match sm_arg(&req["sm"]) {
-                Sm::N(sm) => ok(gpu::tier_note(sm)),
+                Sm::N(sm) => ok(gpu::tier_note(sm, req["chosen"].as_str().unwrap_or(""))),
                 _ => err("TypeError"),
             },
             "marketing" => ok(gpu::marketing(arg(req, "raw"))),

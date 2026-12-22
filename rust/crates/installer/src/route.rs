@@ -1228,8 +1228,8 @@ and the game's nvngx_dlss.dll is left alone"
         if compat == Some(false) && !opt.ignore_gpu_mismatch {
             if opt.dlssnr.as_deref().is_some_and(|w| !w.is_empty()) {
                 return Err(install_error(format!(
-                    "Build {label} will not run on {your}.\n\n{why_gpu}{}\n\nLeave the version on Auto and the tool \
-picks the newest build that supports your card.",
+                    "Build {label} will not run on {your}.\n\n{why_gpu}{}\n\nSet nvngx_dlssnr to auto and the tool \
+picks a build that runs on your card.",
                     dlss5_gpu::other_build(&label)
                 )));
             }
@@ -1254,7 +1254,7 @@ picks the newest build that supports your card.",
     if !tried.is_empty() {
         rep.notes.push(format!("skipped as incompatible: {}", tried.join(", ")));
     }
-    if let Some(tier) = dlss5_gpu::tier_note(sm) {
+    if let Some(tier) = dlss5_gpu::tier_note(sm, &label) {
         c.log(&format!("      {tier}"));
         rep.notes.push(tier.into());
     }

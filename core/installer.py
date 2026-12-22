@@ -6062,8 +6062,8 @@ def install(g: games.Game, opt: Options, on_step=None, on_prog=None, on_log=None
                 if opt.dlssnr:
                     raise InstallError(
                         f"Build {e['label']} will not run on {card or 'your card'}.\n\n"
-                        f"{why_gpu}{gpu.other_build(e['label'])}\n\nLeave the version on Auto and the tool picks "
-                        f"the newest build that supports your card.")
+                        f"{why_gpu}{gpu.other_build(e['label'])}\n\nSet nvngx_dlssnr to auto and the tool picks "
+                        f"a build that runs on your card.")
                 tried.append(e["label"])
                 log(f"      skipped {e['label']} - {why_gpu}")
                 continue

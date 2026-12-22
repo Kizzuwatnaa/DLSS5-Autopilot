@@ -339,7 +339,7 @@ is backed up beside it and 'uninstall' puts it back. If the mod misbehaves after
     c.log(&format!("      GPU check: {why_gpu}"));
     rep.notes.push(format!("dlssnr version: {label}"));
     comp_set(rep, "dlssnr", J::s(&label));
-    if let Some(tier) = dlss5_gpu::tier_note(sm) {
+    if let Some(tier) = dlss5_gpu::tier_note(sm, &label) {
         c.log(&format!("      {tier}"));
         rep.notes.push(tier.into());
     }
@@ -585,7 +585,7 @@ with its own DLSS frame generation can offer 3x/4x on an RTX 40. If frame genera
     c.log(&format!("      GPU check: {why_}"));
     rep.notes.push(format!("dlssnr version: {label}"));
     comp_set(rep, "dlssnr", J::s(&label));
-    if let Some(tier) = dlss5_gpu::tier_note(sm_) {
+    if let Some(tier) = dlss5_gpu::tier_note(sm_, &label) {
         c.log(&format!("      {tier}"));
         rep.notes.push(tier.into());
     }
@@ -1223,7 +1223,7 @@ pub fn install_foveated(
     c.log(&format!("      GPU check: {why_gpu}"));
     rep.notes.push(format!("dlssnr version: {label}"));
     comp_set(rep, "dlssnr", J::s(&label));
-    if let Some(tier) = dlss5_gpu::tier_note(sm) {
+    if let Some(tier) = dlss5_gpu::tier_note(sm, &label) {
         c.log(&format!("      {tier}"));
         rep.notes.push(tier.into());
     }

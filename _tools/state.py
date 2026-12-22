@@ -113,7 +113,7 @@ CLASSES = (
     ("the install is incomplete on disk",
      ("is missing - install again", "reinstall", "missing a runtime file")),
     ("it ran and then something stopped",
-     ("the feed stopped", "crashed", "no neural frame",
+     ("the feed stopped", "crashed", "no neural frame", "ran out of memory",
       # 2.0.7: the bridge's own stop line, after frames or before the first,
       # and DLSS called with no frame handed on
       "the bridge stopped", "the bridge delivered no frame")),

@@ -1243,7 +1243,8 @@ class GameControl:
                 out.insert(1, ("local", f"your file: {found.name}"))
             return out
         if key == "dlssnr":
-            return [(AUTO, "auto")] + [(e["label"], gpu.build_label(e["label"]))
+            return [(AUTO, "auto")] + [(e["label"], gpu.build_label(e["label"], amdnr.DLSSNR_PICKS if self.route == dlss.AMD
+                                                                 else ()))
                                     for e in self.catalog.get("dlssnr", [])]
         if key == "dlss":
             return [(AUTO, "auto")] + [(e["label"], e["label"]) for e in self.catalog.get("dlss", [])]
@@ -2962,7 +2963,7 @@ class GameControl:
                        + (f", {rec['fps']} fps" if rec.get("fps") else "") + ")")
         chosen = rec.get("set")
         if isinstance(chosen, dict) and chosen:
-            carried += (", and the settings it was installed with ("
+            carried += (", and the settings used ("
                         + ", ".join(f"{SHARED_SET_NAMES.get(k, k)} "
                                     + (("on" if v else "off") if isinstance(v, bool) else str(v))
                                     for k, v in chosen.items()) + ")")

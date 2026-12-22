@@ -435,9 +435,10 @@ def _answer(req: dict):
     if op == "label":
         return gpu.label(req["sm"])
     if op == "build_words":
-        return [gpu.build_label(req["name"]), gpu.other_build(req["name"])]
+        return [gpu.build_label(req["name"]), gpu.other_build(req["name"]),
+                gpu.build_label(req["name"], ("310.9.16-nvidia", "310.8.0"))]
     if op == "tier_note":
-        return gpu.tier_note(req["sm"])
+        return gpu.tier_note(req["sm"], req.get("chosen", ""))
     if op == "marketing":
         return gpu._marketing(req["raw"])
     if op == "as_number":
@@ -534,7 +535,8 @@ def requests(base: Path, games: list[Path]):
             yield {"op": "amd_refusal", "name": n, "arch": a}
     for s in SMS + list(range(60, 130)):
         yield {"op": "label", "sm": s}
-        yield {"op": "tier_note", "sm": s}
+        for c in ("", "310.8.0", "310.9.16", "310.9.16-nvidia"):
+            yield {"op": "tier_note", "sm": s, "chosen": c}
     for raw in DRIVERS:
         yield {"op": "marketing", "raw": raw}
         yield {"op": "as_number", "v": gpu._marketing(raw)}

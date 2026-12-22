@@ -743,17 +743,28 @@ why files are listed as gone. "
         // The build picked does not run on this card (#1088).
         let mut card_ = if stopped.to_lowercase().contains(CARD_REFUSAL) { stopped.clone() } else { String::new() };
         if card_.is_empty() {
-            let (why_, line_) = ev::install_crash(last_error);
-            if !why_.is_empty() && line_.to_lowercase().contains(CARD_REFUSAL) {
-                card_ = line_;
+            // any line of it: what to pick instead comes after the refusal
+            let line_ = dlss5_core::py::splitlines(last_error)
+                .into_iter()
+                .rev()
+                .find(|ln| ln.to_lowercase().contains(CARD_REFUSAL))
+                .map(|ln| dlss5_core::py::strip(ln).to_string())
+                .unwrap_or_default();
+            if !line_.is_empty() && !ev::install_crash(last_error).0.is_empty() {
+                card_ = line_.chars().take(200).collect();
             }
         }
         if !card_.is_empty() {
+            let other_ = if stopped.contains("310.9.16-nvidia") || last_error.contains("310.9.16-nvidia") {
+                "310.9.16 (without -nvidia) is the same model with code for RTX 20 to 50: pick that, or set"
+            } else {
+                "Set"
+            };
             rep.add(
                 BAD,
                 "The build picked for this install does not run on this card.",
                 &format!(
-                    "It said: {}. Set 'nvngx_dlssnr' back to auto - the tool then picks one that runs on your card - and install again.",
+                    "It said: {}. {other_} 'nvngx_dlssnr' back to auto - the tool then picks one that runs on your card - and install again.",
                     card_.trim_end_matches('.')
                 ),
             );
@@ -1904,7 +1915,7 @@ here and confirm the game is stable on its own."
                 &format!(
                     "The feed's own handler recorded it{}{}Take {inner} (or the mod that owns it) out of \
 the game's folder, start the game once, and put it back \
-only if the crash stays away.{pacer_note}{where_}",
+only if the crash stays away.{pacer_note}",
                     if early {
                         " before the feeder had done any work, so the fault is \
 in that file's own code. "
@@ -1953,7 +1964,7 @@ renodx-dlss5), or "
                 &format!("The game ran out of memory ({code}, std::bad_alloc)."),
                 &format!(
                     "{} If it still closes, uninstall here and start the game \
-once: that shows whether it closes on its own.{where_}",
+once: that shows whether it closes on its own.",
                     if x86 {
                         "A 32-bit game can use 2 GB, or 4 GB when its exe is \
 large address aware, however much memory the PC has. \

@@ -287,7 +287,7 @@ def extract_models(pkg: Path, dll: Path, log) -> dict[str, Path]:
             shutil.rmtree(out, ignore_errors=True)
             raise RuntimeError(f"The model DLSSNR-AMD read out of nvngx_dlssnr.dll "
                                f"({name}) has the wrong SHA-256 - that DLL is not "
-                               f"310.9.16 or 310.8.0. Nothing was installed.")
+                               f"310.9.16-nvidia or 310.8.0. Nothing was installed.")
         keep = models_dir() / name
         shutil.move(str(p), str(keep))
         got[name] = keep
@@ -295,7 +295,7 @@ def extract_models(pkg: Path, dll: Path, log) -> dict[str, Path]:
     if SILVER + ".bin" not in got:
         raise RuntimeError(f"DLSSNR-AMD could not read the model out of "
                            f"nvngx_dlssnr.dll (exit code {rc}): it takes "
-                           f"310.9.16 or 310.8.0 only. Nothing was installed.")
+                           f"310.9.16-nvidia or 310.8.0 only. Nothing was installed.")
     return {**have, **got}
 
 

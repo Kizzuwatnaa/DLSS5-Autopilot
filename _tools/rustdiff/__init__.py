@@ -135,7 +135,9 @@ def load_fixed(module: str, base: Path) -> list:
     p = Path(__file__).parent / "fixed" / f"{module}.json"
     if not p.is_file():
         return []
-    rows = json.loads(p.read_text(encoding="utf-8"))
+    from core import update  # the answers were recorded on 3.0.0
+    rows = json.loads(p.read_text(encoding="utf-8")
+                      .replace('"tool": "3.0.0"', f'"tool": "{update.VERSION}"'))
     bad = [r for r in rows if r.get("id") in (None, "", "?")]
     if bad:
         raise ValueError(f"{p}: {len(bad)} proofs not labelled with a finding")
