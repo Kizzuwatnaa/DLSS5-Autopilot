@@ -91,6 +91,15 @@ INSTALLED = {
 # Watched, deliberately not installed. The note says why, so a future
 # session does not have to work it out again.
 WATCHED = {
+    "chasmlol/reflex2-framewarp-reshade":
+        "Reflex 2 Frame Warp as a ReShade add-on (MIT), asked for in #1107. "
+        "Not added 2026-12-22 (v0.6.0): Cyberpunk 2077 only, and it needs "
+        "nvngx_latewarp.dll taken out of THE FINALS through a Steam sign-in. "
+        "Look again if it supports other games.",
+    "SmarterGamers/SmarterGamers-DLSS5-Swapper":
+        "The maintained fork of DLSS 5 Swapper (MIT): an installer like this "
+        "one, _DLSS5_Backup in the game folder. Not a component; its notes "
+        "say what else is found in the folders of people who used both.",
     "dashdogy/MFG-Unlocker":
         "RTX40MFG-Unlock renamed. Since v1.5.0 one MFGUnlocker.dll the user "
         "renames to a proxy, and from v1.7.0 a DLSS 5 tab of its own (another "

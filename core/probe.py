@@ -24,6 +24,8 @@ HEARTBEAT = "dlss5-probe.json"
 NAME = "dlss5-probe"
 ADDON64, ADDON32 = "dlss5-probe.addon64", "dlss5-probe.addon32"
 ADDONS = (ADDON64, ADDON32)
+# The name it registers with ReShade under (probe.cpp NAME).
+ADDON_NAME = "dlss5-probe"
 CLIP_REQUEST = "dlss5-clip-request.json"
 BENCH = "dlss5-bench.json"
 BENCH_REQUEST = "dlss5-bench-request.json"

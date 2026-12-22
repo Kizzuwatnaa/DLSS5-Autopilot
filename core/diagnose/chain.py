@@ -34,6 +34,8 @@ __all__ = [
 # installer.install's refusal of a build the card has no code for
 # (gpu.check), lower case.
 _CARD_REFUSAL = "will not run on your card"
+# This tool's own add-on: never "another add-on" beside ours (#1104).
+_PROBE_NAME = "dlss5-probe"
 
 def _other_standalone(install_dir: Path) -> list[str]:
     """Every other folder this tool installed the standalone route into.
@@ -433,6 +435,9 @@ def _explain_no_log(install_dir: Path, man: dict, rep: Report,
 # Names our own add-ons and their helpers write in brackets in ReShade.log.
 _OUR_VOICES = ("dlss 5 neural rendering", "dlss5 nr pre-upscale", "renodx",
                "mfg unlock", "dlss 5 feed", "bridge", "neural-upstream")
+
+
+_BAD_ALLOC = re.compile(r"std::bad_alloc|bad allocation")
 
 
 def _addon_voices(rtext: str, route: str = "") -> list[str]:
@@ -951,14 +956,14 @@ def _analyse(install_dir: Path, last_error: str, foreign: list) -> Report:
         if not ours and "DLSS 5 add-on: renodx" in (text or ""):
             ours = [want]
         others = [n for n in loaded if n not in ours and "Feed" not in n
-                  and "Bridge" not in n]
+                  and "Bridge" not in n and n.strip().lower() != _PROBE_NAME]
         # An add-on also speaks in ReShade.log under its own name in
         # brackets. #944's excerpt was sixteen "[Prey Luma]" warnings and no
         # "Registered add-on" line, and the report never named the Luma mod
         # that was running beside ours. A name that speaks is loaded.
         registered = list(others)
         for v in _addon_voices(rtext, rep.route):
-            if v not in loaded and v not in others:
+            if v not in loaded and v not in others and v.lower() != _PROBE_NAME:
                 others.append(v)
         # "Beside ours" only when ours is in the session: with it missing,
         # "did not load" below is the answer and this would bury it.
@@ -1634,6 +1639,25 @@ def _analyse(install_dir: Path, last_error: str, foreign: list) -> Report:
                     + "roll it back to 616.56.")
             rep.verdict = ("The crash is in the graphics runtime, not in the "
                            "feed - try another DLSS 5 add-on build.")
+        elif _BAD_ALLOC.search(rec.group(0)):
+            # #1104: a C++ bad_alloc is an allocation that failed, whichever
+            # module raised it. Another feeder build does not add memory.
+            _x86 = (man or {}).get("bitness") == 32
+            rep.add(BAD, f"The game ran out of memory ({rec.group(1)}, "
+                         f"std::bad_alloc).",
+                    ("A 32-bit game can use 2 GB, or 4 GB when its exe is "
+                     "large address aware, however much memory the PC has. "
+                     "The game, ReShade and the feed share it. Lower the "
+                     "game's texture quality, anti-aliasing and resolution, "
+                     "take other mods and overlays out, and start it again."
+                     if _x86 else
+                     "An allocation failed in the game's process. Close other "
+                     "programs, let Windows manage the page file, lower the "
+                     "game's texture quality, and start it again.")
+                    + " If it still closes, uninstall here and start the game "
+                    "once: that shows whether it closes on its own." + where)
+            rep.verdict = ("The game ran out of memory - lower its texture "
+                           "quality and anti-aliasing, then start it again.")
         else:
             named = (f" The stack is {' <- '.join(chain[:4])}." if chain else "")
             rep.add(BAD, f"The feed recorded a crash ({rec.group(1)}) while "

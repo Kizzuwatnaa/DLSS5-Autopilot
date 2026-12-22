@@ -23805,6 +23805,41 @@ check("stream: add/remove/add keeps one apps.json backup, the first",
       and "first changed it is kept as" in _stC3.message, (_stB, _stC3))
 
 
+section("3.0 REPORTS: OUR OWN PROBE, OUT OF MEMORY, THE WORK AREA IT RAN AT")
+from core import community as _cm31, probe as _pr31, verdicts as _vd31  # noqa: E402
+from core.diagnose import process as _dp31  # noqa: E402
+_rp31 = (SRC_DIR / "probe" / "probe.cpp").read_text(encoding="utf8")
+check("probe: the name core/ looks for is the one the add-on registers",
+      f'NAME = "{_pr31.ADDON_NAME}"' in _rp31)
+check("diagnose: our own probe is never another DLSS hook, on any route (#1104)",
+      all(_dp31._foreign_hooks([_pr31.ADDON_NAME, "OptiScaler NR"], r) == ["OptiScaler NR"]
+          for r in ("feeder", "bridge", "native", "renodx", "upstream", "standalone", "uplift",
+                    "foveated", "amd", "optiscaler", "remix")))
+with tempfile.TemporaryDirectory() as _t31:
+    _d31 = Path(_t31)
+    (_d31 / installer.MANIFEST).write_text(json.dumps(
+        {"path": "feeder", "exe": "MetroLL.exe", "bitness": 32, "api": "DX11", "files": []}), encoding="utf8")
+    (_d31 / "ReShade.log").write_text(
+        '23:54:30:553 [53804] | INFO  | Registered add-on "DLSS 5 Feed (32-bit) 2.0.0" v0.0.0.0 using ReShade API version 20.\n'
+        '23:54:30:559 [53804] | INFO  | Registered add-on "dlss5-probe" v0.4.0.0 using ReShade API version 20.\n',
+        encoding="utf8")
+    (_d31 / "dlss5-feed.log").write_text(
+        "23:54:26.655  dlss5-feed32 2.0.0 commit 9bd0af3 (built Nov 12 2026 19:16:48) attached.\n"
+        '23:54:36.240  ### EXCEPTION RECORDED ###  exception 0xE06D7363 (C++ exception: std::bad_alloc -- '
+        '"bad allocation") at 75ACD784 in C:\\WINDOWS\\System32\\KERNELBASE.dll; this add-on was last doing: '
+        "nothing yet\n", encoding="utf8")
+    _r31 = diagnose.analyse(_d31)
+check("diagnose: a bad_alloc in the feed's crash record is out of memory, not a feeder bug (#1104)",
+      _r31.verdict.startswith("The game ran out of memory") and "probe" not in _r31.verdict
+      and any("32-bit game can use 2 GB" in f.detail for f in _r31.findings), _r31.verdict)
+check("verdicts: out of memory is a stage the list knows", _vd31.outcome(_r31.verdict) == "failed",
+      _vd31.stage(_r31.verdict))
+_w31 = lambda m: _cm31.record(None, "optiscaler", "worked", measured=m,  # noqa: E731
+                              settings={"wa": 75, "pr": 0}).get("set")
+check("share: the settings carry the work area the session was measured at (#1110)",
+      _w31({"res": 35, "ms": 16.15})["wa"] == 35 and _w31({})["wa"] == 75, _w31({"res": 35}))
+
+
 section("RESULT")
 _REACHED_RESULT = True
 if FAILS:

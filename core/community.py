@@ -352,6 +352,11 @@ def record(game, route: str, result: str, *, api: str = "", build: str = "",
     if upscaler in UPSCALER_CLASSES:
         rec["up"] = upscaler
     chosen = clean_settings(settings)
+    if "wa" in chosen and "res" in rec:
+        # Installed at 75, turned down to 35 in the ini and measured there:
+        # the list would have offered 75 to the next RTX 3060 (#1110).
+        chosen["wa"] = rec["res"]
+        chosen = clean_settings(chosen)
     if chosen:
         rec["set"] = chosen
     ran = clean_bench(bench)

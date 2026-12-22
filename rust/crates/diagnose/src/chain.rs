@@ -14,6 +14,11 @@ use crate::process::{foreign_hooks, name_foreign_hooks, route_owns};
 /// installer.install's refusal of a build the card has no code for, lower case.
 const CARD_REFUSAL: &str = "will not run on your card";
 
+/// This tool's own add-on: never "another add-on" beside ours (#1104).
+fn is_probe(name: &str) -> bool {
+    dlss5_core::py::strip(name).to_lowercase() == dlss5_probe::ADDON_NAME
+}
+
 use crate::{cut, g, is_file, is_str, items_or_empty, join, s, s_or, when, Machine, BAD, INFO, OK, WARN};
 
 fn int32() -> J {
@@ -970,6 +975,7 @@ pat!(DRV_CHAIN, r"D3D12Core\.dll\s*<-\s*nvngx_dlssnr\.dll\s*<-\s*_nvngx\.dll\s*<
 pat!(PACER, r"an external frame pacer is presenting this swapchain:\s*([^\n]*)");
 pat!(RECORDED, r"### (?:CRASH|EXCEPTION) RECORDED ###\s+exception (0x[0-9A-Fa-f]+)[^\n]*?last doing: ([^\n]+)");
 pat!(DUMP_WRITTEN, r"crash dump written: ([^\n]+?)\s+--");
+pat!(BAD_ALLOC, r"std::bad_alloc|bad allocation");
 pat!(REC_AT, r"### (?:CRASH|EXCEPTION) RECORDED ###[^\n]*? at [0-9A-Fa-f]+ in ([^;\n]+?);");
 pat!(CF_CRASH, r"CreateFeature raised exception (0x[0-9A-Fa-f]+)");
 pat!(READY, r"feature ready[:\s]");
@@ -1100,11 +1106,11 @@ quarantine, most likely. Restore it and install again.",
             ours = vec![want.to_string()];
         }
         let mut others: Vec<String> =
-            loaded.iter().filter(|n| !jcontains(&ours, n) && !n.contains("Feed") && !n.contains("Bridge")).cloned().collect();
+            loaded.iter().filter(|n| !jcontains(&ours, n) && !n.contains("Feed") && !n.contains("Bridge") && !is_probe(n)).cloned().collect();
         // An add-on also speaks in ReShade.log under its own name (#944).
         let registered = others.clone();
         for v in addon_voices(rtext, &rep.route) {
-            if !jcontains(&loaded, &v) && !jcontains(&others, &v) {
+            if !jcontains(&loaded, &v) && !jcontains(&others, &v) && !is_probe(&v) {
                 others.push(v);
             }
         }
@@ -1938,6 +1944,31 @@ renodx-dlss5), or "
                 ),
             );
             rep.verdict = "The crash is in the graphics runtime, not in the feed - try another DLSS 5 add-on build.".into();
+        } else if BAD_ALLOC.search(rec.group(&joined, 0).unwrap_or("")).is_some() {
+            // #1104: a C++ bad_alloc is an allocation that failed, whichever
+            // module raised it. Another feeder build does not add memory.
+            let x86 = py_eq(g(man, "bitness"), &J::Int(dlss5_core::py::int::PyInt::from_i64(32)));
+            rep.add(
+                BAD,
+                &format!("The game ran out of memory ({code}, std::bad_alloc)."),
+                &format!(
+                    "{} If it still closes, uninstall here and start the game \
+once: that shows whether it closes on its own.{where_}",
+                    if x86 {
+                        "A 32-bit game can use 2 GB, or 4 GB when its exe is \
+large address aware, however much memory the PC has. \
+The game, ReShade and the feed share it. Lower the \
+game's texture quality, anti-aliasing and resolution, \
+take other mods and overlays out, and start it again."
+                    } else {
+                        "An allocation failed in the game's process. Close other \
+programs, let Windows manage the page file, lower the \
+game's texture quality, and start it again."
+                    }
+                ),
+            );
+            rep.verdict =
+                "The game ran out of memory - lower its texture quality and anti-aliasing, then start it again.".into();
         } else {
             let named = if chain.is_empty() { String::new() } else { format!(" The stack is {first4}.") };
             rep.add(

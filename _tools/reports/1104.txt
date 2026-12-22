@@ -1,0 +1,62 @@
+**Did the game start?** it started and ran
+
+**What happened**
+Crashed during the intro video
+
+---
+- version: 3.0.0
+- gpu: NVIDIA GeForce RTX 5080 (sm_120), driver 621.47
+- game: Metro: Last Light Complete Edition
+- exe: MetroLL.exe
+- arch/api: 32-bit / DX11 (loads d3d11.dll at run time (named in the exe); no static graphics import)
+- route: feeder
+- this tool: running as administrator
+
+**Files in the folder**
+- dxgi.dll: present
+- dlss5-probe.addon32: present
+- dlss5-feed.addon32: present
+- host64\renodx-dlss5.addon64: present
+- ReShade.ini: present
+- host64/nvngx_dlssnr.dll: present
+- reshade-shaders/Shaders/DLSS5_Feed.fx: present
+- reshade-shaders/Shaders/lumenite_Kernel.fx: present
+- DLSS 5 add-on switch: NeuralUplift=1
+- dlss5-probe.json: present (written since the install)
+
+**What ran, and what it loaded** (seen at 15 Dec 23:54)
+- process: MetroLL.exe
+- ran from: MetroLL.exe
+- DLLs in the process: 125
+- graphics DLLs in the process: d3d11.dll, dxgi.dll, d3d9.dll
+- ours, loaded: dlss5-feed.addon32, dlss5-probe.addon32, dxgi.dll
+
+**ReShade.log**
+```
+23:54:26:655 [53804] | INFO  | Registered add-on "DLSS 5 Feed (32-bit) 2.0.0" v0.0.0.0 using ReShade API version 20.
+23:54:26:662 [53804] | INFO  | Registered add-on "dlss5-probe" v0.4.0.0 using ReShade API version 20.
+23:54:30:468 [53804] | INFO  | Redirecting Direct3DCreate9(SDKVersion = 0x20) ...
+23:54:30:542 [53804] | INFO  | Registered add-on "DLSS 5 Feed (32-bit) 2.0.0" v0.0.0.0 using ReShade API version 20.
+23:54:30:549 [53804] | INFO  | Registered add-on "dlss5-probe" v0.4.0.0 using ReShade API version 20.
+23:54:30:552 [53804] | WARN  | D3D11CreateDeviceAndSwapChain failed with error code E_INVALIDARG.
+23:54:30:553 [53804] | INFO  | Registered add-on "DLSS 5 Feed (32-bit) 2.0.0" v0.0.0.0 using ReShade API version 20.
+23:54:30:559 [53804] | INFO  | Registered add-on "dlss5-probe" v0.4.0.0 using ReShade API version 20.
+23:54:30:720 [53804] | INFO  | Redirecting IDXGIFactory::CreateSwapChain(this = 08369E38, pDevice = 243A43B8, pDesc = 01C0F4FC, ppSwapChain = 015294F8) ...
+23:54:36:196 [57668] | ERROR | Failed to compile 'K:\SteamLibrary\steamapps\common\Metro Last Light\reshade-shaders\Shaders\DLSS5_Feed.fx':
+23:54:40:396 [22392] | INFO  | Exiting ...
+23:54:40:396 [22392] | WARN  | Add-ons are still loaded! Application may crash on exit.
+```
+
+**dlss5-feed.log**
+```
+23:54:26.655  dlss5-feed32 2.0.0 commit 9bd0af3 (built Nov 12 2026 19:16:48) attached.
+23:54:30.553  [feed32] Deep Fried Chicken: not present in host64\
+23:54:30.555  [feed32] OptiScaler: not present in host64\
+23:54:30.555  [feed32] registered with ReShade at 6FCC0000 (K:\SteamLibrary\steamapps\common\Metro Last Light\dxgi.dll)
+23:54:30.742  [feed32] effect runtime 2C62F670 initialised (device 084CD1DC, window class '_uengine_'; 1 runtime in this process)
+23:54:30.743  [feed32] host DLSS 5 settings loaded into the overlay page: NeuralUplift=1(default) NREnableUpscaling=0(default) NRPreset=0(default) NRStyle=0(default) NRIntensity=1(default) NRGlobalTon
+23:54:30.743  [feed32] effects: technique MISSING, DLSS5_MV MISSING, DLSS5_Depth MISSING, DLSS5_MV_PROVIDER=3 (LumeniteFX Kernel) -> none (not installed), depth reversed=1
+23:54:36.240  ### EXCEPTION RECORDED ###  exception 0xE06D7363 (C++ exception: std::bad_alloc -- "bad allocation") at 75ACD784 in C:\WINDOWS\System32\KERNELBASE.dll; this add-on was last doing: nothin
+23:54:36.725  [feed32] crash dump written: K:\SteamLibrary\steamapps\common\Metro Last Light\dlss5-feed-crash.dmp -- attach it to the issue with this log
+23:54:40.389  shut down cleanly.
+```

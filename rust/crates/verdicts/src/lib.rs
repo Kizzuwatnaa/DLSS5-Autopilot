@@ -172,6 +172,8 @@ pub const CHAIN: &[(&str, &str, &[&str])] = &[
         "GITC-Uplift ran NR and then the game's device was lost",
         "GITC-Uplift could not start on the game's device",
         "The feed crashed after starting",
+        // #1104: std::bad_alloc in the feed's crash record
+        "The game ran out of memory",
         // #482: the feeder's own wait for its 64-bit helper ran out
         "The feed stopped waiting for the 64-bit helper",
         "The crash is in the",

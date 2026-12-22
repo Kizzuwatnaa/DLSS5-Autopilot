@@ -118,6 +118,19 @@
   "route": "optiscaler",
   "verdict": "Not run yet, or OptiScaler did not load."
  },
+ "1104": {
+  "findings": [
+   "ok: ReShade loaded add-on: DLSS 5 Feed (32-bit) 2.0.0 0.0.0.0",
+   "ok: ReShade loaded add-on: dlss5-probe 0.4.0.0",
+   "bad: ReShade failed to compile: DLSS5_Feed.fx",
+   "bad: Motion vectors: LumeniteFX Kernel is not installed.",
+   "bad: The game ran out of memory (0xE06D7363, std::bad_alloc)."
+  ],
+  "never_ran": false,
+  "ran": true,
+  "route": "feeder",
+  "verdict": "The game ran out of memory - lower its texture quality and anti-aliasing, then start it again."
+ },
  "119": {
   "findings": [
    "bad: Nothing of this tool is in this folder."
@@ -754,12 +767,12 @@
   "findings": [
    "ok: ReShade loaded add-on: DLSS 5 Feed (32-bit) 1.16.0-beta.5 0.0.0.0",
    "bad: The game closed before it drew a single frame.",
-   "bad: The feed recorded a crash (0xE06D7363) while nothin."
+   "bad: The game ran out of memory (0xE06D7363, std::bad_alloc)."
   ],
   "never_ran": false,
   "ran": true,
   "route": "feeder",
-  "verdict": "The feed crashed after starting - a feeder bug; try another feeder build."
+  "verdict": "The game ran out of memory - lower its texture quality and anti-aliasing, then start it again."
  },
  "325": {
   "findings": [

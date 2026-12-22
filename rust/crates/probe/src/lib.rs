@@ -16,6 +16,8 @@ pub const NAME: &str = "dlss5-probe";
 pub const ADDON64: &str = "dlss5-probe.addon64";
 pub const ADDON32: &str = "dlss5-probe.addon32";
 pub const ADDONS: [&str; 2] = [ADDON64, ADDON32];
+/// The name it registers with ReShade under (probe.cpp NAME).
+pub const ADDON_NAME: &str = "dlss5-probe";
 pub const CLIP_REQUEST: &str = "dlss5-clip-request.json";
 pub const BENCH: &str = "dlss5-bench.json";
 pub const BENCH_REQUEST: &str = "dlss5-bench-request.json";

@@ -497,7 +497,15 @@ pub fn record_full(
     if UPSCALER_CLASSES.contains(&upscaler) {
         rec.push(("up", s(upscaler)));
     }
-    let chosen = clean_settings(settings);
+    let mut chosen = clean_settings(settings);
+    let ran_at = rec.iter().find(|(k, _)| *k == "res").map(|(_, v)| v.clone());
+    if let (J::Dict(d), Some(res)) = (&mut chosen, ran_at) {
+        if d.get(&s("wa")).is_some() {
+            // installed at 75, turned down in the ini and measured there (#1110)
+            d.set(s("wa"), res);
+            chosen = clean_settings(Some(&chosen));
+        }
+    }
     if chosen.truthy() {
         rec.push(("set", chosen));
     }

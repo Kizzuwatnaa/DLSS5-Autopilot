@@ -177,6 +177,8 @@ _HOOK_WORDS = re.compile(r"dlss|\bngx\b|nvngx|neural|optiscaler|uplift", re.I)
 def _route_owns(name: str, route: str) -> bool:
     """Is this add-on one the route itself installs into the game?"""
     low = name.strip().lower()
+    if low == _probe.ADDON_NAME:
+        return True      # this tool's own, on every ReShade route (#1104)
     native = low == NATIVE_ADDON_NAME.lower()
     if route == "feeder":
         return "feed" in low or native

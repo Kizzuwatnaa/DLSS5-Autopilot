@@ -208,6 +208,9 @@ static HOOK_WORDS: LazyLock<Pat> = LazyLock::new(|| {
 /// Is this add-on one the route itself installs into the game?
 pub fn route_owns(name: &str, route: &str) -> bool {
     let low = dlss5_core::py::strip(name).to_lowercase();
+    if low == dlss5_probe::ADDON_NAME {
+        return true; // this tool's own, on every ReShade route (#1104)
+    }
     let native = low == NATIVE_ADDON_NAME.to_lowercase();
     match route {
         "feeder" => low.contains("feed") || native,
