@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 40,
-    "worked": 191
+    "worked": 192
    },
    "renodx": {
     "failed": 1,
@@ -521,7 +521,7 @@
    },
    "optiscaler": {
     "failed": 0,
-    "worked": 10
+    "worked": 11
    },
    "renodx": {
     "failed": 0,
@@ -1792,6 +1792,10 @@
     "617.42": {
      "failed": 0,
      "worked": 2
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
     }
    },
    "measured": {
@@ -1801,15 +1805,28 @@
      "res": 75
     }
    },
-   "name": "Cronos - The New Dawn",
+   "name": "Cronos: The New Dawn",
    "routes": {
     "optiscaler": {
      "failed": 0,
-     "worked": 3
+     "worked": 4
     },
     "upstream": {
      "failed": 0,
      "worked": 1
+    }
+   },
+   "settings": {
+    "optiscaler": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "nr": "310.8.SF-v2",
+      "pr": 0,
+      "st": 0,
+      "wa": 75
+     }
     }
    }
   },
@@ -7578,6 +7595,6 @@
    }
   }
  },
- "generated": "2026-12-23T19:04:01Z",
- "reports": 758
+ "generated": "2026-12-23T19:05:11Z",
+ "reports": 759
 }
