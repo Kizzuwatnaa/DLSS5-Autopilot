@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 40,
-    "worked": 192
+    "worked": 194
    },
    "renodx": {
     "failed": 1,
@@ -521,7 +521,7 @@
    },
    "optiscaler": {
     "failed": 0,
-    "worked": 11
+    "worked": 13
    },
    "renodx": {
     "failed": 0,
@@ -6427,12 +6427,16 @@
     "617.70": {
      "failed": 0,
      "worked": 1
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
     }
    },
    "measured": {
     "optiscaler": {
-     "ms": 8.12,
-     "n": 2,
+     "ms": 13.54,
+     "n": 3,
      "res": 75
     }
    },
@@ -6444,11 +6448,24 @@
     },
     "optiscaler": {
      "failed": 1,
-     "worked": 3
+     "worked": 4
     },
     "upstream": {
      "failed": 1,
      "worked": 0
+    }
+   },
+   "settings": {
+    "optiscaler": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "nr": "310.8.SF-v2",
+      "pr": 0,
+      "st": 0,
+      "wa": 75
+     }
     }
    }
   },
@@ -7191,6 +7208,41 @@
     }
    }
   },
+  "warhammer 40000 space marine 2 - retail.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "measured": {
+    "optiscaler": {
+     "ms": 16.9,
+     "n": 1,
+     "res": 75
+    }
+   },
+   "name": "Warhammer 40,000: Space Marine 2",
+   "routes": {
+    "optiscaler": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "optiscaler": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "nr": "310.8.SF-v2",
+      "pr": 0,
+      "st": 0,
+      "wa": 75
+     }
+    }
+   }
+  },
   "warhammer3.exe": {
    "drivers": {
     "616.92": {
@@ -7595,6 +7647,6 @@
    }
   }
  },
- "generated": "2026-12-23T19:05:11Z",
- "reports": 759
+ "generated": "2026-12-23T19:06:19Z",
+ "reports": 761
 }
