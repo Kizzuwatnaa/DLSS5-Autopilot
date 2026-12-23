@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 40,
-    "worked": 189
+    "worked": 190
    },
    "renodx": {
     "failed": 1,
@@ -521,7 +521,7 @@
    },
    "optiscaler": {
     "failed": 0,
-    "worked": 8
+    "worked": 9
    },
    "renodx": {
     "failed": 0,
@@ -6836,6 +6836,40 @@
     }
    }
   },
+  "theouterworlds2-wingdk-shipping.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "measured": {
+    "optiscaler": {
+     "ms": 4.36,
+     "n": 1,
+     "res": 75
+    }
+   },
+   "name": "The Outer Worlds 2",
+   "routes": {
+    "optiscaler": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "optiscaler": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "nr": "310.8.0",
+      "pr": 0,
+      "st": 0
+     }
+    }
+   }
+  },
   "tlou-i.exe": {
    "drivers": {
     "616.56": {
@@ -7509,6 +7543,6 @@
    }
   }
  },
- "generated": "2026-12-23T11:28:29Z",
- "reports": 756
+ "generated": "2026-12-23T18:13:59Z",
+ "reports": 757
 }
