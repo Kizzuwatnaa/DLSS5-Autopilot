@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 40,
-    "worked": 190
+    "worked": 191
    },
    "renodx": {
     "failed": 1,
@@ -521,7 +521,7 @@
    },
    "optiscaler": {
     "failed": 0,
-    "worked": 9
+    "worked": 10
    },
    "renodx": {
     "failed": 0,
@@ -4167,6 +4167,41 @@
     }
    }
   },
+  "john carpenter's toxic commando.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "measured": {
+    "optiscaler": {
+     "ms": 13.31,
+     "n": 1,
+     "res": 75
+    }
+   },
+   "name": "John Carpenter's Toxic Commando",
+   "routes": {
+    "optiscaler": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "optiscaler": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "nr": "310.8.SF-v2",
+      "pr": 0,
+      "st": 0,
+      "wa": 75
+     }
+    }
+   }
+  },
   "judgment.exe": {
    "drivers": {
     "617.42": {
@@ -7543,6 +7578,6 @@
    }
   }
  },
- "generated": "2026-12-23T18:13:59Z",
- "reports": 757
+ "generated": "2026-12-23T19:04:01Z",
+ "reports": 758
 }
