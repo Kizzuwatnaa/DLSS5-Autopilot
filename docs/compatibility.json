@@ -95,7 +95,7 @@
    },
    "standalone": {
     "failed": 7,
-    "worked": 6
+    "worked": 7
    },
    "uplift": {
     "failed": 0,
@@ -529,7 +529,7 @@
    },
    "standalone": {
     "failed": 1,
-    "worked": 1
+    "worked": 2
    }
   },
   "630.20": {
@@ -1029,6 +1029,32 @@
     "uplift": {
      "failed": 0,
      "worked": 1
+    }
+   }
+  },
+  "atomfall_dx12.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "Atomfall",
+   "routes": {
+    "standalone": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "standalone": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "mv": 3,
+      "nr": "310.8.0"
+     }
     }
    }
   },
@@ -7483,6 +7509,6 @@
    }
   }
  },
- "generated": "2026-12-22T16:54:09Z",
- "reports": 755
+ "generated": "2026-12-23T05:39:34Z",
+ "reports": 756
 }
