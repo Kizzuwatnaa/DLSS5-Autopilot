@@ -63,7 +63,7 @@
    },
    "uplift": {
     "failed": 0,
-    "worked": 2
+    "worked": 3
    },
    "upstream": {
     "failed": 6,
@@ -530,6 +530,10 @@
    "standalone": {
     "failed": 1,
     "worked": 2
+   },
+   "uplift": {
+    "failed": 0,
+    "worked": 1
    }
   },
   "630.20": {
@@ -783,6 +787,10 @@
     "621.01": {
      "failed": 0,
      "worked": 3
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
     }
    },
    "measured": {
@@ -797,6 +805,21 @@
     "optiscaler": {
      "failed": 0,
      "worked": 4
+    },
+    "uplift": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "uplift": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "mv": 3,
+      "nr": "310.8.0"
+     }
     }
    }
   },
@@ -7647,6 +7670,6 @@
    }
   }
  },
- "generated": "2026-12-24T21:21:40Z",
- "reports": 762
+ "generated": "2026-12-24T21:39:23Z",
+ "reports": 763
 }
