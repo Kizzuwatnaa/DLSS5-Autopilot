@@ -29,7 +29,7 @@
    },
    "standalone": {
     "failed": 9,
-    "worked": 19
+    "worked": 20
    },
    "uplift": {
     "failed": 0,
@@ -397,7 +397,7 @@
    },
    "standalone": {
     "failed": 7,
-    "worked": 7
+    "worked": 8
    },
    "uplift": {
     "failed": 0,
@@ -6152,7 +6152,7 @@
     },
     "617.42": {
      "failed": 0,
-     "worked": 1
+     "worked": 2
     },
     "621.40": {
      "failed": 0,
@@ -6166,7 +6166,7 @@
      "res": 100
     }
    },
-   "name": "Skyrim Anniversary Edition",
+   "name": "The Elder Scrolls V: Skyrim Special Edition",
    "routes": {
     "feeder": {
      "failed": 1,
@@ -6174,7 +6174,18 @@
     },
     "standalone": {
      "failed": 0,
-     "worked": 2
+     "worked": 3
+    }
+   },
+   "settings": {
+    "standalone": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "mv": 3,
+      "nr": "310.8.0"
+     }
     }
    }
   },
@@ -7670,6 +7681,6 @@
    }
   }
  },
- "generated": "2026-12-26T10:58:25Z",
- "reports": 763
+ "generated": "2026-12-26T23:53:12Z",
+ "reports": 764
 }
