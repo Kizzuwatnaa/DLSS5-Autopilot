@@ -149,7 +149,7 @@
   "VULKAN/dlss": {
    "bridge": {
     "failed": 6,
-    "worked": 2
+    "worked": 3
    },
    "feeder": {
     "failed": 5,
@@ -513,7 +513,7 @@
   "621.47": {
    "bridge": {
     "failed": 0,
-    "worked": 3
+    "worked": 4
    },
    "feeder": {
     "failed": 0,
@@ -7665,6 +7665,32 @@
     }
    }
   },
+  "youngblood_x64vk.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "Wolfenstien Youngblood",
+   "routes": {
+    "bridge": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "bridge": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "mv": 3,
+      "nr": "310.8.0-RTX40"
+     }
+    }
+   }
+  },
   "zenlesszonezero.exe": {
    "drivers": {
     "617.14": {
@@ -7681,6 +7707,6 @@
    }
   }
  },
- "generated": "2026-12-27T11:09:36Z",
- "reports": 764
+ "generated": "2026-12-27T21:44:05Z",
+ "reports": 765
 }
