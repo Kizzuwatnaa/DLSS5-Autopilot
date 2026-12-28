@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 40,
-    "worked": 194
+    "worked": 195
    },
    "renodx": {
     "failed": 1,
@@ -521,7 +521,7 @@
    },
    "optiscaler": {
     "failed": 0,
-    "worked": 13
+    "worked": 14
    },
    "renodx": {
     "failed": 0,
@@ -1077,6 +1077,34 @@
       "fg": false,
       "mv": 3,
       "nr": "310.8.0"
+     }
+    }
+   }
+  },
+  "atomicheart-win64-shipping.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "Atomic Heart",
+   "routes": {
+    "optiscaler": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "optiscaler": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "nr": "310.8.0",
+      "pr": 0,
+      "st": 0,
+      "wa": 75
      }
     }
    }
@@ -7733,6 +7761,6 @@
    }
   }
  },
- "generated": "2026-12-28T04:02:49Z",
- "reports": 766
+ "generated": "2026-12-28T12:31:24Z",
+ "reports": 767
 }
