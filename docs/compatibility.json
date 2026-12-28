@@ -25,7 +25,7 @@
    },
    "renodx": {
     "failed": 0,
-    "worked": 8
+    "worked": 9
    },
    "standalone": {
     "failed": 9,
@@ -525,7 +525,7 @@
    },
    "renodx": {
     "failed": 0,
-    "worked": 2
+    "worked": 3
    },
    "standalone": {
     "failed": 1,
@@ -5425,6 +5425,32 @@
     }
    }
   },
+  "quantumbreak.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "Quantum Break",
+   "routes": {
+    "renodx": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "renodx": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "mv": 3,
+      "nr": "310.8.0"
+     }
+    }
+   }
+  },
   "rdr.exe": {
    "drivers": {
     "616.56": {
@@ -7761,6 +7787,6 @@
    }
   }
  },
- "generated": "2026-12-28T13:05:25Z",
- "reports": 767
+ "generated": "2026-12-28T23:27:01Z",
+ "reports": 768
 }
