@@ -33,7 +33,7 @@
    },
    "uplift": {
     "failed": 0,
-    "worked": 2
+    "worked": 3
    }
   },
   "DX12/dlss": {
@@ -533,7 +533,7 @@
    },
    "uplift": {
     "failed": 0,
-    "worked": 1
+    "worked": 2
    }
   },
   "630.20": {
@@ -1423,6 +1423,32 @@
     "feeder": {
      "failed": 4,
      "worked": 1
+    }
+   }
+  },
+  "bioshockhd.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "name": "BioShock Remastered",
+   "routes": {
+    "uplift": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "uplift": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "mv": 3,
+      "nr": "310.8.0-RTX40"
+     }
     }
    }
   },
@@ -7707,6 +7733,6 @@
    }
   }
  },
- "generated": "2026-12-27T21:44:05Z",
- "reports": 765
+ "generated": "2026-12-28T04:02:49Z",
+ "reports": 766
 }
