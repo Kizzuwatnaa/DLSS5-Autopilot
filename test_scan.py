@@ -1,7 +1,9 @@
 """Offline scan regressions: python -m unittest -v test_scan."""
 import json
+import os
 import queue
 import struct
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -101,6 +103,39 @@ class ScanTests(unittest.TestCase):
         self.assertNotIn("Downloading Game", found)
         self.assertNotIn("Downloading", found)
 
+    @unittest.skipUnless(os.name == "nt", "icacls")
+    def test_a_denied_steam_library_does_not_hide_the_others(self):
+        """Steam lists every library on the machine, another Windows user's
+        too. One this user may not read must not cost the readable ones.
+        """
+        root, good, locked = (self.root / n for n in ("root", "good", "other"))
+        denied = locked / "Steam"
+        (root / "steamapps").mkdir(parents=True)
+        (good / "steamapps/common/Game").mkdir(parents=True)
+        (denied / "steamapps/common").mkdir(parents=True)
+        (root / "steamapps/libraryfolders.vdf").write_text(
+            "\n".join('"path" "%s"' % str(p).replace("\\", "\\\\")
+                      for p in (denied, good)), encoding="utf8")
+        (good / "steamapps/appmanifest_1.acf").write_text(
+            '"name" "Good Game" "installdir" "Game" "StateFlags" "4"',
+            encoding="utf8")
+        me = f"{os.environ['USERDOMAIN']}\\{os.environ['USERNAME']}"
+        subprocess.run(["icacls", str(locked), "/deny", f"{me}:(OI)(CI)(RD,RA)"],
+                       check=True, capture_output=True)
+        try:
+            try:
+                denied.stat()
+            except PermissionError:
+                pass
+            else:
+                # the backup privilege (an elevated Git Bash) reads past a deny
+                self.skipTest("this process may read a denied folder")
+            with patch.object(games, "_steam_root", return_value=root):
+                found = [g.name for g in games.scan_steam()]
+        finally:
+            subprocess.run(["icacls", str(locked), "/remove:d", me],
+                           check=True, capture_output=True)
+        self.assertEqual(found, ["Good Game"])
     def test_has_exe_is_one_listing_and_never_raises(self):
         d = self.root / "probe"
         d.mkdir()
