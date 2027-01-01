@@ -482,7 +482,7 @@ pub fn steam_libraries(root: &str) -> Res<Vec<String>> {
     let Ok(text) = pyos::read_text_replace(std::path::Path::new(&vdf)) else { return Ok(libs) };
     for m in res().path.captures_iter(&text) {
         let p = pp::pathlib_str(&m[1].replace("\\\\", "\\"));
-        if pyfs::is_dir(&p)? && !libs.iter().any(|l| pp::eq(l, &p)) {
+        if pyfs::isdir_quiet(&p) && !libs.iter().any(|l| pp::eq(l, &p)) {
             libs.push(p);
         }
     }
@@ -506,7 +506,7 @@ pub fn steam_at(root: Option<String>) -> Res<Vec<Game>> {
     for lib in steam_libraries(&root)? {
         let apps = pp::pjoin(&lib, "steamapps");
         let common = pp::pjoin(&apps, "common");
-        if !pyfs::is_dir(&common)? {
+        if !pyfs::isdir_quiet(&common) {
             continue;
         }
         // appmanifest files carry the real display name
@@ -1672,4 +1672,47 @@ pub fn manual(path: &str) -> Res<Game> {
     };
     enrich(&mut g, false);
     Ok(g)
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::{env, fs, process::Command};
+
+    /// Steam lists every library on the machine, another Windows user's
+    /// too. One this user may not read must not cost the readable ones.
+    #[test]
+    fn a_denied_steam_library_does_not_hide_the_others() {
+        let t = env::temp_dir().join(format!("dlss5-denied-lib-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&t);
+        let (root, good, locked) = (t.join("root"), t.join("good"), t.join("other"));
+        let denied = locked.join("Steam");
+        fs::create_dir_all(root.join("steamapps")).unwrap();
+        fs::create_dir_all(good.join("steamapps/common/Game")).unwrap();
+        fs::create_dir_all(denied.join("steamapps/common")).unwrap();
+        let q = |p: &std::path::Path| p.to_string_lossy().replace('\\', "\\\\");
+        fs::write(
+            root.join("steamapps/libraryfolders.vdf"),
+            format!("\"path\" \"{}\"\n\"path\" \"{}\"\n", q(&denied), q(&good)),
+        )
+        .unwrap();
+        fs::write(
+            good.join("steamapps/appmanifest_1.acf"),
+            "\"name\" \"Good Game\"\n\"StateFlags\" \"4\"\n\"installdir\" \"Game\"\n",
+        )
+        .unwrap();
+        let me = format!("{}\\{}", env::var("USERDOMAIN").unwrap(), env::var("USERNAME").unwrap());
+        let icacls = |args: &[&str]| Command::new("icacls").arg(&locked).args(args).output().unwrap().status.success();
+        assert!(icacls(&["/deny", &format!("{me}:(OI)(CI)(RD,RA)")]));
+        let premise = pyfs::is_dir(&denied.to_string_lossy()).is_err();
+        let found = steam_at(Some(root.to_string_lossy().into_owned())).map(|v| v.len()).ok();
+        assert!(icacls(&["/remove:d", &me]));
+        let _ = fs::remove_dir_all(&t);
+        if !premise {
+            // the backup privilege (an elevated Git Bash) reads past a deny
+            eprintln!("skipped: this process may read a denied folder");
+            return;
+        }
+        assert_eq!(found, Some(1));
+    }
 }

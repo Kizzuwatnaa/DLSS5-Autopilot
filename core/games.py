@@ -229,7 +229,7 @@ def _steam_libraries(root: Path) -> list[Path]:
         return libs
     for m in re.finditer(r'"path"\s*"([^"]+)"', text):
         p = Path(m.group(1).replace("\\\\", "\\"))
-        if p.is_dir() and p not in libs:
+        if _isdir(p) and p not in libs:
             libs.append(p)
     return libs
 
@@ -243,7 +243,7 @@ def scan_steam() -> list[Game]:
     for lib in _steam_libraries(root):
         apps = lib / "steamapps"
         common = apps / "common"
-        if not common.is_dir():
+        if not _isdir(common):
             continue
         # appmanifest files carry the real display name
         names: dict[str, str] = {}
