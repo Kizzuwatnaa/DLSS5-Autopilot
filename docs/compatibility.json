@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 40,
-    "worked": 195
+    "worked": 196
    },
    "renodx": {
     "failed": 1,
@@ -521,7 +521,7 @@
    },
    "optiscaler": {
     "failed": 0,
-    "worked": 14
+    "worked": 15
    },
    "renodx": {
     "failed": 0,
@@ -5526,6 +5526,17 @@
     "621.24": {
      "failed": 1,
      "worked": 0
+    },
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "measured": {
+    "optiscaler": {
+     "ms": 8.96,
+     "n": 1,
+     "res": 75
     }
    },
    "name": "Red Dead Redemption 2",
@@ -5536,7 +5547,7 @@
     },
     "optiscaler": {
      "failed": 3,
-     "worked": 8
+     "worked": 9
     },
     "renodx": {
      "failed": 1,
@@ -5545,6 +5556,19 @@
     "upstream": {
      "failed": 0,
      "worked": 1
+    }
+   },
+   "settings": {
+    "optiscaler": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "nr": "310.8.0",
+      "pr": 0,
+      "st": 0,
+      "wa": 75
+     }
     }
    }
   },
@@ -7798,6 +7822,6 @@
    }
   }
  },
- "generated": "2027-01-01T12:48:30Z",
- "reports": 770
+ "generated": "2027-01-01T21:58:24Z",
+ "reports": 771
 }
