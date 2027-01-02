@@ -51,7 +51,7 @@
    },
    "optiscaler": {
     "failed": 40,
-    "worked": 196
+    "worked": 197
    },
    "renodx": {
     "failed": 1,
@@ -521,7 +521,7 @@
    },
    "optiscaler": {
     "failed": 0,
-    "worked": 15
+    "worked": 16
    },
    "renodx": {
     "failed": 0,
@@ -4813,6 +4813,41 @@
     }
    }
   },
+  "mortalshell2-win64-shipping.exe": {
+   "drivers": {
+    "621.47": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "measured": {
+    "optiscaler": {
+     "ms": 8.94,
+     "n": 1,
+     "res": 75
+    }
+   },
+   "name": "Mortal Shell II",
+   "routes": {
+    "optiscaler": {
+     "failed": 0,
+     "worked": 1
+    }
+   },
+   "settings": {
+    "optiscaler": {
+     "n": 1,
+     "of": 1,
+     "set": {
+      "fg": false,
+      "nr": "310.8.0",
+      "pr": 0,
+      "st": 0,
+      "wa": 75
+     }
+    }
+   }
+  },
   "motortown-win64-shipping.exe": {
    "drivers": {
     "616.56": {
@@ -7822,6 +7857,6 @@
    }
   }
  },
- "generated": "2027-01-01T21:58:24Z",
- "reports": 771
+ "generated": "2027-01-02T06:15:55Z",
+ "reports": 772
 }
